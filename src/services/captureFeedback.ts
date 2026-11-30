@@ -56,21 +56,26 @@ export const TINY_CAPTURE_MAX_DURATION_MS = 500;
  * metering sample of the listen, see captureTelemetry.buildCaptureTelemetry)
  * travels to the server as `x-capture-peak-dbfs`. It was simply never consulted
  * here. This floor is that consultation: a whole listen whose PEAK never rose
- * above −40 dBFS heard nothing a matcher can use, so it is a capture defect
+ * above −50 dBFS heard nothing a matcher can use, so it is a capture defect
  * ("we couldn't hear enough — try again closer to the music") rather than a
  * library miss.
  *
- * Why −40 dBFS: a room recording the owner's own working takes peaked around
- * −18 dBFS and a quiet-but-real take still lands well above −40; digital
- * near-silence lands far below it (metering floors at −60…−160). The comparison
- * is inclusive (<=) so a capture measured exactly at the floor counts as
- * silence — erring toward the honest retry card, never toward blaming the
- * library for a listen that heard nothing.
+ * Why −50 dBFS (D42, owner on-device 11-27): the floor was −40, and the owner
+ * was told to "move closer to the music" while the music around him was loud —
+ * a phone across a room, or one whose recorder applies its own gain, peaks well
+ * below −40 on a listen that is perfectly audible, so the card blamed the
+ * microphone for a real capture. −50 keeps that case out of the defect band: a
+ * quiet-but-real room listen still lands above it, while a covered microphone
+ * (a full-length file of digital near-silence, the case this floor was built
+ * for) still lands far below it — metering floors at −60…−160. The comparison is
+ * inclusive (<=) so a capture measured exactly at the floor counts as silence —
+ * erring toward the honest retry card, never toward blaming the library for a
+ * listen that heard nothing.
  *
  * A null / non-finite peak is NOT evidence (we do not know) — identical to the
  * bytes and duration rules below: only a MEASUREMENT can make the verdict.
  */
-export const SILENT_CAPTURE_MAX_PEAK_DBFS = -40;
+export const SILENT_CAPTURE_MAX_PEAK_DBFS = -50;
 
 /**
  * True when a measured peak level says this listen heard (essentially) nothing.

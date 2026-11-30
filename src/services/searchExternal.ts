@@ -37,6 +37,9 @@
  *   • Musicnotes (secondary, UX-only — no affiliate program; retired
  *     `/search/go?q=` route + `w=NoteSnap` tag are NEVER used again, see
  *     fc19fe16): `https://www.musicnotes.com/search?w=<q>`
+ *   • Virtual Sheet Music (secondary licensed retailer, affiliate `notesnap`,
+ *     wired by C5 for the photographed-score ladder): the `vsmSearchUrl()`
+ *     builder below, `https://www.virtualsheetmusic.com/search/?q=<q>&af=notesnap`
  *
  * The query is the shopper's own words — a title, a composer, or both, never a
  * catalogue/recording code (the owner's 09-22 "No Results" bug), and we never add
@@ -67,6 +70,28 @@ export const MUSICNOTES_SEARCH_ORIGIN = 'https://www.musicnotes.com';
 export const MUSICNOTES_SEARCH_PATH = '/search';
 /** Musicnotes' own search field name (NOT a referrer tag: `w=NoteSnap` was the bug). */
 export const MUSICNOTES_SEARCH_QUERY_PARAM = 'w';
+
+/**
+ * VIRTUAL SHEET MUSIC — the second licensed retailer (R4-2, wired by C5).
+ *
+ * The plan names VSM as the SECONDARY retailer and it was wired NOWHERE: the
+ * only secondary CTA was Musicnotes, which earns nothing until the Rakuten
+ * application is approved. The photographed-score ladder
+ * (`services/scanSheetRoute.ts`) is the surface that uses it, and it must go
+ * through THIS builder for the same reason SMD does — one attribution path, one
+ * place the affiliate id is appended.
+ *
+ * Shape: `https://www.virtualsheetmusic.com/search/?q=<words>&af=notesnap`.
+ * The words are the user's own (or the read's, which the user can correct),
+ * never a catalogue or recording code.
+ */
+export const VSM_SEARCH_ORIGIN = 'https://www.virtualsheetmusic.com';
+/** VSM's live search route. */
+export const VSM_SEARCH_PATH = '/search/';
+/** VSM's search parameter — the words searched, never a code. */
+export const VSM_SEARCH_QUERY_PARAM = 'q';
+/** Our VSM affiliate tag. */
+export const VSM_AFFILIATE_ID = 'notesnap';
 
 /** Above this the query is not a search, it is a paste — trim it down. */
 export const MAX_EXTERNAL_QUERY_LENGTH = 120;
@@ -133,6 +158,20 @@ export function musicnotesSearchUrl(raw: unknown): string | undefined {
   const q = normalizeSearchQuery(raw);
   if (q === '') return undefined;
   return `${MUSICNOTES_SEARCH_ORIGIN}${MUSICNOTES_SEARCH_PATH}?${MUSICNOTES_SEARCH_QUERY_PARAM}=${encodeURIComponent(q)}`;
+}
+
+/**
+ * The Virtual Sheet Music search URL for a free-text query, or undefined when
+ * there is nothing to search for. Same words as the SMD link, different
+ * retailer: `?q=<encoded>&af=notesnap`.
+ */
+export function vsmSearchUrl(raw: unknown): string | undefined {
+  const q = normalizeSearchQuery(raw);
+  if (q === '') return undefined;
+  return (
+    `${VSM_SEARCH_ORIGIN}${VSM_SEARCH_PATH}?${VSM_SEARCH_QUERY_PARAM}=${encodeURIComponent(q)}` +
+    `&af=${VSM_AFFILIATE_ID}`
+  );
 }
 
 /** Everything the external section needs to render (or not) — pure data. */
