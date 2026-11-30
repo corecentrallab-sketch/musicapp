@@ -13,6 +13,7 @@ import {
   NO_MATCH_BODY_TINY,
   NO_MATCH_TITLE_LIBRARY,
   NO_MATCH_TITLE_TINY,
+  SILENT_CAPTURE_MAX_PEAK_DBFS,
   captureDiagnosticHeaders,
   captureDiagnosticLine,
   isSilentCapture,
@@ -121,9 +122,17 @@ try {
     NO_MATCH_BODY_TINY,
     'the silent capture gets the retry-first message verbatim',
   );
-  // The floor itself: inclusive at −40, and only a MEASURED peak can decide.
-  assertEq(isTinyCapture({ bytes: 198345, durationMs: 12400, peakDbFS: -40 }), true, 'exactly at the −40 floor counts as silence');
-  assertEq(isTinyCapture({ bytes: 198345, durationMs: 12400, peakDbFS: -39.9 }), false, 'just above the floor is a real listen');
+  // The floor itself, RESOLVED from the constant (D42 moved it −40 → −50, and a
+  // hard-coded boundary here would have silently kept testing the old value).
+  // The value is still pinned explicitly, so moving the constant again is a
+  // deliberate edit in TWO places rather than a silent behaviour change.
+  assertEq(SILENT_CAPTURE_MAX_PEAK_DBFS, -50, 'the silence floor is −50 dBFS (D42)');
+  // Inclusive AT the floor, exclusive just above it, and only a MEASURED peak
+  // can decide — every assertion the −40 pin carried, now expressed against the
+  // constant so the boundary can never drift away from it.
+  assertEq(isTinyCapture({ bytes: 198345, durationMs: 12400, peakDbFS: SILENT_CAPTURE_MAX_PEAK_DBFS }), true, 'exactly at the floor counts as silence');
+  assertEq(isTinyCapture({ bytes: 198345, durationMs: 12400, peakDbFS: SILENT_CAPTURE_MAX_PEAK_DBFS + 0.1 }), false, 'just above the floor is a real listen');
+  assertEq(isTinyCapture({ bytes: 198345, durationMs: 12400, peakDbFS: -40 }), false, 'the old −40 floor no longer flags a loud-enough room listen (D42: the owner was told "move closer" over audible music)');
   assertEq(isTinyCapture({ bytes: 198345, durationMs: 12400, peakDbFS: null }), false, 'no peak measurement → no silence verdict');
   assertEq(isTinyCapture({ bytes: 198345, durationMs: 12400, peakDbFS: Number.NaN }), false, 'a non-finite peak is not evidence');
   assertEq(isSilentCapture({ bytes: null, durationMs: null, peakDbFS: -18 }), false, 'a loud capture is never silent');
