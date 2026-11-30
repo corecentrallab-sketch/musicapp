@@ -532,8 +532,8 @@ probe('and the honesty sweep is not vacuous', 'empty', 'real', () =>
 assertEq(SCAN_FIND.length > 1500, true, 'the shared find section was read (the money path’s half)');
 assertEq(
   SECTION.indexOf('readCoverText(') >= 0,
-  true,
-  'and it still reads the page’s printed words on device',
+  false,
+  'and it no longer reads the page at all — the scanner imports (owner 11-28)',
 );
 
 // ════════════════════════════════════════════════════════════════════════════

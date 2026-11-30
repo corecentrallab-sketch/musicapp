@@ -448,49 +448,33 @@ export function piecePageOffersSaveToLibrary(pieceSource: string): boolean {
 
 /**
  * 5a. THE SCAN'S RESULT SURFACE ALWAYS HAS A WAY FORWARD (v37 item 5, re-pointed
- * by v43 item C). `sectionSource` is src/components/ScanFindSection.tsx — the ONE
- * resolve page a photographed page lands on (v43 deleted the find-a-piece cover
- * modal this guard used to read).
+ * by v43 item C and AGAIN BY THE OWNER'S 11-28 DECISION). `sectionSource` is
+ * src/components/ScanFindSection.tsx — the ONE panel a photographed page lands on.
  *
  * The owner's finding (item 10): with nothing readable in the field the search
- * button was disabled and the result was a dead end. v43's diagnosis added the
- * second, worse case — a garbage read ("4ox 2Apx ors white Freddie Mer") that the
- * user could search with. Both are resolved here, and every branch is driven by
- * the PURE model (`scanFindView(` decides, `scanFindActions(` says what may be
- * rendered), never by a check inlined in the component:
- *   • SUGGESTIONS — up to three pieces the read answers, each opening the piece
- *     (`openCandidate(candidate)`), or the same search one tap on when the host
- *     holds no catalog row (`onSearch(candidate.query)`);
- *   • THE USER'S OWN TITLE — the typed field + its CTA, present in EVERY state
- *     including garbage (`actions.offerTypedSearch`);
+ * button was disabled and the result was a dead end. The panel no longer reads the
+ * page at all, so the dead end can only come back one way — a panel with nothing
+ * to type in. This pins the opposite: every branch is driven by the PURE model
+ * (`scanFindView(` decides, `scanFindActions(` says what may be rendered), and
+ *   • THE USER'S OWN TITLE — the typed field + its CTA, present whenever a page
+ *     exists (`actions.offerTypedSearch`);
  *   • RETAKE — the way out (`actions.offerRetake`);
- *   • the words that were read are offered as a search ONLY behind
- *     `actions.offerReadSearch`, which the model makes false for every garbage
- *     read, and the field is never filled from a garbage read at all;
- *   • the section builds no retailer URL of its own — the money path is the
- *     piece page / the one search, never a hand-written link here.
+ *   • the panel builds no retailer URL of its own — the money path is the one
+ *     search, never a hand-written link here.
  */
 export function coverScanResultOffersTheWayForward(sectionSource: string): boolean {
   const src = maskComments(sectionSource);
-  if (src.length < 3000) return false;
+  if (src.length < 1200) return false;
   // The pure decisions are what the surface renders from.
   if (src.indexOf('scanFindView(') < 0) return false;
   if (src.indexOf('scanFindActions(') < 0) return false;
-  if (src.indexOf('actions.offerReadSearch') < 0) return false;
-  if (src.indexOf('actions.showReadWords') < 0) return false;
   if (src.indexOf('actions.offerTypedSearch') < 0) return false;
   if (src.indexOf('actions.offerRetake') < 0) return false;
-  // SUGGESTIONS: the way forward for a title we can name.
-  if (src.indexOf('SCAN_FIND_CANDIDATES_LABEL') < 0) return false;
-  if (src.indexOf('openCandidate(candidate)') < 0) return false;
-  if (src.indexOf('onSearch(candidate.query)') < 0) return false;
-  // THE USER'S OWN TITLE: the way out of every state, garbage included.
+  // THE USER'S OWN TITLE: the way out of every state.
   if (src.indexOf('SCAN_FIND_TYPED_SEARCH_CTA') < 0) return false;
-  if (src.indexOf('onSearch(typedTitle)') < 0) return false;
+  if (src.indexOf('onSearch(query)') < 0) return false;
   // RETAKE.
   if (src.indexOf('SCAN_FIND_RETAKE_CTA') < 0) return false;
-  // A garbage read never fills the field it would be searched from.
-  if (src.indexOf("next.quality === 'garbage' ? ''") < 0) return false;
   // …and the section itself builds no retailer URL (it cannot invent one).
   return src.indexOf('https://') < 0;
 }

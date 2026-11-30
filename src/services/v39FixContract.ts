@@ -26,6 +26,9 @@ import { maskComments } from './modalBackContract';
 // v42 fix D re-pointed FIX 1b's host half: the words a scan read are a proposal
 // the user confirms, not a query the screen runs (services/uxrV42Contract.ts).
 import { ocrPrefillIsExplicit } from './uxrV42Contract';
+// The vocabulary of a read — what must NEVER appear on the scan path again
+// (owner 11-28). Shared with the one-door guards so the two cannot disagree.
+import { SCAN_READ_TOKENS } from './scanOneDoorContract';
 
 // ─── THE FILES THESE FIXES OWN ───────────────────────────────────────────────
 
@@ -135,11 +138,16 @@ export function scanStorePersistsBeforeItNamesThePage(storeSource: string): bool
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * The money path, read from the two hosts and the shared section: the page goes
- * through the app's existing on-device reader, the read decides what may be
- * searched, the confirmed words are handed to the host, and the host opens the
- * EXISTING find-a-piece surface with them. Nothing here builds a retailer URL or
- * a second search: this path is a reader plus the one search the app already has.
+ * The money path, read from the two hosts and the shared panel: a photographed
+ * page is IMPORTED — nothing is read off it — the user types the title they can
+ * already read, and the host opens the EXISTING find-a-piece surface with it.
+ * Nothing here builds a retailer URL or a second search: this path is an import
+ * panel plus the one search the app already has.
+ *
+ * RE-POINTED BY THE OWNER'S 11-28 DECISION ("OCR is not a money path"). This guard
+ * used to REQUIRE `readCoverText(` in the panel, because reading the words was the
+ * feature. It now requires the opposite: no recogniser, no title logic, no
+ * classifier, no query built from anything but the user's own typing.
  */
 export function scanFindOpensTheOneSearch(sources: {
   scanScreen: string;
@@ -152,18 +160,15 @@ export function scanFindOpensTheOneSearch(sources: {
   const section = maskComments(sources?.section ?? '');
   const host = maskComments(sources?.host ?? '');
   if (screen.length < 4000 || viewer.length < 2000) return false;
-  if (section.length < 1500 || host.length < 2000) return false;
-  // The section: the ONE reader, the ONE decision, and the confirmed query out.
-  if (section.indexOf('readCoverText(') < 0) return false;
+  if (section.length < 1200 || host.length < 2000) return false;
+  // NOTHING IS READ OFF THE PHOTO (owner 11-28) — not in the panel, and not in the
+  // pure model it decides from.
+  for (const token of SCAN_READ_TOKENS) {
+    if (section.indexOf(token) >= 0) return false;
+  }
+  // The panel: the one pure decision, and the USER'S OWN typed title out.
   if (section.indexOf('scanFindView(') < 0) return false;
-  if (section.indexOf('onSearch(') < 0) return false;
-  // RE-POINTED by v43 item C: the one resolve page has SEVERAL `onSearch(`
-  // call sites (a candidate's own title, the typed title, the read words), so a
-  // bare `onSearch(` check no longer proves the READ reaches the search — it
-  // stayed true with the read's own hand-off deleted, and the v39 mutation probe
-  // ("the read never reaches the search") caught exactly that. The confirmed read
-  // must be one of those call sites.
-  if (section.indexOf('onSearch(confirmed)') < 0) return false;
+  if (section.indexOf('onSearch(query)') < 0) return false;
   if (section.indexOf('fetch(') >= 0) return false;
   if (/https?:\/\//.test(section)) return false;
   // Both doors render it and hand the query on.
@@ -177,12 +182,12 @@ export function scanFindOpensTheOneSearch(sources: {
   if (screen.indexOf(FIND_PIECE_MOUNT) < 0) return false;
   if (viewer.indexOf(FIND_PIECE_MOUNT) < 0) return false;
   if (host.indexOf('initialQuery?: string') < 0) return false;
-  // RE-POINTED by v42 fix D (owner, v41 device pass 10-20): the words a scan read
-  // are a PROPOSAL, not a query. The host still takes them (`initialQuery`), but
-  // it seeds a VISIBLE, EDITABLE prefill the user confirms — it must not seed the
-  // debounced search (that made a photo's words an invisible auto-query), and the
-  // one control that turns the proposal into a search must be rendered. That half
-  // is asserted by `ocrPrefillIsExplicit` (services/uxrV42Contract.ts).
+  // RE-POINTED by v42 fix D (owner, v41 device pass 10-20): the words a scan hands
+  // over are a PROPOSAL, not a query. The host still takes them (`initialQuery`),
+  // but it seeds a VISIBLE, EDITABLE prefill the user confirms — it must not seed
+  // the debounced search (that made a photo's words an invisible auto-query), and
+  // the one control that turns the proposal into a search must be rendered. That
+  // half is asserted by `ocrPrefillIsExplicit` (services/uxrV42Contract.ts).
   if (!ocrPrefillIsExplicit(sources.host ?? '')) return false;
   // The scan path itself never builds a retailer link (the host owns the money
   // path): no affiliate/search URL tokens in the two scan surfaces.
@@ -194,10 +199,11 @@ export function scanFindOpensTheOneSearch(sources: {
 }
 
 /**
- * WHAT THIS PATH MAY CLAIM. It reads printed WORDS to search for a piece. It does
- * not read the printed notes, is not OMR, and claims no edition — so none of those
- * words may appear in the flow's user-facing sources (comments are masked, so a
- * comment may discuss the rule).
+ * WHAT THIS PATH MAY CLAIM. It imports the user's own photo and searches a title
+ * the user typed. It does not read the printed words, it does not read the printed
+ * notes, is not OMR, and claims no edition — so none of those words may appear in
+ * the flow's user-facing sources (comments are masked, so a comment may discuss
+ * the rule).
  */
 export const SCAN_BANNED_CLAIMS: readonly string[] = [
   'omr',
