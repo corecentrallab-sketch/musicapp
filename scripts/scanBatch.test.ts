@@ -290,9 +290,9 @@ assertEq(
   'counted independently: exactly one TextInput in the resolve page',
 );
 assertEq(
-  SECTION.indexOf('SCAN_FIND_TYPED_SEARCH_CTA') >= 0 && SECTION.indexOf('SCAN_FIND_SEARCH_WORDS_CTA') >= 0,
+  SECTION.indexOf('SCAN_FIND_TYPED_SEARCH_CTA') >= 0,
   true,
-  'and its one CTA keeps both wordings (the read’s words / the user’s own title)',
+  'and its one CTA is the user’s own title (the read’s "search these words" label went with the read, 11-28)',
 );
 // The scanner still opens the resolve page with the words, the piece and the retake.
 assertEq(
@@ -396,10 +396,10 @@ assertEq(
   'MUTATION (d3): an auto-search that skips the explained step FAILS the same guard',
 );
 
-// (e) the "Search these words" box comes back as a second field
+// (e) a second field comes back beside the user's own title
 const secondField = SECTION.replace(
-  '          <Text style={styles.hint}>\n            {actions.showReadWords ? SCAN_FIND_CONFIRM_HINT : SCAN_FIND_TYPED_HINT}',
-  '          <TextInput style={styles.field} value={typed} onChangeText={setTyped} />\n          <Text style={styles.hint}>\n            {actions.showReadWords ? SCAN_FIND_CONFIRM_HINT : SCAN_FIND_TYPED_HINT}',
+  '          <Text style={styles.fieldLabel}>{view.fieldLabel}</Text>',
+  '          <TextInput style={styles.field} value={readWords} onChangeText={setReadWords} />\n          <Text style={styles.fieldLabel}>{view.fieldLabel}</Text>',
 );
 assert(secondField !== SECTION, 'mutation (e) put a second field back on the resolve page');
 assertEq(

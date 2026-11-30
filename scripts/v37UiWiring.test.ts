@@ -898,47 +898,42 @@ assertEq(
   'MUTATION: a piece page with no save action FAILS piecePageOffersSaveToLibrary',
 );
 
-// MUTATION 21 (item 5): the read's words become a search again — the garbage
-// read is searchable, which is exactly the owner's on-device failure.
-const searchTheDebris = scanSectionSource.replace(/actions\.offerReadSearch/g, 'true');
+// MUTATION 21 (item 5, re-pointed 11-28): the panel stops consulting the pure
+// model, so nothing decides what it may offer.
+const searchTheDebris = scanSectionSource.replace('scanFindView(', 'scanFindViewIgnored(');
 assert(searchTheDebris !== scanSectionSource, 'mutation 21 changed the resolve page');
 assertEq(
   coverScanResultOffersTheWayForward(searchTheDebris),
   false,
-  'MUTATION: a resolve page that offers a search for a garbage read FAILS coverScanResultOffersTheWayForward',
+  'MUTATION: a resolve page that ignores the pure model FAILS coverScanResultOffersTheWayForward',
 );
 
-// MUTATION 22 (item 5): the words field is shown in every state, garbage included.
-const wordsAlways = scanSectionSource.replace(/actions\.showReadWords/g, 'true');
+// MUTATION 22 (item 5, re-pointed 11-28): the field for the user's own title is
+// gated on something else — the way out is gone for some states.
+const wordsAlways = scanSectionSource.replace(/actions\.offerTypedSearch/g, 'actions.showReadWords');
 assert(wordsAlways !== scanSectionSource, 'mutation 22 changed the resolve page');
 assertEq(
   coverScanResultOffersTheWayForward(wordsAlways),
   false,
-  'MUTATION: a read-words field shown for every read FAILS coverScanResultOffersTheWayForward',
+  'MUTATION: a panel whose title field is not the model’s offer FAILS coverScanResultOffersTheWayForward',
 );
 
-// MUTATION 23 (item 5): a suggestion no longer opens anything (the dead end is back).
-const deadSuggestion = scanSectionSource.replace(
-  'onPress={() => openCandidate(candidate)}',
-  'onPress={() => {}}',
-);
+// MUTATION 23 (item 5, re-pointed 11-28): the retake is no longer offered.
+const deadSuggestion = scanSectionSource.replace(/actions\.offerRetake/g, 'actions.offerNothing');
 assert(deadSuggestion !== scanSectionSource, 'mutation 23 changed the resolve page');
 assertEq(
   coverScanResultOffersTheWayForward(deadSuggestion),
   false,
-  'MUTATION: a suggestion that opens nothing FAILS coverScanResultOffersTheWayForward',
+  'MUTATION: a panel that drops the retake FAILS coverScanResultOffersTheWayForward',
 );
 
-// MUTATION 24 (item 5): a song we hold no score for searches for nothing.
-const emptySuggestionSearch = scanSectionSource.replace(
-  'onSearch(candidate.query)',
-  "onSearch('')",
-);
+// MUTATION 24 (item 5, re-pointed 11-28): the typed title reaches nothing.
+const emptySuggestionSearch = scanSectionSource.replace('onSearch(query)', 'onSearch(undefined)');
 assert(emptySuggestionSearch !== scanSectionSource, 'mutation 24 changed the resolve page');
 assertEq(
   coverScanResultOffersTheWayForward(emptySuggestionSearch),
   false,
-  'MUTATION: a suggestion whose search runs nothing FAILS coverScanResultOffersTheWayForward',
+  'MUTATION: a panel whose typed title goes nowhere FAILS coverScanResultOffersTheWayForward',
 );
 
 // MUTATION 25 (item 5): the user's own title loses its CTA — the way out is gone.
@@ -950,16 +945,13 @@ assertEq(
   'MUTATION: a resolve page with no typed-title CTA FAILS coverScanResultOffersTheWayForward',
 );
 
-// MUTATION 26 (item 5): a garbage read fills the field it would be searched from.
-const debrisInField = scanSectionSource.replace(
-  "next.quality === 'garbage' ? ''",
-  "next.quality === 'garbage' ? next.query",
-);
+// MUTATION 26 (item 5, re-pointed 11-28): the retake control loses its label.
+const debrisInField = scanSectionSource.split('SCAN_FIND_RETAKE_CTA').join('SCAN_FIND_GO_BACK_CTA');
 assert(debrisInField !== scanSectionSource, 'mutation 26 changed the resolve page');
 assertEq(
   coverScanResultOffersTheWayForward(debrisInField),
   false,
-  'MUTATION: a field filled from a garbage read FAILS coverScanResultOffersTheWayForward',
+  'MUTATION: a panel whose retake control lost its copy FAILS coverScanResultOffersTheWayForward',
 );
 
 // MUTATION 27 (item 5): the resolve page starts building its own retailer URL.

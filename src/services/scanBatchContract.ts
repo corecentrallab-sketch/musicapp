@@ -133,25 +133,24 @@ export function autoSearchIsExplainedAndCancellable(
 }
 
 /**
- * 5. ONE FIELD, ONE CTA (v45 slice 4, owner). The read's words and the user's own
- * title are the SAME editable field now — a second `TextInput` on this page is the
- * duplicate box the owner asked to merge away. The one CTA keeps printing the
- * words it will search (v44 #59), and its label still switches between "Search
- * these words" and the typed-title wording, from the same field.
+ * 5. ONE FIELD, ONE CTA (v45 slice 4, owner; re-pointed by the owner's 11-28
+ * decision). The panel under the camera carries exactly ONE `TextInput` — the
+ * user's own title — and ONE control, which keeps printing the words it will
+ * search. There is no second box because there is no longer a read to put in one:
+ * the old "search these words" label is gone with the read itself.
  */
 export function scanSearchIsSingleField(sectionSource: string): boolean {
   const src = maskComments(sectionSource);
-  if (src.length < 3000) return false;
+  if (src.length < 1200) return false;
   const inputs = (src.match(/<TextInput/g) ?? []).length;
   if (inputs !== 1) return false;
-  // the ONE CTA, with both labels (the read's words / the user's own title)
-  if (src.indexOf('SCAN_FIND_SEARCH_WORDS_CTA') < 0) return false;
+  // the ONE CTA, in the user's own words
   if (src.indexOf('SCAN_FIND_TYPED_SEARCH_CTA') < 0) return false;
   // …printing the words it will actually search (v44 #59 — never an empty control)
   if (src.indexOf('styles.searchWordsBold') < 0) return false;
   // …and the field really is editable and really is what gets searched.
   if (src.indexOf('onChangeText={setText}') < 0) return false;
-  return src.indexOf('onSearch(typedTitle)') >= 0;
+  return src.indexOf('onSearch(query)') >= 0;
 }
 
 /**

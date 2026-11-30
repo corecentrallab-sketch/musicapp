@@ -58,7 +58,21 @@ import {
   type OcrTitleReason,
 } from './ocrTitleCandidates';
 import { OCR_TITLE_CORPUS } from './ocrTitleCorpus';
-import { SCAN_FIND_PAGE_OF_MUSIC_LINE, SCAN_FIND_WEAK_LINE, type ScanFindRead } from './scanFind';
+
+// ─── the shapes this module judges ──────────────────────────────────────────
+//
+// IT IS FED A READ, AND NOTHING FEEDS IT ONE ANY MORE. The scan panel stopped
+// reading the photo (owner 11-28: OCR is not a money path), so the scanner no
+// longer classifies anything. The shapes and the copy stay here, local, so this
+// module and its own guards still compile and can be reasoned about on their own
+// instead of leaning on a read-free `services/scanFind`.
+export interface ScanClassifyRead {
+  text?: string | null;
+  failed?: boolean;
+  blocks?: OcrBlock[] | null;
+  imageSize?: OcrImageSize | null;
+  photoKind?: 'cover' | 'page';
+}
 
 // ─── copy ───────────────────────────────────────────────────────────────────
 
@@ -85,7 +99,12 @@ export const SCAN_CLASSIFY_NO_CANDIDATE_LINE =
   'We read a title but could not match it to a piece we hold — check the words below, or type the title yourself.';
 
 /** What the screen says about a photo that is notation rather than a cover. */
-export const SCAN_CLASSIFY_SCORE_PAGE_LINE = SCAN_FIND_PAGE_OF_MUSIC_LINE;
+export const SCAN_CLASSIFY_SCORE_PAGE_LINE =
+  'This looks like a page of music — a cover or title page helps find the piece.';
+
+/** A read that came back, but too thin to trust as a title. */
+export const SCAN_CLASSIFY_WEAK_LINE =
+  'We could only partly read that photo — check the words below, or type the title yourself.';
 
 // ─── the tuple ──────────────────────────────────────────────────────────────
 
@@ -210,7 +229,7 @@ function holdPlan(line: string | null): ScanAutoSearchPlan {
  * is geometry, so nothing without it may fire a lookup on the user's behalf.
  */
 export function classifyScanPhoto(
-  read?: ScanFindRead | null,
+  read?: ScanClassifyRead | null,
   corpus?: ReadonlyArray<OcrTitleCorpusEntry> | null,
 ): ScanPhotoClassification {
   const blocks: OcrBlock[] = Array.isArray(read?.blocks) ? (read!.blocks as OcrBlock[]) : [];
@@ -245,7 +264,7 @@ export function classifyScanPhoto(
       best: null,
       query: words.length > 0 ? words : null,
       autoSearch: holdPlan(
-        quality === 'weak' ? SCAN_FIND_WEAK_LINE : COVER_SCAN_NO_TEXT_LINE,
+        quality === 'weak' ? SCAN_CLASSIFY_WEAK_LINE : COVER_SCAN_NO_TEXT_LINE,
       ),
     };
   }
@@ -315,7 +334,7 @@ export function classifyScanPhoto(
             : COVER_SCAN_NO_TEXT_LINE
           : result.candidates.length === 0
             ? SCAN_CLASSIFY_NO_CANDIDATE_LINE
-            : SCAN_FIND_WEAK_LINE,
+            : SCAN_CLASSIFY_WEAK_LINE,
       );
 
   return {

@@ -20,8 +20,10 @@
  * Plain Node, no react-native, no network. Run with: npm run test:tier1
  */
 import {
-  SCAN_FIND_CTA,
-  SCAN_FIND_RAW_QUERY_NOTE,
+  SCAN_FIND_NO_PAGE_LINE,
+  SCAN_FIND_TYPED_SEARCH_CTA,
+  SCAN_IMPORT_LINE,
+  SCAN_IMPORT_NOTE,
   SCAN_SAVED_AS_YOU_GO_LINE,
   scanFindQuery,
   scanFindView,
@@ -30,7 +32,6 @@ import {
   scanSessionResumedLine,
   scanSessionTitle,
 } from '../src/services/scanFind';
-import { coverQueryFromScan } from '../src/services/coverScan';
 import {
   V39_FIND_PIECE_PATH,
   V39_HISTORY_PATH,
@@ -143,36 +144,32 @@ const PACKAGE = readAppFile('package.json');
 // 1. PURE LOGIC — the scanned page's decision
 // ─────────────────────────────────────────────────────────────────────────────
 
-console.log('\nv39 fixes — the scanned page\u2019s own decision (pure)');
+console.log('\nv39 fixes — the scanned page\u2019s own decision (pure, and read-free)');
 
-const readReady = scanFindView({ text: 'Für Elise', failed: false });
-assertEq(readReady.status, 'ready', 'a read with words is ready');
-assert(readReady.canSearch === true, 'a read with words may be searched');
-assert(readReady.query.length > 0, 'the confirmed query carries the words that were read');
+// RE-POINTED BY THE OWNER'S 11-28 DECISION: the panel no longer reads the photo.
+// What is left to decide is small and honest — is there a page, and has the user
+// typed a title of their own?
+const scanIdle = scanFindView(null);
+assertEq(scanIdle.status, 'idle', 'nothing captured yet is its own state');
+assertEq(scanIdle.line, SCAN_FIND_NO_PAGE_LINE, 'and it says there is nothing to search yet');
+assertEq(scanIdle.canSearch, false, 'the idle state cannot search');
+assertEq(scanFindQuery(null, 'Für Elise'), null, 'no page = no query, whatever is typed');
 
-const readFailed = scanFindView({ text: '', failed: true });
-assertEq(readFailed.status, 'ocr-failed', 'a broken read is its own state');
-assertEq(readFailed.query, '', 'a broken read invents no query');
-assertEq(readFailed.canSearch, false, 'a broken read searches nothing');
-assert(!!readFailed.line, 'a broken read still says something to the user');
+const PAGE = { uri: 'file:///library/scanned/page-001.jpg' };
+const imported = scanFindView(PAGE, '');
+assertEq(imported.status, 'import', 'a captured page lands on the import state');
+assertEq(imported.line, SCAN_IMPORT_LINE, 'the import state says the pages are saved and readable offline');
+assertEq(imported.canSearch, false, 'a page alone searches nothing — nothing is read off it');
+assertEq(scanFindQuery(PAGE, '   '), null, 'whitespace is not a title');
 
-const readBlank = scanFindView({ text: '   \n  ', failed: false });
-assertEq(readBlank.canSearch, false, 'a page with no words on it searches nothing');
-assertEq(readBlank.query, '', 'a wordless page invents no query');
-
-const readIdle = scanFindView(null);
-assertEq(readIdle.status, 'idle', 'nothing read yet is its own state');
-assertEq(readIdle.line, null, 'the idle state says nothing about a read that never happened');
-assertEq(readIdle.canSearch, false, 'the idle state cannot search');
-
-assertEq(scanFindQuery({ text: '', failed: true }), null, 'the query helper refuses a failed read');
-assertEq(scanFindQuery(null), null, 'the query helper refuses an unread page');
+const typed = scanFindView(PAGE, '  Clair de Lune  ');
+assertEq(typed.canSearch, true, 'a title the USER typed may be searched');
+assertEq(scanFindQuery(PAGE, '  Clair de Lune  '), 'Clair de Lune', 'the query is exactly the user\u2019s own title, trimmed');
 assertEq(
-  scanFindQuery({ text: 'Clair de Lune' }),
-  coverQueryFromScan({ ocrText: 'Clair de Lune', ocrFailed: false }).query,
-  'the scan uses the cover scan\u2019s OWN decision, not a second one',
+  scanFindQuery(PAGE, 'Für Elise'),
+  'Für Elise',
+  'and it is never rewritten, re-ordered or dressed up',
 );
-assertEq(readReady.line, coverQueryFromScan({ ocrText: 'Für Elise' }).line, 'the ready line is the shared one');
 
 assertEq(scanFinishCta(0), 'Done', 'no pages = a plain Done');
 assertEq(scanFinishCta(1), 'Done (1 page)', 'one page reads in the singular');
@@ -190,10 +187,10 @@ assertEq(scanPageFileLabel(-3), 'page-001.jpg', 'a nonsense index cannot produce
 assertEq(scanSessionTitle('1/2/2026'), 'Scanned score 1/2/2026', 'the title carries the device\u2019s own date');
 assertEq(scanSessionTitle('  '), 'Scanned score', 'an empty date label is not printed');
 
-assert(SCAN_FIND_CTA.length > 0 && SCAN_SAVED_AS_YOU_GO_LINE.length > 0, 'the flow carries its own copy');
+assert(SCAN_FIND_TYPED_SEARCH_CTA.length > 0 && SCAN_SAVED_AS_YOU_GO_LINE.length > 0, 'the flow carries its own copy');
 assert(
-  SCAN_FIND_RAW_QUERY_NOTE.toLowerCase().indexOf('notes into a score') >= 0,
-  'the money-path note states the raw-query boundary',
+  SCAN_IMPORT_NOTE.toLowerCase().indexOf('notes into a score') >= 0,
+  'the money-path note states the boundary: the photo is imported, not interpreted',
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -228,7 +225,7 @@ assertEq(
     host: FIND_PIECE,
   }),
   true,
-  'FIX 1b: both scan doors read the words and open the ONE find-a-piece search with them',
+  'FIX 1b: both scan doors import the page and open the ONE find-a-piece search with the title the user types',
 );
 assertEq(
   scanFindCopyClaimsNoNoteReading([SCAN_FIND, SCAN_SECTION, SCAN_SCREEN, SCANNED_VIEWER]),
@@ -321,9 +318,21 @@ probe('the undo stops deleting the file it dropped', storeWithoutUndoDelete, LIB
   scanStorePersistsBeforeItNamesThePage(storeWithoutUndoDelete),
 );
 
-const sectionWithoutHandOff = mutate(SCAN_SECTION, 'onSearch(confirmed)', 'noHandOff(confirmed)');
-probe('the read never reaches the search', sectionWithoutHandOff, SCAN_SECTION, () =>
+const sectionWithoutHandOff = mutate(SCAN_SECTION, 'onSearch(query)', 'noHandOff(query)');
+probe('the typed title never reaches the search', sectionWithoutHandOff, SCAN_SECTION, () =>
   scanFindOpensTheOneSearch({ scanScreen: SCAN_SCREEN, viewer: SCANNED_VIEWER, section: sectionWithoutHandOff, host: FIND_PIECE }),
+);
+
+// THE 11-28 MUTATION: put the recogniser back on the scan path. The guard must go
+// red — an import panel that starts reading the photo again is the defect the
+// owner ruled out.
+const sectionReadingAgain = mutate(
+  SCAN_SECTION,
+  'export const ScanFindSection',
+  'const firstLook = await readCoverText(pageUri);\nexport const ScanFindSection',
+);
+probe('the panel reads the photo again', sectionReadingAgain, SCAN_SECTION, () =>
+  scanFindOpensTheOneSearch({ scanScreen: SCAN_SCREEN, viewer: SCANNED_VIEWER, section: sectionReadingAgain, host: FIND_PIECE }),
 );
 
 const viewerWithoutTheDoor = mutate(SCANNED_VIEWER, '<FindPieceScreen initialQuery={findQuery}', '<View');

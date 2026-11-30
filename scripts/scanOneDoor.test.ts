@@ -1,8 +1,9 @@
 /**
  * v43 item C6 — THE ONE-DOOR GUARDS, run against the REAL sources.
  *
- * v43 retired the find-a-piece cover-scan door. These assertions are what stop it
- * coming back, and each one is mutated below to prove it bites.
+ * v43 retired the find-a-piece cover-scan door. v11-28 retired the READ behind the
+ * surviving one. These assertions are what stop either coming back, and each one
+ * is mutated below to prove it bites.
  */
 const assert = require('assert');
 const fs = require('fs');
@@ -11,21 +12,17 @@ import {
   SCAN_TAKE_SAVES_COPY,
   captureScreenShowsTheFramingNotice,
   findPieceHasNoCoverScanAffordance,
+  framingHintPromisesNoLookup,
   framingTipCarriesTheOwnerCopy,
   framingTipColoursCannotInvert,
   framingTipIsNeverClipped,
-  garbageNeverOffersAReadSearch,
+  importPanelOffersTheTypedSearch,
   noScreenMountsTheRetiredModal,
-  oneDoorReadsTheCover,
-  pageScanNeverOffersAGarbageQuery,
+  onlyTheUsersOwnTitleCanBeSearched,
   readCoverTextCallSites,
+  theScanPathNeverReadsThePhoto,
 } from '../src/services/scanOneDoorContract';
-import {
-  SCAN_FIND_CONFIRM_LABEL,
-  SCAN_FIND_PAGE_OF_MUSIC_LINE,
-  SCAN_FIND_WHAT_WE_READ_LABEL,
-  scanFindView,
-} from '../src/services/scanFind';
+import { SCAN_COVER_ONLY_HINT } from '../src/services/scanFind';
 
 declare const require: any;
 declare const process: any;
@@ -58,22 +55,27 @@ const RESOLVE = 'src/components/ScanFindSection.tsx';
 const FIND_PIECE = 'src/screens/FindPieceScreen.tsx';
 const SCAN_SCREEN = 'src/screens/ScanScoreScreen.tsx';
 const SCANNED_VIEWER = 'src/screens/ScannedViewerScreen.tsx';
+const SCAN_FIND_MODEL = 'src/services/scanFind.ts';
 const RETIRED_MODAL = 'src/components/CoverScanModal.tsx';
 
 const resolveSource = read(RESOLVE);
 const findPieceSource = read(FIND_PIECE);
 const scanScreenSource = read(SCAN_SCREEN);
 const scannedViewerSource = read(SCANNED_VIEWER);
-const scanFindSource = read('src/services/scanFind.ts');
+const scanFindSource = read(SCAN_FIND_MODEL);
 
 console.log('\nv43 C6 — the live files');
 assertEq(resolveSource.length > 4000, true, `read ${RESOLVE} (${resolveSource.length} chars)`);
 assertEq(findPieceSource.length > 8000, true, `read ${FIND_PIECE} (${findPieceSource.length} chars)`);
 assertEq(scanScreenSource.length > 8000, true, `read ${SCAN_SCREEN} (${scanScreenSource.length} chars)`);
 
-console.log('\nv43 C6 — ONE door: the read has exactly one home');
-assertEq(readCoverTextCallSites(resolveSource), 1, 'the resolve page calls the recogniser exactly once');
-assertEq(oneDoorReadsTheCover(resolveSource), true, 'the one read is what the view is built from');
+console.log('\nv43 C6 — ONE door, and it reads nothing (owner 11-28)');
+assertEq(readCoverTextCallSites(resolveSource), 0, 'the panel under the camera never calls the recogniser');
+assertEq(
+  theScanPathNeverReadsThePhoto({ section: resolveSource, model: scanFindSource }),
+  true,
+  'no recogniser, no title logic, no classifier, and a model with no place to put a read',
+);
 assertEq(
   fs.existsSync(path.join(repoRoot(), RETIRED_MODAL)),
   false,
@@ -86,38 +88,56 @@ assertEq(
 );
 assertEq(findPieceHasNoCoverScanAffordance(findPieceSource), true, 'the find-a-piece screen has no cover-scan affordance');
 
-console.log('\nv43 C6 — a garbage read is never a search');
-// The owner's real read, as the recogniser returned it.
-// The real reader now hands back BLOCK GEOMETRY (v43 item C1), which is what lets
-// the read be judged: the debris line, its box on the page, the photo's size.
-const OWNER_DEBRIS = {
-  text: '4ox 2Apx ors white Freddie Mer',
-  failed: false,
-  blocks: [
-    {
-      text: '4ox 2Apx ors white Freddie Mer',
-      frame: { x: 60, y: 120, width: 800, height: 90 },
-      lines: [],
-    },
-  ],
-  imageSize: { width: 1000, height: 1400 },
-};
-assertEq(garbageNeverOffersAReadSearch(OWNER_DEBRIS), true, 'the owner’s debris read offers no search, only the typed title + retake');
-// …and the good read is the positive control: it DOES offer one.
+console.log('\nv43 C6 — only the user’s own title can be searched');
 assertEq(
-  garbageNeverOffersAReadSearch({ text: 'Bohemian Rhapsody', failed: false }),
-  false,
-  'a good read is not treated as garbage (the guard is not vacuous)',
+  onlyTheUsersOwnTitleCanBeSearched(),
+  true,
+  'no page = no query, a page with no typing = no query, a typed title = exactly that title',
 );
+assertEq(importPanelOffersTheTypedSearch(resolveSource), true, 'the panel: one field, one control, the words it will search, the sale point');
 
-console.log('\nv43 C6 — the camera says how to frame the shot');
+console.log('\nv43 C6 — the camera says how to frame the shot, and promises no lookup');
 assertEq(captureScreenShowsTheFramingNotice(scanScreenSource), true, 'the capture screen renders the framing notice over the viewfinder');
+assertEq(framingHintPromisesNoLookup(SCAN_COVER_ONLY_HINT), true, 'the framing line asks for framing, not for a title to be read');
 
 // ─── the guards bite ─────────────────────────────────────────────────────────
 console.log('\nv43 C6 — mutations');
-const twoReads = `${resolveSource}\nconst again = await readCoverText(otherUri);\n`;
-assert(twoReads !== resolveSource, 'mutation 1 added a second read');
-assertEq(oneDoorReadsTheCover(twoReads), false, 'MUTATION: a second read call site FAILS oneDoorReadsTheCover');
+const readBack = `${resolveSource}\nconst again = await readCoverText(otherUri);\n`;
+assert(readBack !== resolveSource, 'mutation 1 put the recogniser back in the panel');
+assertEq(
+  theScanPathNeverReadsThePhoto({ section: readBack, model: scanFindSource }),
+  false,
+  'MUTATION: a recogniser call back in the panel FAILS theScanPathNeverReadsThePhoto',
+);
+
+const modelWithARead = scanFindSource.replace(
+  'export interface ScanFindPage {',
+  'export interface ScanFindPage {\n  imageSize?: { width: number; height: number } | null;',
+);
+assert(modelWithARead !== scanFindSource, 'mutation 2 gave the model a place to put a read');
+assertEq(
+  theScanPathNeverReadsThePhoto({ section: resolveSource, model: modelWithARead }),
+  false,
+  'MUTATION: a read-shaped field back on the model FAILS theScanPathNeverReadsThePhoto',
+);
+
+const oldFraming = 'Fit the TITLE at the top of the score into the frame — not the whole page.';
+assertEq(
+  framingHintPromisesNoLookup(oldFraming),
+  false,
+  'MUTATION: the old "fit the TITLE" framing line FAILS framingHintPromisesNoLookup',
+);
+
+const secondField = resolveSource.replace(
+  '<TextInput\n            style={styles.field}',
+  '<TextInput style={styles.field} value={text} onChangeText={setText} />\n          <TextInput\n            style={styles.field}',
+);
+assert(secondField !== resolveSource, 'mutation 3 put a second field back on the panel');
+assertEq(importPanelOffersTheTypedSearch(secondField), false, 'MUTATION: a second field FAILS importPanelOffersTheTypedSearch');
+
+const noSalePoint = resolveSource.split('SCAN_FIND_SALE_POINT_LINE').join('SCAN_FIND_OTHER_LINE');
+assert(noSalePoint !== resolveSource, 'mutation 4 dropped the sale point');
+assertEq(importPanelOffersTheTypedSearch(noSalePoint), false, 'MUTATION: a panel with no sale point FAILS importPanelOffersTheTypedSearch');
 
 const modalBack = `${findPieceSource}\nconst again = <CoverScanModal visible onClose={() => {}} />;\n`;
 assertEq(noScreenMountsTheRetiredModal([modalBack, scanScreenSource]), false, 'MUTATION: a screen mounting the retired modal FAILS the one-door guard');
@@ -130,16 +150,14 @@ const noticeGone = scanScreenSource.split('{SCAN_COVER_ONLY_HINT}').join("{' '}"
 assert(noticeGone !== scanScreenSource, 'mutation removed the framing notice');
 assertEq(captureScreenShowsTheFramingNotice(noticeGone), false, 'MUTATION: a capture screen with no framing notice FAILS captureScreenShowsTheFramingNotice');
 
-assertEq(garbageNeverOffersAReadSearch({ text: 'Bohemian Rhapsody' }), false, 'an empty resolve page offers nothing');
-
 // ════════════════════════════════════════════════════════════════════════════
 // v44 — THE OWNER'S THREE v43-CHECKLIST SCAN DEFECTS
 //
 // #58 (bdb27d6c) the framing tip was black-on-black and sat over the preview;
 // #60 (33732422) its copy was wrong and cut in half;
 // #59 (ce3a2282) a scanned PAGE of music offered the recogniser's debris
-// ("Auio - Metal") as a search query. Each fix has a guard HERE, and each guard is
-// then shown to BITE by mutating the very thing it protects.
+// ("Auio - Metal") as a search query — impossible now that nothing is read.
+// Each surviving fix has a guard HERE, and each guard is then shown to BITE.
 // ════════════════════════════════════════════════════════════════════════════
 const TAKE_LINE = 'Your Take still saves to the library';
 
@@ -173,50 +191,22 @@ assertEq(
   'the old near-black rgba fill is gone',
 );
 
-console.log('\nv44 #59 — a page of music never offers its debris as a query');
-assertEq(pageScanNeverOffersAGarbageQuery(), true, 'the owner’s "Auio - Metal" page read yields no query on the page door');
+console.log('\nv44 #59 — BOTH scan doors land on the same import panel');
 assertEq(
-  scanFindView({ text: 'Auio - Metal', failed: false, photoKind: 'page' }).line === SCAN_FIND_PAGE_OF_MUSIC_LINE,
+  scannedViewerSource.indexOf('<ScanFindSection') >= 0 &&
+    scannedViewerSource.indexOf('onSearch={setFindQuery}') >= 0,
   true,
-  '…it shows the honest page-of-music line instead',
+  'the saved-scan viewer mounts the one panel and hands its query to the one search',
 );
 assertEq(
-  scanFindView({ text: 'Auio - Metal', failed: false, photoKind: 'cover' }).uncorroborated,
+  scanScreenSource.indexOf('<ScanFindSection') >= 0 && scanScreenSource.indexOf('onSearch={setFindQuery}') >= 0,
   true,
-  'the cover door keeps the words but flags them as NOT a vouched-for title',
-);
-const readLabel: string = SCAN_FIND_WHAT_WE_READ_LABEL;
-const vouchedLabel: string = SCAN_FIND_CONFIRM_LABEL;
-assertEq(
-  readLabel !== vouchedLabel,
-  true,
-  'so the field cannot be labelled "Search for" for an uncorroborated read',
-);
-console.log('\nv44 #59 — BOTH scan doors use the one page rule');
-assertEq(
-  scannedViewerSource.indexOf('photoKind="page"') >= 0,
-  true,
-  'the saved-scan viewer (a page of a scanned score) is the page door',
-);
-// RE-POINTED BY v45 SLICE 4 (owner 2026-10-26). The first-photo/later-page rule is
-// still the FALLBACK, but the door now comes from the CLASSIFIER's verdict on the
-// photo itself (`services/scanClassify`) — see scripts/scanBatch.test.ts for the
-// guards that pin the verdict, the honest gate and the mutation proof.
-assertEq(
-  scanScreenSource.indexOf("const pageDoorFallback: 'cover' | 'page' = pages.length > 1 ? 'page' : 'cover';") >= 0,
-  true,
-  'the scanner keeps the cover door for the first photo and the page door from the second on (as the fallback)',
+  'and so does the camera screen',
 );
 assertEq(
-  scanScreenSource.indexOf('const photoDoor = scanPhotoKindFor(scanClassification, pageDoorFallback);') >= 0 &&
-    scanScreenSource.indexOf('photoKind={photoDoor}') >= 0,
+  resolveSource.indexOf('onSearch(query)') >= 0,
   true,
-  'and the read’s own verdict decides the door once the photo has been classified',
-);
-assertEq(
-  resolveSource.indexOf('scanFindView({ ...result, photoKind }') >= 0,
-  true,
-  'and the ONE resolve component hands the photo kind to the same pure model',
+  'and the panel hands over the title the USER typed — there is no read to hand over',
 );
 
 console.log('\nv44 — mutations (each one MUST fail its guard)');
@@ -260,12 +250,6 @@ assertEq(
   framingTipColoursCannotInvert(darkFill),
   false,
   'MUTATION: the hard-coded panel fill back FAILS framingTipColoursCannotInvert',
-);
-
-assertEq(
-  scanFindView({ text: 'Auio - Metal', failed: false }).query,
-  'Auio - Metal',
-  'MUTATION (the pre-fix behaviour): with no photoKind the debris IS the query — which is why the page door must never default to it',
 );
 
 console.log(`\n${passes} passed, ${failures} failed`);
