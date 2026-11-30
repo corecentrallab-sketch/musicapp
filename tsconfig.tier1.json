@@ -309,8 +309,6 @@
     "src/theme/tokens.ts",
     "scripts/designTokens.test.ts",
     "scripts/designTokenMigration.test.ts",
-    "scripts/scoreReaderOrientation.test.ts",
-    "src/services/scanSheetRoute.ts",
-    "scripts/scanSheetRoute.test.ts"
+    "scripts/scoreReaderOrientation.test.ts"
   ]
 }

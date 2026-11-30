@@ -42,15 +42,6 @@ import { readCoverText } from '../services/coverScanOcr';
 import type { OcrTitleCandidate, OcrTitleCorpusEntry } from '../services/ocrTitleCandidates';
 import { classifyScanPhoto, type ScanPhotoClassification } from '../services/scanClassify';
 import {
-  SCAN_SHEET_LADDER_NOTE,
-  SCAN_SHEET_LADDER_TITLE,
-  scanSheetRoute,
-  type ScanSheetStep,
-} from '../services/scanSheetRoute';
-import { trackAffiliateCta } from '../services/affiliateCtaEvents';
-import { AFFILIATE_DISCLOSURE } from '../services/v471bMoneyCta';
-import { PurchaseWebView } from './PurchaseWebView';
-import {
   SCAN_FIND_CANDIDATES_LABEL,
   SCAN_FIND_CANDIDATE_HINT,
   SCAN_FIND_CONFIRM_HINT,
@@ -130,10 +121,6 @@ export const ScanFindSection: React.FC<ScanFindSectionProps> = ({
   // is what the single CTA searches — the second "type the title" input this page
   // used to carry is gone; the user's own words go in the same box.
   const [text, setText] = useState('');
-  // C5 — the retailer URL the ladder opened, or null. It is a state rather than
-  // a navigation so the shared in-app shell (PurchaseWebView) owns the browser:
-  // the purchase route never leaves NoteSnap, and nothing opens on mount.
-  const [retailerUrl, setRetailerUrl] = useState<string | null>(null);
   // The classification goes to the host through a ref, so the read callback never
   // has to be rebuilt (and re-run) just because the host passed a new function.
   const onClassifiedRef = useRef(onClassified);
@@ -201,37 +188,6 @@ export const ScanFindSection: React.FC<ScanFindSectionProps> = ({
   const confirmed = text.trim();
   const typedTitle = confirmed;
   const canSearch = confirmed.length > 0;
-  /**
-   * C5 — THE MONEY LADDER UNDER THE PHOTO. Built from the SAME string the page's
-   * own search CTA submits, so the ladder can never search words the user is not
-   * looking at: catalogue (free, in-app) → Virtual Sheet Music → Sheet Music
-   * Direct. `visible` is the pure model's answer, never a local guess, and it is
-   * false only when there are no words at all (a debris read, a page of music, a
-   * fresh field) — in which case the editable field above is where words come
-   * from, so the photo still has a route.
-   */
-  const sheetRoute = scanSheetRoute(confirmed);
-  // affiliate_cta_viewed — the ladder was put in front of the user. Keyed on
-  // visibility (not on the words), so correcting the title does not count twice.
-  useEffect(() => {
-    if (!sheetRoute.visible) return;
-    trackAffiliateCta('cover_scan', 'viewed');
-  }, [sheetRoute.visible]);
-
-  /** One rung: the free catalogue stays in the app; the retailers open the shell. */
-  const openSheetStep = useCallback(
-    (step: ScanSheetStep) => {
-      if (step.kind === 'catalogue') {
-        onSearch(sheetRoute.query);
-        return;
-      }
-      if (!step.url) return;
-      // affiliate_cta_clicked — beside the real work, like every other surface.
-      trackAffiliateCta('cover_scan', 'clicked');
-      setRetailerUrl(step.url);
-    },
-    [onSearch, sheetRoute.query],
-  );
   // WHICH WORDING the one field and the one CTA carry, from the pure model: the
   // read's own words when the model says they may be searched (never for a garbage
   // read — `offerReadSearch` is false there), the user's own title otherwise.
@@ -397,47 +353,6 @@ export const ScanFindSection: React.FC<ScanFindSectionProps> = ({
           <Text style={styles.secondaryBtnText}>{SCAN_FIND_RETAKE_CTA}</Text>
         </Pressable>
       ) : null}
-
-      {/* ═══ C5 — THE MONEY LADDER UNDER THE PHOTO ═══════════════════════════
-          The owner's finding (11-27): a captured photo gave no reliable way to
-          find a score for THAT image. The read's words now resolve to three
-          ORDERED doors, in the only order that serves the user:
-            1 · our own free public-domain catalogue (in-app, no retailer),
-            2 · Virtual Sheet Music (affiliate `notesnap`),
-            3 · Sheet Music Direct (affiliate 67650, the paying primary).
-          Every decision — is there a ladder, which rungs, which URLs, in what
-          order — comes from services/scanSheetRoute, so a partial ladder cannot
-          be rendered by accident. The disclosure is a SIBLING after the rungs,
-          never inside a tap target (design system v1). */}
-      {sheetRoute.visible ? (
-        <View style={styles.ladderBlock}>
-          <Text style={styles.ladderTitle}>{SCAN_SHEET_LADDER_TITLE}</Text>
-          <Text style={styles.hint}>{SCAN_SHEET_LADDER_NOTE}</Text>
-          {sheetRoute.steps.map((step) => (
-            <Pressable
-              key={step.kind}
-              style={({ pressed }) => [styles.ladderRow, pressed && styles.pressed]}
-              onPress={() => openSheetStep(step)}
-              accessibilityRole="button"
-              accessibilityLabel={`${step.order}. ${step.label} for ${sheetRoute.query}`}
-            >
-              <Text style={styles.ladderLabel}>
-                {step.order} · {step.label}
-              </Text>
-              <Text style={styles.ladderHint}>{step.hint}</Text>
-            </Pressable>
-          ))}
-          <Text style={styles.disclosure}>{AFFILIATE_DISCLOSURE}</Text>
-        </View>
-      ) : null}
-
-      {/* The shared in-app browser shell: the retailer's own page, opened by an
-          explicit tap only, BACK returns to this photo. We host nothing. */}
-      <PurchaseWebView
-        url={retailerUrl}
-        title={sheetRoute.query}
-        onClose={() => setRetailerUrl(null)}
-      />
     </View>
   );
 };
@@ -522,30 +437,4 @@ const baseStyles = StyleSheet.create({
   },
   disabled: { opacity: 0.4 },
   pressed: { opacity: 0.7 },
-  /* C5 — the ladder's rungs. Palette literals only (the same `surface`,
-     `border`, `text` and `subtext` values the rest of this card uses), so the
-     light/dark repaint in services/themeApply keeps them legible in both modes. */
-  ladderBlock: { gap: 6, marginTop: 10 },
-  ladderTitle: {
-    color: '#eaeaff',
-    fontSize: 13,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  ladderRow: {
-    backgroundColor: '#16213e',
-    borderColor: '#4ecdc4',
-    borderWidth: 1,
-    borderRadius: 10,
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 2,
-  },
-  ladderLabel: { color: '#eaeaff', fontSize: 14, fontWeight: '700' },
-  ladderHint: { color: '#a0a0b8', fontSize: 12, lineHeight: 17 },
-  /* The affiliate disclosure: a SIBLING of the rungs, never inside one. */
-  disclosure: { color: '#8a8ab0', fontSize: 11, lineHeight: 15, marginTop: 2 },
 });

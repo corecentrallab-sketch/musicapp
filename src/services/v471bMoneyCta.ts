@@ -306,10 +306,6 @@ export const AFFILIATE_CTA_SURFACES: Readonly<
     mode: 'direct',
     note: 'the Find-a-Piece "official sheet music" section',
   },
-  'src/components/ScanFindSection.tsx': {
-    mode: 'direct',
-    note: 'C5 — the photographed-score ladder under a scanned page (catalogue → VSM → SMD)',
-  },
   'src/components/RecognitionResultView.tsx': {
     mode: 'direct',
     note: 'the modern-match purchase action + its secondary offer',
