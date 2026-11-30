@@ -60,6 +60,14 @@ import {
 // with the label every other notation surface uses means the same control is
 // called the same thing on the score card, the take, the PDF and the scan.
 import { SCORE_EXPAND_LABEL } from '../services/scoreExpand';
+// THE SCORE READER'S OWN ORIENTATION LOCK (owner device pass, A2/A3). App.tsx pins
+// every handset to PORTRAIT_UP at startup and never releases it, so a reader that
+// takes no lock of its own can never rotate — turning the phone changes nothing.
+// The rule already exists (`services/scoreWindow.scoreWindowOrientationPlan`, the
+// same one the full-screen score window uses); this reader was simply never wired
+// to it.
+import * as ScreenOrientation from 'expo-screen-orientation';
+import { scoreWindowOrientationPlan } from '../services/scoreWindow';
 import type { ScoreAudioSource } from '../hooks/useScoreAudio';
 
 interface ScoreViewerProps {
@@ -129,6 +137,67 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
   useEffect(() => {
     webViewRef.current?.injectJavaScript(sheetThemeScript(themeMode));
   }, [themeMode]);
+
+  /**
+   * ── THE READER TAKES ITS OWN ORIENTATION LOCK (A2), AND HANDS IT BACK (A3) ──
+   * `App.tsx` locks every handset to PORTRAIT_UP once at startup and never
+   * restores anything else, so without this effect the whole activity — and the
+   * full-screen Modal this viewer draws in — is pinned upright for the life of
+   * the process: the owner's "in Home the sheet music does not rotate".
+   *
+   * `unlockAsync()` is NOT the fix. It hands the decision back to the device's
+   * auto-rotate setting, which is exactly what a phone locked upright has off
+   * (`services/scoreWindow.ts` — the rule the full-screen score window already
+   * learned the hard way). So the reader takes a real both-ways lock through the
+   * SAME plan (`scoreWindowOrientationPlan` → ALL_BUT_UPSIDE_DOWN) and puts the
+   * previous lock back on unmount, which is what makes the app return upright
+   * when the reader closes.
+   *
+   * The read has its own `try`: an unreadable previous lock is "nothing to
+   * restore", and must never cancel the lock this reader needs.
+   */
+  const priorLock = useRef<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const takeReaderLock = async (): Promise<void> => {
+      let prior: string | null = null;
+      try {
+        // Read as `unknown`: the service is allowed to answer junk, and an
+        // `OrientationLock` is a string enum — narrowing it is a type error.
+        const lock: unknown = await ScreenOrientation.getOrientationLockAsync();
+        prior = typeof lock === 'string' && lock.length > 0 ? lock : null;
+      } catch {
+        prior = null;
+      }
+      const plan = scoreWindowOrientationPlan(prior);
+      if (!cancelled) priorLock.current = plan.close;
+      try {
+        await ScreenOrientation.lockAsync(
+          plan.open as unknown as ScreenOrientation.OrientationLock,
+        );
+      } catch {
+        // No orientation service on this platform — the reader still works.
+      }
+    };
+    void takeReaderLock();
+    return () => {
+      cancelled = true;
+      const restore = async (): Promise<void> => {
+        try {
+          const lock = priorLock.current;
+          if (lock === null) await ScreenOrientation.unlockAsync();
+          else {
+            await ScreenOrientation.lockAsync(
+              lock as unknown as ScreenOrientation.OrientationLock,
+            );
+          }
+        } catch {
+          // Best effort — never a reason to block closing.
+        }
+      };
+      void restore();
+    };
+  }, []);
   /** Inject one of the document's page-turn functions. */
   const turnPage = useCallback((direction: 'next' | 'prev') => {
     webViewRef.current?.injectJavaScript(

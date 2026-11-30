@@ -26,6 +26,14 @@ import { AutoScrollControl } from '../components/AutoScrollControl';
 // the same native page keeps its place, and only the chrome around it goes.
 import { ExpandScoreButton } from '../components/ExpandScoreButton';
 import { SCORE_EXPAND_CLOSE_LABEL } from '../services/scoreExpand';
+// THE PDF READER'S OWN ORIENTATION LOCK (owner device pass, A2/A3). App.tsx pins
+// every handset to PORTRAIT_UP at startup and never releases it, so a reader that
+// takes no lock of its own can never rotate. The rule already exists
+// (`services/scoreWindow.scoreWindowOrientationPlan`, the same one the full-screen
+// score window uses) — this reader was never wired to it. Same effect as
+// ScoreViewer.tsx, byte for byte, so the two readers behave identically.
+import * as ScreenOrientation from 'expo-screen-orientation';
+import { scoreWindowOrientationPlan } from '../services/scoreWindow';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PdfViewer'>;
 
@@ -102,6 +110,65 @@ export const PdfViewerScreen: React.FC<Props> = ({ route, navigation }) => {
   useEffect(() => {
     pageRef.current = page;
   }, [page]);
+
+  /**
+   * ── THE READER TAKES ITS OWN ORIENTATION LOCK (A2), AND HANDS IT BACK (A3) ──
+   * `App.tsx` locks every handset to PORTRAIT_UP once at startup and never
+   * restores anything else, so without this effect the whole activity is pinned
+   * upright for the life of the process: "the sheet music does not rotate".
+   *
+   * `unlockAsync()` is NOT the fix. It hands the decision back to the device's
+   * auto-rotate setting, which is exactly what a phone locked upright has off
+   * (`services/scoreWindow.ts`). So the reader takes a real both-ways lock through
+   * the SAME plan (`scoreWindowOrientationPlan` → ALL_BUT_UPSIDE_DOWN) and puts the
+   * previous lock back on unmount, which is what makes the app return upright when
+   * the reader is closed.
+   *
+   * The read has its own `try`: an unreadable previous lock is "nothing to
+   * restore", and must never cancel the lock this reader needs.
+   */
+  const priorLock = useRef<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const takeReaderLock = async (): Promise<void> => {
+      let prior: string | null = null;
+      try {
+        // Read as `unknown`: the service is allowed to answer junk, and an
+        // `OrientationLock` is a string enum — narrowing it is a type error.
+        const lock: unknown = await ScreenOrientation.getOrientationLockAsync();
+        prior = typeof lock === 'string' && lock.length > 0 ? lock : null;
+      } catch {
+        prior = null;
+      }
+      const plan = scoreWindowOrientationPlan(prior);
+      if (!cancelled) priorLock.current = plan.close;
+      try {
+        await ScreenOrientation.lockAsync(
+          plan.open as unknown as ScreenOrientation.OrientationLock,
+        );
+      } catch {
+        // No orientation service on this platform — the reader still works.
+      }
+    };
+    void takeReaderLock();
+    return () => {
+      cancelled = true;
+      const restore = async (): Promise<void> => {
+        try {
+          const lock = priorLock.current;
+          if (lock === null) await ScreenOrientation.unlockAsync();
+          else {
+            await ScreenOrientation.lockAsync(
+              lock as unknown as ScreenOrientation.OrientationLock,
+            );
+          }
+        } catch {
+          // Best effort — never a reason to block closing.
+        }
+      };
+      void restore();
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -199,7 +266,15 @@ export const PdfViewerScreen: React.FC<Props> = ({ route, navigation }) => {
           onPageSingleTap={handleSingleTap}
           page={page}
           enablePaging
-          fitPolicy={0}
+          // FIT BOTH (owner device pass, A4). `0` is "fit width": with
+          // `enablePaging` each page gets one full-page slot and there is no
+          // vertical scroll inside it, so a portrait A4/Letter page (aspect
+          // ≈ 1.414) is drawn taller than the reader box and everything below the
+          // box — the bottom system of every page — is clipped, not scrolled.
+          // `2` is "fit both", react-native-pdf's own default: the whole page is
+          // visible in both orientations. The expander keeps this same `<Pdf>`,
+          // so "full score" now shows the whole page too.
+          fitPolicy={2}
           style={styles.pdf}
         />
       ) : (
