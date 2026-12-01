@@ -120,12 +120,12 @@
   },
   {
     "id": "R14",
-    "title": "Offline/error message: a NoteSnap gif OR NoteSnap wording, plus a technical-error button",
+    "title": "Offline/error message: NoteSnap wording + a technical-error button (gif REJECTED 12-01)",
     "owner_words": "Change this message to something like a waving Notesnap emoji or 'Notesnap is disconnected from the internet / to get the best from Notesnap connect to the internet'. Put an error button at bottom of the page... that shows the technical error.",
     "source": "v66 C7",
     "status": "OPEN",
     "last_tested_build": "v66",
-    "notes": "Owner's v66 C7 offers TWO shapes for the friendly message - a waving NoteSnap gif/emoji, OR NoteSnap wording ('NoteSnap is disconnected from the internet / to get the best from NoteSnap, connect to the internet'). Owner re-confirmed 12-01 that this is for the NEXT BUILD. Do not silently ship wording-only: decide gif vs wording first. The error button at the bottom that reveals the technical detail is required either way. Same one-tap-reveal work as R15 and R23."
+    "notes": "DECIDED 12-01 (owner asked for the lead's recommendation and accepted it): WORDING ONLY, no gif. The offline screen is a dead end - the user needs what happened and what to do next, and motion does not help. R15 means every error surface gets the same treatment, so a gif would mean an animated asset on all of them at every density, on the launch-critical path where the tab engine is the real dependency. A gif can be revisited AFTER launch, on the offline screen only.\nCOPY (locked): [existing NoteSnap icon mark, static, small] / 'NoteSnap is disconnected from the internet' / 'To get the best from NoteSnap, connect to the internet.' / a small 'Error details' reveal at the bottom.\nThe bottom reveal is ONE shared component with R15 and R23 - build all three as one piece of work."
   },
   {
     "id": "R15",

@@ -378,6 +378,76 @@ def cmd_ingest(args):
     return 0
 
 
+# -------------------------------------------------------------------- coverage
+
+REPLY_NAME = re.compile(r"(device[-_]results?|owner[-_]retest|device[-_]fixes|owner[-_]reply)", re.I)
+NOT_REPLY = re.compile(r"(checklist|draft|email|packet|evidence|test[-_]sheet|backlog)", re.I)
+CARRIED = ("OPEN", "FIXED_UNPROVEN")
+
+
+def cmd_coverage(args):
+    """Catch the two ways an owner reply gets lost.
+
+    1. UNREAD      - a reply/results document exists on disk for a build the spine
+                     has never been tested against. The v65 and v67 replies both
+                     sat unread like this; nothing forced them into the spine.
+    2. STALE       - a generated checklist on disk does not carry every open item.
+                     Adding R23 to the spine left the v67 checklist silently short.
+    """
+    items = load_spine(args.spine)
+    tested = {}
+    for it in items:
+        n = build_num(it.get("last_tested_build"))
+        if n >= 0:
+            tested.setdefault(n, []).append(str(it.get("id")))
+
+    since = args.since
+    if since is None:
+        since = min(tested) if tested else 0
+
+    replies = []
+    for root, _dirs, files in os.walk(args.dir):
+        for fn in files:
+            if not fn.lower().endswith((".md", ".txt")):
+                continue
+            if REPLY_NAME.search(fn) and not NOT_REPLY.search(fn):
+                replies.append(os.path.join(root, fn))
+    replies.sort()
+
+    problems = []
+    checked = 0
+    for path in replies:
+        fn = os.path.basename(path)
+        n = build_num(fn)
+        if n < since:
+            continue
+        checked += 1
+        if n not in tested:
+            problems.append(
+                "UNREAD  %s - a reply for build %d exists, but no spine item has "
+                "last_tested_build v%d. Ingest it before the next build." % (fn, n, n)
+            )
+
+    if args.checklist:
+        text = open(args.checklist, encoding="utf-8").read()
+        missing = [str(it.get("id")) for it in items
+                   if it.get("status") in CARRIED
+                   and not re.search(r"\b%s\b" % re.escape(str(it.get("id"))), text)]
+        if missing:
+            problems.append(
+                "STALE   %s does not carry %s - regenerate it from the spine."
+                % (os.path.basename(args.checklist), ", ".join(missing))
+            )
+
+    print("%d reply document(s) checked since v%d; spine covers build(s) %s"
+          % (checked, since, ", ".join("v%d" % n for n in sorted(tested)) or "none"))
+    for p in problems:
+        print(p)
+    print("%d problem(s)" % len(problems))
+    return 1 if problems else 0
+
+
+
 # ------------------------------------------------------------------------- main
 
 
@@ -401,6 +471,13 @@ def main(argv=None):
     p_ingest.add_argument("--date", help="pass date, YYYY-MM-DD (default: today)")
     p_ingest.add_argument("--force", action="store_true", help="write even with unattached text")
     p_ingest.set_defaults(func=cmd_ingest)
+
+    p_cov = sub.add_parser("coverage", help="gate: no unread reply, no stale checklist")
+    p_cov.add_argument("--dir", default=os.path.dirname(HERE),
+                       help="where owner replies live (default: the shared dir)")
+    p_cov.add_argument("--since", type=int, help="ignore builds older than this")
+    p_cov.add_argument("--checklist", help="a generated checklist that must carry every open item")
+    p_cov.set_defaults(func=cmd_coverage)
 
     args = parser.parse_args(argv)
     if not getattr(args, "command", None):
