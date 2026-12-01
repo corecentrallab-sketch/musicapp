@@ -16,7 +16,7 @@
     "status": "PASS",
     "last_tested_build": "v67",
     "pass_date": "2026-12-01",
-    "notes": "PASS on v67 #2 — Home, Piece Detail and Recognition."
+    "notes": "PASS on v67 #2 \u2014 Home, Piece Detail and Recognition."
   },
   {
     "id": "R3",
@@ -25,12 +25,12 @@
     "source": "v65 #4, v66 A4a",
     "status": "FIXED_UNPROVEN",
     "last_tested_build": "v67",
-    "notes": "v67 #3 is ambiguous — 'Stays in portrait as Auto rotate is still off on the phone' then 'Pass.' later. Cannot be guessed; see the A-note."
+    "notes": "v67 #3 is ambiguous \u2014 'Stays in portrait as Auto rotate is still off on the phone' then 'Pass.' later. Cannot be guessed; see the A-note."
   },
   {
     "id": "R4",
     "title": "The vc65 cut-off library page and empty full screen are the same bug",
-    "owner_words": "The vc65 'cut-off library page' and 'empty full screen' are the same bug — both must be gone. REPORT IF: the library score still shows the old fixed strip.",
+    "owner_words": "The vc65 'cut-off library page' and 'empty full screen' are the same bug \u2014 both must be gone. REPORT IF: the library score still shows the old fixed strip.",
     "source": "v67",
     "status": "FIXED_UNPROVEN",
     "last_tested_build": "v67",
@@ -43,7 +43,7 @@
     "source": "v67",
     "status": "OPEN",
     "last_tested_build": "v67",
-    "notes": "The third reader — untouched by vc67."
+    "notes": "The third reader \u2014 untouched by vc67."
   },
   {
     "id": "R6",
@@ -65,18 +65,18 @@
   },
   {
     "id": "R8",
-    "title": "pitch=0ms@server — never a zero",
+    "title": "pitch=0ms@server \u2014 never a zero",
     "owner_words": "pitch=0ms@server... Never a zero",
     "source": "v65 #6 NB, v66 A5",
     "status": "PASS",
     "last_tested_build": "v66",
     "pass_date": "2026-11-28",
-    "notes": "PASS on v66 A5 ('Server Pass') — re-confirm on v68."
+    "notes": "PASS on v66 A5 ('Server Pass') \u2014 re-confirm on v68."
   },
   {
     "id": "R9",
     "title": "Coverage line must not repeat the take's own length",
-    "owner_words": "the card reads 'this read covered 180s of audio' on a 3:00 take — the line prints the take's length, not the read's",
+    "owner_words": "the card reads 'this read covered 180s of audio' on a 3:00 take \u2014 the line prints the take's length, not the read's",
     "source": "v66 A6",
     "status": "PASS",
     "last_tested_build": "v66",
@@ -85,13 +85,13 @@
   },
   {
     "id": "R10",
-    "title": "The read step line — how to see it",
+    "title": "The read step line \u2014 how to see it",
     "owner_words": "Clarify how to do this please",
     "source": "v65 #5",
     "status": "PASS",
     "last_tested_build": "v66",
     "pass_date": "2026-11-28",
-    "notes": "PASS on v66 A7 — the step line only exists while a read runs, and vc66 made it legible."
+    "notes": "PASS on v66 A7 \u2014 the step line only exists while a read runs, and vc66 made it legible."
   },
   {
     "id": "R11",
@@ -137,7 +137,7 @@
   {
     "id": "R16",
     "title": "D42 fires while music is audible 3-4 m away",
-    "owner_words": "D42... music on a speaker 3-4 m away, loud but distant... you must NOT see 'move closer to the music' — Fail on Bryan Ferry, 'More than This'",
+    "owner_words": "D42... music on a speaker 3-4 m away, loud but distant... you must NOT see 'move closer to the music' \u2014 Fail on Bryan Ferry, 'More than This'",
     "source": "v67 #4",
     "status": "OPEN",
     "last_tested_build": "v67",
@@ -170,8 +170,8 @@
   },
   {
     "id": "R20",
-    "title": "Delete in Library — press and hold",
-    "owner_words": "in Library there needs to be a delete button — Suggest press and hold file to delete function",
+    "title": "Delete in Library \u2014 press and hold",
+    "owner_words": "in Library there needs to be a delete button \u2014 Suggest press and hold file to delete function",
     "source": "v66 B1 NB, v67",
     "status": "OPEN",
     "last_tested_build": "v67"
@@ -186,7 +186,7 @@
   },
   {
     "id": "R22",
-    "title": "The scan page cannot be closed — it loops back to the camera",
+    "title": "The scan page cannot be closed \u2014 it loops back to the camera",
     "owner_words": "the open page for scanning is difficult to close as it keeps looping back to take a photo. Cannot close page. Even when pressing the top back button. Repair this next build.",
     "source": "v66 B6",
     "status": "OPEN",
@@ -199,6 +199,15 @@
     "source": "v66 D1 (Fail)",
     "status": "KNOWN_NOT_FIXABLE",
     "last_tested_build": "v66",
-    "notes": "AudD misses it — and so does Shazam. No fingerprint database holds it. Not a NoteSnap defect; the honest answer is the affiliate route, which is what the modern-song path exists for."
+    "notes": "AudD misses it \u2014 and so does Shazam. No fingerprint database holds it. Not a NoteSnap defect; the honest answer is the affiliate route, which is what the modern-song path exists for."
+  },
+  {
+    "id": "R23",
+    "title": "The diagnostics panel dumps raw timings at the user",
+    "owner_words": "v65 screenshot: the Record-your-practice screen shows 'Read timings - where the time went on this phone' with total=13372ms upload=13332ms unpack=908ms pitch=0ms@server build=11ms draw=?, a server line, a decoder-probe explanation and a 'Run the 3-minute decoder test' button, all permanently visible. v66 C7: 'Put an error button at bottom of the page to be clicked that once clicked shows the technical error.'",
+    "source": "v65 screenshot uploads/v65-device-result.png + v66 C7",
+    "status": "OPEN",
+    "last_tested_build": "v65",
+    "notes": "Logged as N10 in OPEN-ITEMS but left out of this spine until 12-01 - the exact gap the spine exists to prevent. Same one-tap-reveal work as R14/R15; do them together."
   }
 ]
