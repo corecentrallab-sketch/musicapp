@@ -1,0 +1,15 @@
+# The same v65 reply with the R-numbers the checklist now prints.
+#
+# Identical prose to v65-email-body.txt; the only change is the id in front of
+# each item. This is what an owner reply looks like once the checklist labels
+# every step, and it must ingest cleanly (exit 0).
+
+R1  2. Full screen - Fail. Does not rotate to landscape. Also - Page does not go to full screen when the full screen icon is tapped (only the page header and footer goes away and the page does not fill the screen as it should).
+
+R7  3. Long take wrap - Pass on the wrap. NB - the 3 minute take only shows 30 bars of sheet music recorded which is not enough of the 3 minute take. If only it is one minute - then it plainly needs to say so for the user. It reads very confusingly.
+
+R3  4. Library score - Fail. a score in the Library eg: fur Elise still is cut off... when clicked full score - the score is cut off and it is not displaying the full score either (this problem keeps recurring)
+
+R10 5. The read - NB. Clarify how to do this please
+
+R8  6. Server read - Fail. pitch=0ms@server ... Never a zero

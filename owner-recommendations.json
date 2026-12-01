@@ -1,0 +1,204 @@
+[
+  {
+    "id": "R1",
+    "title": "Full screen does not fill the screen",
+    "owner_words": "Page does not go to full screen when the full screen icon is tapped (only the page header and footer goes away and the page does not fill the screen as it should)",
+    "source": "v65 #2",
+    "status": "OPEN",
+    "last_tested_build": "v65",
+    "notes": "Never fixed. vc67 did not touch this surface."
+  },
+  {
+    "id": "R2",
+    "title": "Score does not rotate to landscape",
+    "owner_words": "Does not rotate to landscape. In Home the sheet music does not rotate",
+    "source": "v65 #2, v66 A2/A3",
+    "status": "PASS",
+    "last_tested_build": "v67",
+    "pass_date": "2026-12-01",
+    "notes": "PASS on v67 #2 — Home, Piece Detail and Recognition."
+  },
+  {
+    "id": "R3",
+    "title": "Library score is cut off in full screen",
+    "owner_words": "a score in the Library eg: fur Elise still is cut off... when clicked full score - the score is cut off and it is not displaying the full score either (this problem keeps recurring)",
+    "source": "v65 #4, v66 A4a",
+    "status": "FIXED_UNPROVEN",
+    "last_tested_build": "v67",
+    "notes": "v67 #3 is ambiguous — 'Stays in portrait as Auto rotate is still off on the phone' then 'Pass.' later. Cannot be guessed; see the A-note."
+  },
+  {
+    "id": "R4",
+    "title": "The vc65 cut-off library page and empty full screen are the same bug",
+    "owner_words": "The vc65 'cut-off library page' and 'empty full screen' are the same bug — both must be gone. REPORT IF: the library score still shows the old fixed strip.",
+    "source": "v67",
+    "status": "FIXED_UNPROVEN",
+    "last_tested_build": "v67",
+    "notes": "Same ambiguity as R3."
+  },
+  {
+    "id": "R5",
+    "title": "Notation editor score renders only partially",
+    "owner_words": "Notation Editor - sheet music full screen but sheet music renders only partially again as a dead end as it cannot be read. It is obscured.",
+    "source": "v67",
+    "status": "OPEN",
+    "last_tested_build": "v67",
+    "notes": "The third reader — untouched by vc67."
+  },
+  {
+    "id": "R6",
+    "title": "Footer obscures page text, app-wide",
+    "owner_words": "the page text again is obscured again by the footer in this fix. Repair this throughout the app for all pages to resolve properly for the user to read all pages so as they are not obscured.",
+    "source": "v66 A4b + A5 NB, repeated v67",
+    "status": "OPEN",
+    "last_tested_build": "v67",
+    "notes": "The most repeated request in the three emails."
+  },
+  {
+    "id": "R7",
+    "title": "A 3-minute take reads only ~30 bars and does not say so",
+    "owner_words": "the 3 minute take only shows 30 bars... If only it is one minute - then it plainly needs to say so for the user. It reads very confusingly.",
+    "source": "v65 #3 NB",
+    "status": "OPEN",
+    "last_tested_build": "v65",
+    "notes": "The coverage line must state what was actually read."
+  },
+  {
+    "id": "R8",
+    "title": "pitch=0ms@server — never a zero",
+    "owner_words": "pitch=0ms@server... Never a zero",
+    "source": "v65 #6 NB, v66 A5",
+    "status": "PASS",
+    "last_tested_build": "v66",
+    "pass_date": "2026-11-28",
+    "notes": "PASS on v66 A5 ('Server Pass') — re-confirm on v68."
+  },
+  {
+    "id": "R9",
+    "title": "Coverage line must not repeat the take's own length",
+    "owner_words": "the card reads 'this read covered 180s of audio' on a 3:00 take — the line prints the take's length, not the read's",
+    "source": "v66 A6",
+    "status": "PASS",
+    "last_tested_build": "v66",
+    "pass_date": "2026-11-28",
+    "notes": "PASS on v66 A6."
+  },
+  {
+    "id": "R10",
+    "title": "The read step line — how to see it",
+    "owner_words": "Clarify how to do this please",
+    "source": "v65 #5",
+    "status": "PASS",
+    "last_tested_build": "v66",
+    "pass_date": "2026-11-28",
+    "notes": "PASS on v66 A7 — the step line only exists while a read runs, and vc66 made it legible."
+  },
+  {
+    "id": "R11",
+    "title": "Result page is not a sales page",
+    "owner_words": "Make this page a sales page for the user to click through and buy as it's not making them click through to make a sale. Too many distractions/options on the page.",
+    "source": "v66 C1 (Fail)",
+    "status": "OPEN",
+    "last_tested_build": "v66"
+  },
+  {
+    "id": "R12",
+    "title": "Retailer block is buried below the fold",
+    "owner_words": "too much unnecessary text under the Get official sheet music button. The other retailers are at the bottom of the page almost out of the users sight. This sales page needs position fixing so the user will click through and buy.",
+    "source": "v66 C3/C4 NB",
+    "status": "OPEN",
+    "last_tested_build": "v66"
+  },
+  {
+    "id": "R13",
+    "title": "A scan of something we do not hold must not dead-end",
+    "owner_words": "a scan of something we do not hold must not dead-end",
+    "source": "v66 C5 (Fail)",
+    "status": "OPEN",
+    "last_tested_build": "v66",
+    "notes": "Scanner rework merged (#258), not in a build yet."
+  },
+  {
+    "id": "R14",
+    "title": "Offline message wording and a technical-error button",
+    "owner_words": "Change this message to something like a waving Notesnap emoji or 'Notesnap is disconnected from the internet / to get the best from Notesnap connect to the internet'. Put an error button at bottom of the page... that shows the technical error.",
+    "source": "v66 C7",
+    "status": "OPEN",
+    "last_tested_build": "v66"
+  },
+  {
+    "id": "R15",
+    "title": "Every error page needs an app message and a technical box",
+    "owner_words": "All error pages should state there is an error but also have a message from the Notesnap app to the user... and have a small box at the bottom of the page where the user can click into to locate the technical information.",
+    "source": "v66 D6 NB",
+    "status": "OPEN",
+    "last_tested_build": "v66"
+  },
+  {
+    "id": "R16",
+    "title": "D42 fires while music is audible 3-4 m away",
+    "owner_words": "D42... music on a speaker 3-4 m away, loud but distant... you must NOT see 'move closer to the music' — Fail on Bryan Ferry, 'More than This'",
+    "source": "v67 #4",
+    "status": "OPEN",
+    "last_tested_build": "v67",
+    "notes": "Silence floor moved -40 to -50 dBFS, still fires."
+  },
+  {
+    "id": "R17",
+    "title": "Improve sampling sensitivity",
+    "owner_words": "improve sensitivity of sampling for the next build to avoid this error again",
+    "source": "v67 NB",
+    "status": "OPEN",
+    "last_tested_build": "v67"
+  },
+  {
+    "id": "R18",
+    "title": "Error text is crammed and poorly spaced",
+    "owner_words": "Error text is poorly spaced apart and crammed into the page. Fix this for next build.",
+    "source": "v67 NB",
+    "status": "OPEN",
+    "last_tested_build": "v67"
+  },
+  {
+    "id": "R19",
+    "title": "Home: the card is the single point for the sheet music",
+    "owner_words": "remove the button and make the card be the single point for the sheet music as it already describes the details",
+    "source": "v66 A1 NB",
+    "status": "OPEN",
+    "last_tested_build": "v66",
+    "notes": "The 'View Sheet music' button is hard to read."
+  },
+  {
+    "id": "R20",
+    "title": "Delete in Library — press and hold",
+    "owner_words": "in Library there needs to be a delete button — Suggest press and hold file to delete function",
+    "source": "v66 B1 NB, v67",
+    "status": "OPEN",
+    "last_tested_build": "v67"
+  },
+  {
+    "id": "R21",
+    "title": "Library take shows only the saved date, not the original",
+    "owner_words": "The saved old take now saved in library shows only today's date and not the date when the original recording was taken. In library it should also show the original date as well as the date it was saved into library for look back reference.",
+    "source": "v66 B6 NB",
+    "status": "OPEN",
+    "last_tested_build": "v66"
+  },
+  {
+    "id": "R22",
+    "title": "The scan page cannot be closed — it loops back to the camera",
+    "owner_words": "the open page for scanning is difficult to close as it keeps looping back to take a photo. Cannot close page. Even when pressing the top back button. Repair this next build.",
+    "source": "v66 B6",
+    "status": "OPEN",
+    "last_tested_build": "v66"
+  },
+  {
+    "id": "K1",
+    "title": "Heroes by David Bowie is not recognised",
+    "owner_words": "Heroes by David Bowie - this should pick up the song",
+    "source": "v66 D1 (Fail)",
+    "status": "KNOWN_NOT_FIXABLE",
+    "last_tested_build": "v66",
+    "notes": "AudD misses it — and so does Shazam. No fingerprint database holds it. Not a NoteSnap defect; the honest answer is the affiliate route, which is what the modern-song path exists for."
+  }
+]
