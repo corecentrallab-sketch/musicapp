@@ -44,9 +44,11 @@ import {
   Text,
   TouchableOpacity,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Video, ResizeMode } from 'expo-av';
+import { mediaHeightFor, screenChrome } from '../services/landscapeLayout';
 import { useAudioRecorder } from '../hooks/useAudioRecorder';
 import {
   ensurePlaybackAudioMode,
@@ -266,6 +268,13 @@ import { readStepLine } from '../services/takeReadProgress';
 import { takeReadLabel } from '../services/takeReadLabel';
 import { loadReadThroughput, rememberReadThroughput } from '../services/takeReadThroughput';
 import { notationReaderPositionKey } from '../services/takeNotationReader';
+
+/**
+ * R24: the practice video's own frame height upright. Sideways it is capped by
+ * `mediaHeightFor` so the play/pause row and the scrub bar stay on the same
+ * screen as the video, inside the bottom thumb band (services/landscapeLayout.ts).
+ */
+const VIDEO_FRAME_HEIGHT_DP = 220;
 import { TakeNotationReader } from '../components/TakeNotationReader';
 // THE FULL-SCREEN READING WINDOW (v43 fix batch, slice 3, item E7). The row's
 // staff is card-width inside a scrolling page; this screen hands the shared
@@ -477,6 +486,24 @@ export const PracticeVideoScreen: React.FC<PracticeVideoScreenProps> = ({
    * its last control must clear the device's navigation bar.
    */
   const insets = useSafeAreaInsets();
+  /**
+   * ── R24: THE TRANSPORT STAYS IN THE THUMB ZONE SIDEWAYS (owner 12-01) ──────
+   * This page is a column: the video, then our own play/pause row, then the
+   * scrub bar. The frame was a fixed 220dp, which is fine upright and most of a
+   * ~360dp-tall landscape window — so on a rotated phone the transport the user
+   * came for sat BELOW the fold, reachable only by scrolling. `screenChrome` and
+   * `mediaHeightFor` (services/landscapeLayout.ts) cap the frame so the controls
+   * stay on the same screen as the video, inside the bottom thumb band. Upright
+   * the frame keeps its own height, byte for byte.
+   */
+  const windowBox = useWindowDimensions();
+  const chrome = screenChrome({
+    width: windowBox.width,
+    height: windowBox.height,
+    topInset: insets.top,
+    bottomInset: insets.bottom,
+  });
+  const videoFrameHeight = mediaHeightFor(chrome, VIDEO_FRAME_HEIGHT_DP);
   const [videoFullOpen, setVideoFullOpen] = useState(false);
   const [notesFullOpen, setNotesFullOpen] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
@@ -2102,7 +2129,7 @@ export const PracticeVideoScreen: React.FC<PracticeVideoScreenProps> = ({
               <View style={styles.videoFrame}>
               <Video
                 ref={videoRef}
-                style={styles.video}
+                style={[styles.video, { height: videoFrameHeight }]}
                 source={{ uri: ref.uri }}
                 useNativeControls={false}
                 volume={1}
@@ -3272,7 +3299,12 @@ const baseStyles = StyleSheet.create({
     backgroundColor: colors.accent.secondary,
     borderRadius: radius.pill,
   },
-  video: { width: '100%', height: 220, backgroundColor: colors.text.primary, borderRadius: radius.card},
+  video: {
+    width: '100%',
+    height: VIDEO_FRAME_HEIGHT_DP,
+    backgroundColor: colors.text.primary,
+    borderRadius: radius.card,
+  },
   /**
    * ── vc54, ITEM 3: THE FRAME AROUND THE PLAYER ────────────────────
    * The video and the icon on it are one box, so the icon's `position: 'absolute'`

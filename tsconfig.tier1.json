@@ -309,6 +309,8 @@
     "src/theme/tokens.ts",
     "scripts/designTokens.test.ts",
     "scripts/designTokenMigration.test.ts",
+    "src/services/landscapeLayout.ts",
+    "scripts/r24Orientation.test.ts",
     "scripts/scoreReaderOrientation.test.ts"
   ]
 }

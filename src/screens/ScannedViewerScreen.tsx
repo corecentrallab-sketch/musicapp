@@ -16,6 +16,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../types';
 import type { LibraryItem } from '../types';
 import { getLibraryItem } from '../services/libraryStore';
+import { screenChrome } from '../services/landscapeLayout';
 import { ScanFindSection } from '../components/ScanFindSection';
 import { FindPieceScreen } from './FindPieceScreen';
 // THE FULL-SCREEN SCAN (v43 fix batch, slice 3, item E12). A photographed page is
@@ -63,7 +64,17 @@ export const SCANNED_NO_AUTOSCROLL_LINE =
 export const ScannedViewerScreen: React.FC<Props> = ({ route, navigation }) => {
   const { styles, theme } = useThemedStyles(baseStyles);
   const { itemId } = route.params;
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  /**
+   * ── R24: THE PAGE KEEPS ITS ROOM SIDEWAYS (owner 12-01) ────────────────────
+   * This screen stacks a page, a hint row, the scan's find bar and a page label
+   * down the screen. In landscape that stack is taller than the window: the find
+   * bar alone was capped at a fixed 300dp — most of a ~360dp-tall landscape phone
+   * — so the page it exists to serve was squeezed to a strip. `screenChrome` caps
+   * any secondary panel at a share of the window instead
+   * (services/landscapeLayout.ts), and the page takes everything else.
+   */
+  const chrome = screenChrome({ width, height });
   const [item, setItem] = useState<LibraryItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
@@ -212,7 +223,10 @@ export const ScannedViewerScreen: React.FC<Props> = ({ route, navigation }) => {
           and shows the honest page-of-music line instead; a read that actually
           answers a piece still offers its suggestions, and the typed title and the
           page swipe remain the ways forward. */}
-      <ScrollView style={styles.findBar} contentContainerStyle={styles.findBody}>
+      <ScrollView
+        style={[styles.findBar, { maxHeight: chrome.accessoryMaxHeight }]}
+        contentContainerStyle={styles.findBody}
+      >
         <ScanFindSection
           pageUri={pages[Math.min(page, pages.length) - 1] ?? pages[0] ?? null}
           photoKind="page"
@@ -277,6 +291,8 @@ const baseStyles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 15,
   },
+  /** R24: sideways, every non-score row gives back half its vertical padding. */
+  rowCompact: { paddingVertical: spacing.s4 },
   centered: {
     flex: 1,
     alignItems: 'center',

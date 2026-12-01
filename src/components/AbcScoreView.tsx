@@ -28,6 +28,7 @@ import { useThemedStyles } from '../services/themeStore';
 import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { screenChrome } from '../services/landscapeLayout';
 import {
   abcHeightFromMessage,
   abcReaderContainerHeight,
@@ -255,8 +256,22 @@ export const AbcScoreView: React.FC<AbcScoreViewProps> = ({
    *  available answer. */
   const window = useWindowDimensions();
   const measuredViewport = Math.round(Number(viewportHeight));
+  /**
+   * ── R24: INSIDE THE WINDOW, THE VIEWPORT IS THE WINDOW'S SCORE BOX ─────────
+   * The fallback used to be the raw window height, which in landscape is the
+   * whole screen — header and safe areas included — so the self-scrolling box was
+   * taller than the area the user can see and the last system sat under the fold.
+   * `screenChrome` answers with the box the window really gives the score
+   * (services/landscapeLayout.ts), the same rule the window's own header uses.
+   * A caller's own measured area still wins, as it always did.
+   */
+  const chrome = screenChrome({ width: window.width, height: window.height });
   const viewport =
-    Number.isFinite(measuredViewport) && measuredViewport > 0 ? measuredViewport : window.height;
+    Number.isFinite(measuredViewport) && measuredViewport > 0
+      ? measuredViewport
+      : inScoreWindow
+        ? chrome.scoreHeight
+        : window.height;
   /**
    * WHICH DOCUMENT THIS VIEWER DRAWS (D27). Unset `readerScale` = the card, byte
    * for byte what it always was. Set = the reader: `scale` on, `responsive` off,

@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -34,6 +35,7 @@ import { SCORE_EXPAND_CLOSE_LABEL } from '../services/scoreExpand';
 // ScoreViewer.tsx, byte for byte, so the two readers behave identically.
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { scoreWindowOrientationPlan } from '../services/scoreWindow';
+import { screenChrome } from '../services/landscapeLayout';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PdfViewer'>;
 
@@ -71,6 +73,16 @@ export const PdfViewerScreen: React.FC<Props> = ({ route, navigation }) => {
    * footer and the note row are hidden while it is on.
    */
   const [immersive, setImmersive] = useState(false);
+  /**
+   * ── R24: THE PAGE SURVIVES LANDSCAPE (owner 12-01) ─────────────────────────
+   * The page already fits both ways (`fitPolicy={2}`), so what was left was the
+   * CHROME: on a ~360dp-tall landscape window the auto-scroll bar, the note row
+   * and the footer stacked up to a third of the screen and the document shrank
+   * under them. Sideways they take the compact paddings below; the page keeps the
+   * rest (Score-First). The one rule lives in services/landscapeLayout.ts.
+   */
+  const windowBox = useWindowDimensions();
+  const chrome = screenChrome({ width: windowBox.width, height: windowBox.height });
 
   // Auto-scroll (BPM-linked): the hook owns the timer and the toolbar renders
   // its state; this screen only supplies the page turner.
@@ -297,12 +309,12 @@ export const PdfViewerScreen: React.FC<Props> = ({ route, navigation }) => {
         />
         )
       ) : pageCount === 1 ? (
-        immersive ? null : <Text style={styles.autoScrollNote}>{PDF_NO_AUTOSCROLL_LINE}</Text>
+        immersive ? null : <Text style={[styles.autoScrollNote, chrome.landscape && styles.noteCompact]}>{PDF_NO_AUTOSCROLL_LINE}</Text>
       ) : null}
 
       {/* Page indicator + controls */}
       {immersive ? null : (
-      <View style={styles.footer}>
+      <View style={[styles.footer, chrome.landscape && styles.rowCompact]}>
         <Pressable
           style={[styles.footerButton, page <= 1 && styles.footerButtonDisabled]}
           onPress={() => {
@@ -418,6 +430,9 @@ const baseStyles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border.subtle,
   },
+  /** R24: sideways the footer gives back half its padding; the page keeps it. */
+  rowCompact: { paddingVertical: spacing.s4 },
+  noteCompact: { paddingVertical: spacing.s4 },
   footerButton: {
     width: 44,
     height: 44,

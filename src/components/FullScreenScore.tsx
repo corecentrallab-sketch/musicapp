@@ -39,6 +39,7 @@ import * as ScreenOrientation from 'expo-screen-orientation';
 import { useThemedStyles } from '../services/themeStore';
 import { SCORE_EXPAND_CLOSE_LABEL, fullScreenScoreBox } from '../services/scoreExpand';
 import { scoreWindowOrientationPlan } from '../services/scoreWindow';
+import { screenChrome } from '../services/landscapeLayout';
 import { ScoreWindowContext } from './scoreWindowContext';
 
 /**
@@ -79,6 +80,22 @@ export const FullScreenScore: React.FC<FullScreenScoreProps> = ({
 }) => {
   const { styles, theme } = useThemedStyles(baseStyles);
   const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  /**
+   * ── R24: THE WINDOW SURVIVES A SHORT BOX (owner 12-01) ─────────────────────
+   * Sideways, the header is the first thing that must give way: a 56dp header on
+   * a ~360dp-tall window is a sixth of the screen spent on a title, and the
+   * music is what the user opened. `screenChrome` returns the compact header and
+   * the body box that is left, in one rule shared with every other surface
+   * (services/landscapeLayout.ts) — the body itself stays `flex: 1`, so the
+   * score keeps everything the header does not take (Score-First).
+   */
+  const chrome = screenChrome({
+    width: window.width,
+    height: window.height,
+    topInset: insets.top,
+    bottomInset: insets.bottom,
+  });
   /** The orientation lock that was in force before this window opened. */
   const priorLock = useRef<string | null>(null);
 
@@ -154,7 +171,13 @@ export const FullScreenScore: React.FC<FullScreenScoreProps> = ({
       supportedOrientations={['portrait', 'landscape']}
     >
       <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <View style={styles.header}>
+        <View
+          style={[
+            styles.header,
+            { minHeight: chrome.headerHeight },
+            chrome.landscape && styles.headerLandscape,
+          ]}
+        >
           <View style={styles.headerText}>
             {/* ── D37: NO CLIPPED HEADER TEXT ─────────────────────────────────
                 Both of these were pinned to ONE line. A work's name plus the
@@ -207,6 +230,8 @@ const baseStyles = StyleSheet.create({
     borderBottomColor: '#0f3460',
   },
   headerText: { flex: 1, paddingRight: 12 },
+  /** R24: a sideways window spends less on its chrome and more on the music. */
+  headerLandscape: { paddingHorizontal: 12 },
   title: { color: '#ffffff', fontSize: 16, fontWeight: '800' },
   chip: {
     alignSelf: 'flex-start',

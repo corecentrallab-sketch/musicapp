@@ -10,7 +10,7 @@ import {
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { View, Text, ActivityIndicator, Dimensions } from 'react-native';
+import { View, Text, ActivityIndicator } from 'react-native';
 import { TabNavigator } from './src/navigation/TabNavigator';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { PdfViewerScreen } from './src/screens/PdfViewerScreen';
@@ -37,6 +37,7 @@ import { AudioUnavailableChip } from './src/components/AudioUnavailableChip';
 // palette + resolver live in src/services/theme.ts, the React binding in
 // src/services/themeStore.ts, the per-screen repaint in src/services/themeApply.ts.
 import { ThemeModeProvider, useThemeMode } from './src/services/themeStore';
+import { APP_ORIENTATION_LOCK } from './src/services/landscapeLayout';
 import {
   hasCompletedOnboarding,
   saveOnboardingAnswers,
@@ -127,20 +128,35 @@ function AppShell() {
       setLoading(false);
     })();
   }, []);
-  // Tablet support: devices >=600dp (tablets) get full rotation so sheet music
-  // can be read in landscape; phones stay portrait for the tuned one-handed UX.
+  /**
+   * ── R24: BOTH ORIENTATIONS, ON EVERY DEVICE (owner 12-01) ──────────────────
+   *
+   * The owner: *"users need to be able to use landscape — especially on tablets"*
+   * and *"it should do both portrait and landscape easily"*. There is no
+   * tablet/phone split any more: this used to measure the window once, treat a
+   * short side of ≥600dp as a tablet, and give that device `unlockAsync()` while
+   * every phone was pinned to `PORTRAIT_UP`.
+   *
+   * WHY THE UNLOCK NEVER ROTATED A TABLET. `unlockAsync()` does not "allow
+   * rotation" — it hands the decision back to the DEVICE's auto-rotate switch, so
+   * on a tablet with auto-rotate off the app stayed upright and the owner's
+   * landscape ask was answered by nothing at all (the same trap
+   * `services/scoreWindow.ts` documents for the score window). A real lock that
+   * permits both orientations is honoured whatever that switch says.
+   *
+   * SO: ONE LOCK FOR EVERYONE. Both landscape ways and both upright ones, never
+   * upside down. The screens make themselves survive the short box through
+   * `services/landscapeLayout.ts` — a lock on its own would only trade one
+   * problem for another.
+   */
   useEffect(() => {
-    const { width, height } = Dimensions.get('window');
-    const isTablet = Math.min(width, height) >= 600;
     (async () => {
       try {
-        if (isTablet) {
-          await ScreenOrientation.unlockAsync();
-        } else {
-          await ScreenOrientation.lockAsync(
-            ScreenOrientation.OrientationLock.PORTRAIT_UP
-          );
-        }
+        // A real lock, never an unlock — and the name the native module takes
+        // (see APP_ORIENTATION_LOCK: the pinned TS enum has no such member).
+        await ScreenOrientation.lockAsync(
+          APP_ORIENTATION_LOCK as unknown as ScreenOrientation.OrientationLock
+        );
       } catch {
         // Orientation lock is best-effort; never block startup on it.
       }
