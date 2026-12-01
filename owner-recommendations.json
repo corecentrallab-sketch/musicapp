@@ -219,5 +219,14 @@
     "status": "OPEN",
     "last_tested_build": "v67",
     "notes": "SCOPE WIDENED BY THE OWNER 12-01: not a tablet-only exception. Both orientations, phones and tablets, and it should just work - the user should never have to think about it.\nCAUSE (found in source 12-01, no build needed): App.tsx:130-148 reads the window once at mount, treats short-side >= 600dp as a tablet, locks phones to PORTRAIT_UP and calls unlockAsync() for tablets. unlockAsync() hands the decision back to the DEVICE's auto-rotate switch, so a device with auto-rotate off never rotates - the same trap FullScreenScore.tsx already documents for phones (v65 F2).\nFIX: one lock for every device - lockAsync(ALL_BUT_UPSIDE_DOWN). Both landscape ways plus portrait, forced regardless of the system auto-rotate toggle, never upside down. Delete the tablet/phone branch entirely.\nTHE REAL WORK IS THE LAYOUT, NOT THE LOCK: only 8 files use useWindowDimensions, so every screen is built for phone portrait. Each must be made to survive landscape, and the design system's Thumb-First and Score-First guardrails were drawn in portrait - in landscape the transport must still sit in the thumb zone and the score must still be maximised, or the flip trades one problem for another. Needs a real device in both orientations."
+  },
+  {
+    "id": "R25",
+    "title": "The no-match dialog must offer a route to the buyer, after the user names the piece",
+    "owner_words": "Fix it. (owner 12-01, approving the lead's recommendation on OPEN-ITEMS A1)",
+    "source": "owner approval 2026-12-01 of the A1 recommendation",
+    "status": "OPEN",
+    "last_tested_build": "v67",
+    "notes": "THE DEAD END: recognition fails on a modern song and the only options are Try Again and Hum. No retailer, no way to name the piece. That is the highest-intent moment in the app - someone is holding a phone up to music they want to play - answered with nothing.\nTHE RULE THAT MUST HOLD: the retailer route appears ONLY on the results of the user's own search, never on the failed recognition. No 'Get the sheet music for this' button, no CTA implying the app identified the song. Recognition failed; the app does not know what it is and must not imply otherwise. That is the C5 rule the owner killed 11-28, and it does not get a new hat here.\nSHAPE: 'We couldn't identify that.' -> [ Search by name ] [ Hum it ]. The search is the one the scanner already has (scanFindView / scanFind.ts, type-a-name); reuse it, do not build a second. Retailer CTA on the results, so affiliate_cta_viewed / affiliate_cta_clicked keep measuring it.\nSAME COMPONENT as the N8 no-match card - build once."
   }
 ]
