@@ -210,5 +210,14 @@
     "status": "OPEN",
     "last_tested_build": "v65",
     "notes": "Logged as N10 in OPEN-ITEMS but left out of this spine until 12-01 - the exact gap the spine exists to prevent. Same one-tap-reveal work as R14/R15; do them together."
+  },
+  {
+    "id": "R24",
+    "title": "Landscape must work on tablets, whatever the device's auto-rotate switch says",
+    "owner_words": "users need to be able to use landscape - especially on tablets",
+    "source": "owner message 2026-12-01",
+    "status": "OPEN",
+    "last_tested_build": "v67",
+    "notes": "CAUSE FOUND IN SOURCE (12-01, no build needed). App.tsx:130-148 reads the window once at mount, treats short-side >= 600dp as a tablet, and for a tablet calls ScreenOrientation.unlockAsync(). unlockAsync() hands the decision straight back to the DEVICE's auto-rotate switch, so on a tablet with auto-rotate off nothing rotates - the exact trap the FullScreenScore.tsx comment already documents for phones (v65 F2). It was fixed inside the score windows, never for tablets.\nFIX: tablets should lockAsync(ALL_BUT_UPSIDE_DOWN), not unlockAsync() - the same both-ways lock the three score surfaces already use, which forces rotation regardless of the system toggle.\nNOT ONE LINE: only 8 files use useWindowDimensions, so the layout is built for phone portrait. Enabling rotation without a layout pass gives stretched, unusable screens on a tablet. Needs a tablet device test - a phone cannot prove this."
   }
 ]
