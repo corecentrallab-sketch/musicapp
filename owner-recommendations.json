@@ -213,11 +213,11 @@
   },
   {
     "id": "R24",
-    "title": "Landscape must work on tablets, whatever the device's auto-rotate switch says",
-    "owner_words": "users need to be able to use landscape - especially on tablets",
-    "source": "owner message 2026-12-01",
+    "title": "The app must work in BOTH portrait and landscape, on every device",
+    "owner_words": "users need to be able to use landscape - especially on tablets  |  it should do both portrait and landscape easily",
+    "source": "owner messages 2026-12-01 (two)",
     "status": "OPEN",
     "last_tested_build": "v67",
-    "notes": "CAUSE FOUND IN SOURCE (12-01, no build needed). App.tsx:130-148 reads the window once at mount, treats short-side >= 600dp as a tablet, and for a tablet calls ScreenOrientation.unlockAsync(). unlockAsync() hands the decision straight back to the DEVICE's auto-rotate switch, so on a tablet with auto-rotate off nothing rotates - the exact trap the FullScreenScore.tsx comment already documents for phones (v65 F2). It was fixed inside the score windows, never for tablets.\nFIX: tablets should lockAsync(ALL_BUT_UPSIDE_DOWN), not unlockAsync() - the same both-ways lock the three score surfaces already use, which forces rotation regardless of the system toggle.\nNOT ONE LINE: only 8 files use useWindowDimensions, so the layout is built for phone portrait. Enabling rotation without a layout pass gives stretched, unusable screens on a tablet. Needs a tablet device test - a phone cannot prove this."
+    "notes": "SCOPE WIDENED BY THE OWNER 12-01: not a tablet-only exception. Both orientations, phones and tablets, and it should just work - the user should never have to think about it.\nCAUSE (found in source 12-01, no build needed): App.tsx:130-148 reads the window once at mount, treats short-side >= 600dp as a tablet, locks phones to PORTRAIT_UP and calls unlockAsync() for tablets. unlockAsync() hands the decision back to the DEVICE's auto-rotate switch, so a device with auto-rotate off never rotates - the same trap FullScreenScore.tsx already documents for phones (v65 F2).\nFIX: one lock for every device - lockAsync(ALL_BUT_UPSIDE_DOWN). Both landscape ways plus portrait, forced regardless of the system auto-rotate toggle, never upside down. Delete the tablet/phone branch entirely.\nTHE REAL WORK IS THE LAYOUT, NOT THE LOCK: only 8 files use useWindowDimensions, so every screen is built for phone portrait. Each must be made to survive landscape, and the design system's Thumb-First and Score-First guardrails were drawn in portrait - in landscape the transport must still sit in the thumb zone and the score must still be maximised, or the flip trades one problem for another. Needs a real device in both orientations."
   }
 ]
