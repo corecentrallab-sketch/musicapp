@@ -25,7 +25,7 @@
     "source": "v65 #4, v66 A4a",
     "status": "FIXED_UNPROVEN",
     "last_tested_build": "v67",
-    "notes": "v67 #3 is ambiguous \u2014 'Stays in portrait as Auto rotate is still off on the phone' then 'Pass.' later. Cannot be guessed; see the A-note."
+    "notes": "v67 #3 was ambiguous - 'Stays in portrait as Auto rotate is still off on the phone' then 'Pass.' later - so this CANNOT be marked PASS on that evidence, and the lead will not guess. v68 settles it with one unambiguous step: open a Library score (Fur Elise), tap full screen, then TURN THE PHONE SIDEWAYS. Report whether the page rotates and fills the screen. Auto-rotate stays OFF - the app itself must rotate the page. If it does not rotate, this is still broken."
   },
   {
     "id": "R4",
@@ -34,7 +34,7 @@
     "source": "v67",
     "status": "FIXED_UNPROVEN",
     "last_tested_build": "v67",
-    "notes": "Same ambiguity as R3."
+    "notes": "Same ambiguity as R3, same single test: Library score -> full screen -> turn the phone sideways. Also report whether the old fixed strip is still visible. If either is wrong, both are still broken - they are one bug."
   },
   {
     "id": "R5",
