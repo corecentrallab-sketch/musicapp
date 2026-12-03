@@ -3,7 +3,6 @@ import { colors, radius, spacing } from '../theme/tokens';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   StyleSheet,
   Text,
@@ -27,6 +26,14 @@ import { AutoScrollControl } from '../components/AutoScrollControl';
 // the same native page keeps its place, and only the chrome around it goes.
 import { ExpandScoreButton } from '../components/ExpandScoreButton';
 import { SCORE_EXPAND_CLOSE_LABEL } from '../services/scoreExpand';
+// ── R15: THE ONE ERROR SURFACE ────────────────────────────────────────────────
+// The Library's own PDF reader had a bare centred line ("This PDF could not be
+// opened.") plus an Alert. Both are gone: a score that will not open is a
+// full-page dead end, so it renders the app's shared notice — honest line, the
+// technical line behind "Error details", and the one real way out (back to the
+// Library). It never claims the internet is down.
+import { DisconnectedNotice } from '../components/DisconnectedNotice';
+import { SCORE_OPEN_ERROR } from '../services/errorSurfaces';
 // THE PDF READER'S OWN ORIENTATION LOCK (owner device pass, A2/A3). App.tsx pins
 // every handset to PORTRAIT_UP at startup and never releases it, so a reader that
 // takes no lock of its own can never rotate. The rule already exists
@@ -65,6 +72,8 @@ export const PdfViewerScreen: React.FC<Props> = ({ route, navigation }) => {
   const [page, setPage] = useState(1);
   const [pageCount, setPageCount] = useState(0);
   const [failed, setFailed] = useState(false);
+  /** R15: the technical line behind the notice's "Error details" reveal. */
+  const [failedDetail, setFailedDetail] = useState<string | null>(null);
   const [viewWidth, setViewWidth] = useState(0);
   /**
    * IN-PLACE FULL SCREEN (v43 slice 3, item E11). NOT a second viewer: the SAME
@@ -188,11 +197,13 @@ export const PdfViewerScreen: React.FC<Props> = ({ route, navigation }) => {
       const item = await getLibraryItem(itemId);
       if (cancelled) return;
       if (!item || item.kind !== 'pdf' || !item.fileUri) {
+        setFailedDetail('This Library item has no PDF file stored on this device.');
         setFailed(true);
         return;
       }
       setUri(item.fileUri);
       setTitle(item.title);
+      setFailedDetail(null);
       setFailed(false);
     })();
     return () => {
@@ -216,12 +227,15 @@ export const PdfViewerScreen: React.FC<Props> = ({ route, navigation }) => {
     []
   );
 
-  const handleError = useCallback(() => {
+  const handleError = useCallback((error?: unknown) => {
+    // R15: the renderer's own message is the technical line — and the Alert is
+    // gone, because the page itself now says what happened.
+    const message =
+      error && typeof error === 'object' && typeof (error as { message?: unknown }).message === 'string'
+        ? String((error as { message?: string }).message)
+        : '';
+    setFailedDetail(message.length > 0 ? message : null);
     setFailed(true);
-    Alert.alert(
-      'Could not open PDF',
-      'The file could not be rendered. It is still saved in your library.'
-    );
   }, []);
 
   /**
@@ -247,18 +261,17 @@ export const PdfViewerScreen: React.FC<Props> = ({ route, navigation }) => {
   );
 
   if (failed) {
+    /* R15: the app's ONE error surface — the same mark, message shape and
+       "Error details" box as every other full-page failure. */
     return (
       <View style={styles.centered}>
-        <Ionicons name="alert-circle-outline" size={48} color={theme.accent} />
-        <Text style={styles.errorText}>
-          This PDF could not be opened.
-        </Text>
-        <Pressable
-          style={styles.backButton}
-          onPress={() => navigation.goBack()}
-        >
-          <Text style={styles.backButtonText}>Back to library</Text>
-        </Pressable>
+        <DisconnectedNotice
+          title={SCORE_OPEN_ERROR.title}
+          body={SCORE_OPEN_ERROR.body}
+          detail={failedDetail}
+          secondaryLabel="Back to library"
+          onSecondary={() => navigation.goBack()}
+        />
       </View>
     );
   }

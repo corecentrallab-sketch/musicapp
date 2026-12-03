@@ -1,27 +1,46 @@
 /**
- * DisconnectedNotice — the ONE error surface in NoteSnap (owner decision
- * 2026-12-01, recommendation R14; the same component is what R15 and R23 reuse).
+ * DisconnectedNotice — the ONE full-page error surface in NoteSnap (owner decision
+ * 2026-12-01, recommendation R14; generalised for R15).
  *
- * Why it exists: the retailer shell showed its header over an empty dark body
- * whenever a load never reported an error — the owner's dead tap (vc66 C7). A
- * failed load is not a blank page: it needs to say what happened, what to do
- * next, and offer a real way forward.
+ * WHAT IT IS. Every full-page error or dead end renders THIS component: the
+ * NoteSnap mark, a headline, one sentence, a real way forward, and a small
+ * "Error details" reveal at the bottom that shows the technical line. No surface
+ * writes its own error headline any more — R15 moved the wording into props so
+ * one message shape (and one place to fix it) covers offline, a score that will
+ * not load, a microphone that will not start, a failed sync and a failed
+ * recognition.
  *
- * The copy is LOCKED (owner, 2026-12-01) — do not paraphrase it:
+ * THE OFFLINE COPY IS LOCKED (owner, 2026-12-01) and stays BYTE-IDENTICAL — a
+ * guard (`scripts/r15ErrorSurfaces.test.ts`) pins both sentences character for
+ * character. It is also the DEFAULT: a surface with nothing to add renders the
+ * notice with no props at all and gets exactly the R14 surface:
  *   [the existing NoteSnap mark, static, small]
  *   "NoteSnap is disconnected from the internet"
  *   "To get the best from NoteSnap, connect to the internet."
  *   a small "Error details" reveal at the bottom that shows the technical line.
  *
+ * THE RULE THAT MAKES THE GENERALISATION HONEST (R15). A headline may only claim
+ * the internet is down when it really is: the locked copy belongs to the OFFLINE
+ * case alone (the retailer shell's failed load, the app's own offline start). A
+ * microphone that would not start, a score that would not draw and a sync that
+ * failed each pass their own sentence — never "disconnected from the internet" —
+ * and the guard refuses any other surface's copy that mentions the internet,
+ * being offline, or a connection.
+ *
  * Deliberately NOT a gif (owner 12-01): motion does not help a dead end, and the
  * same surface has to work on every error page at every density.
  *
  * Props:
- *   • `detail`  — the technical line behind the reveal (the WebView's
- *                 description / code / URL). No detail, no reveal: an "Error
- *                 details" button that opens nothing would be a second dead end.
+ *   • `title` / `body` — this surface's own honest line. Omitted = the locked
+ *                        offline copy.
+ *   • `detail`  — the technical line behind the reveal (a WebView's description,
+ *                 a recorder's message, a sync error). No detail, no reveal: an
+ *                 "Error details" button that opens nothing would be a second
+ *                 dead end.
  *   • `onRetry` — a real retry. Omitted when there is nothing to retry (no page
  *                 was ever supplied), so the notice never shows a dead button.
+ *   • `secondaryLabel` / `onSecondary` — the other honest way out (Cancel, Back
+ *                 to library, Continue offline). Both or neither.
  *
  * Design system v1: light surface #F7F5F0, ink #1A1E29 / #4E576B, divider
  * #D9D4C7, anchor #3A4E85 as the one primary pill (white label, 8.05:1), the
@@ -33,7 +52,9 @@ import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 /** The existing NoteSnap mark — static, small. No new asset. */
 const NOTESNAP_MARK = require('../../assets/icon.png');
 
+/** LOCKED (owner 12-01) — the offline headline. Byte-identical, pinned by the gate. */
 export const DISCONNECTED_TITLE = 'NoteSnap is disconnected from the internet';
+/** LOCKED (owner 12-01) — the offline body. Byte-identical, pinned by the gate. */
 export const DISCONNECTED_BODY =
   'To get the best from NoteSnap, connect to the internet.';
 export const DISCONNECTED_DETAILS_LABEL = 'Error details';
@@ -41,18 +62,40 @@ export const DISCONNECTED_DETAILS_OPEN_LABEL = 'Hide error details';
 export const DISCONNECTED_RETRY_LABEL = 'Try again';
 
 export interface DisconnectedNoticeProps {
+  /** This surface's headline. Omitted = the locked offline headline. */
+  title?: string;
+  /** This surface's one sentence. Omitted = the locked offline sentence. */
+  body?: string;
   /** The technical line behind "Error details". Nothing to show = no reveal. */
   detail?: string | null;
   /** A real retry. Omitted when there is nothing to retry. */
   onRetry?: () => void;
+  /** The retry pill's label (defaults to "Try again"). */
+  retryLabel?: string;
+  /** The other honest way out — paired with `onSecondary`. */
+  secondaryLabel?: string;
+  onSecondary?: () => void;
 }
 
 export const DisconnectedNotice: React.FC<DisconnectedNoticeProps> = ({
+  title,
+  body,
   detail,
   onRetry,
+  retryLabel,
+  secondaryLabel,
+  onSecondary,
 }) => {
   const [open, setOpen] = React.useState(false);
   const technical = typeof detail === 'string' ? detail.trim() : '';
+  const headline =
+    typeof title === 'string' && title.trim().length > 0 ? title : DISCONNECTED_TITLE;
+  const sentence =
+    typeof body === 'string' && body.trim().length > 0 ? body : DISCONNECTED_BODY;
+  const secondary =
+    typeof secondaryLabel === 'string' && secondaryLabel.trim().length > 0 && onSecondary
+      ? secondaryLabel
+      : null;
   return (
     <View style={styles.panel} testID="disconnected-notice">
       <Image
@@ -60,17 +103,32 @@ export const DisconnectedNotice: React.FC<DisconnectedNoticeProps> = ({
         style={styles.mark}
         accessibilityIgnoresInvertColors
       />
-      <Text style={styles.title}>{DISCONNECTED_TITLE}</Text>
-      <Text style={styles.body}>{DISCONNECTED_BODY}</Text>
+      <Text style={styles.title} testID="disconnected-notice-title">
+        {headline}
+      </Text>
+      <Text style={styles.body} testID="disconnected-notice-body">
+        {sentence}
+      </Text>
       {onRetry ? (
         <TouchableOpacity
           style={styles.retry}
           onPress={onRetry}
           accessibilityRole="button"
-          accessibilityLabel="Try loading the page again"
+          accessibilityLabel={retryLabel ?? DISCONNECTED_RETRY_LABEL}
           testID="disconnected-notice-retry"
         >
-          <Text style={styles.retryText}>{DISCONNECTED_RETRY_LABEL}</Text>
+          <Text style={styles.retryText}>{retryLabel ?? DISCONNECTED_RETRY_LABEL}</Text>
+        </TouchableOpacity>
+      ) : null}
+      {secondary && onSecondary ? (
+        <TouchableOpacity
+          style={styles.secondary}
+          onPress={onSecondary}
+          accessibilityRole="button"
+          accessibilityLabel={secondary}
+          testID="disconnected-notice-secondary"
+        >
+          <Text style={styles.secondaryText}>{secondary}</Text>
         </TouchableOpacity>
       ) : null}
       {technical ? (
@@ -133,6 +191,13 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   retryText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  secondary: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    marginTop: 4,
+  },
+  secondaryText: { color: '#4E576B', fontSize: 14, fontWeight: '600' },
   reveal: {
     minHeight: 44,
     justifyContent: 'center',

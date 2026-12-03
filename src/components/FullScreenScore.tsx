@@ -41,6 +41,13 @@ import { SCORE_EXPAND_CLOSE_LABEL, fullScreenScoreBox } from '../services/scoreE
 import { scoreWindowOrientationPlan } from '../services/scoreWindow';
 import { screenChrome } from '../services/landscapeLayout';
 import { ScoreWindowContext } from './scoreWindowContext';
+// ── R15: THE ONE ERROR SURFACE ────────────────────────────────────────────────
+// The window is handed the surface's own renderer, so a score that fails to draw
+// reports inside `AbcScoreView` and lands here already converted. What the window
+// owns is its own dead end: opened with no score at all it was a full-screen dark
+// rectangle with a title and a ✕ — a page that says nothing.
+import { DisconnectedNotice } from './DisconnectedNotice';
+import { SCORE_WINDOW_EMPTY } from '../services/errorSurfaces';
 
 /**
  * THE BOX THIS WINDOW GIVES THE RENDERER, on this device. Every surface computes
@@ -211,7 +218,19 @@ export const FullScreenScore: React.FC<FullScreenScoreProps> = ({
             and carries a fixed-width reader drawing, so `AbcScoreView` lays the
             score out for this box instead (vc66 F1/F3). */}
         <ScoreWindowContext.Provider value={visible}>
-          <View style={styles.body}>{children}</View>
+          <View style={styles.body}>
+            {children ? (
+              children
+            ) : (
+              /* R15: no score handed in — say so, and point back at the piece. */
+              <View style={styles.emptyBody}>
+                <DisconnectedNotice
+                  title={SCORE_WINDOW_EMPTY.title}
+                  body={SCORE_WINDOW_EMPTY.body}
+                />
+              </View>
+            )}
+          </View>
         </ScoreWindowContext.Provider>
       </View>
     </Modal>
@@ -251,4 +270,6 @@ const baseStyles = StyleSheet.create({
   },
   closeButtonPressed: { backgroundColor: '#16213e' },
   body: { flex: 1 },
+  /** R15: the empty window's own box — the notice centred where the score was. */
+  emptyBody: { flex: 1, justifyContent: 'center', padding: 16 },
 });

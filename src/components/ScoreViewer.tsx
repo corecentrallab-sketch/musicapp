@@ -69,6 +69,13 @@ import { SCORE_EXPAND_LABEL } from '../services/scoreExpand';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { scoreWindowOrientationPlan } from '../services/scoreWindow';
 import type { ScoreAudioSource } from '../hooks/useScoreAudio';
+// ── R15: THE ONE ERROR SURFACE ────────────────────────────────────────────────
+// A score that will not open is a full-page dead end, so it renders the app's
+// shared notice (mark, headline, one sentence, a real retry, and the technical
+// line behind "Error details") instead of this file's own ⚠️ + "Could not load
+// sheet music". The copy is NOT the offline copy: the internet is not what broke.
+import { DisconnectedNotice } from './DisconnectedNotice';
+import { SCORE_OPEN_ERROR, webViewFailureDetail } from '../services/errorSurfaces';
 
 interface ScoreViewerProps {
   /** URL to the PDF or MusicXML file. */
@@ -113,6 +120,8 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
   const { styles, theme } = useThemedStyles(baseStyles);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  /** R15: the technical line behind the notice's "Error details" reveal. */
+  const [errorDetail, setErrorDetail] = useState<string | null>(null);
   const [pageInfo, setPageInfo] = useState({ page: 1, total: 0 });
   /** Full-screen (immersive) mode: native chrome hidden, sheet fills the screen. */
   const [immersive, setImmersive] = useState(false);
@@ -264,6 +273,7 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
         case 'loaded':
           setLoading(false);
           setError(false);
+          setErrorDetail(null);
           setPageInfo({ page: 1, total: data.totalPages });
           if (immersiveRef.current) {
             webViewRef.current?.injectJavaScript('setImmersive(true);');
@@ -278,6 +288,15 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
         case 'error':
           setLoading(false);
           setError(true);
+          // R15: the document's own message is the technical line the reveal
+          // shows. Nothing to show = no reveal (never an empty box).
+          setErrorDetail(
+            typeof data.message === 'string'
+              ? data.message
+              : typeof data.detail === 'string'
+                ? data.detail
+                : null,
+          );
           break;
       }
     } catch {
@@ -322,6 +341,7 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
   const handleRetry = useCallback(() => {
     setLoading(true);
     setError(false);
+    setErrorDetail(null);
     webViewRef.current?.reload();
   }, []);
 
@@ -403,9 +423,15 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
             allowFileAccess={true}
             mixedContentMode="always"
             onMessage={handleMessage}
-            onError={() => {
+            onError={(event) => {
               setLoading(false);
               setError(true);
+              setErrorDetail(webViewFailureDetail(event.nativeEvent));
+            }}
+            onHttpError={(event) => {
+              setLoading(false);
+              setError(true);
+              setErrorDetail(webViewFailureDetail(event.nativeEvent));
             }}
             androidLayerType={
               Platform.OS === 'android' ? 'hardware' : undefined
@@ -420,17 +446,18 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
             </View>
           )}
 
-          {/* Native error overlay */}
+          {/* Native error overlay — R15: the app's ONE error surface. The
+              headline and sentence come from services/errorSurfaces (this is a
+              score that would not open, NOT a disconnection), the technical line
+              sits behind "Error details", and the retry re-runs the same load. */}
           {error && (
             <View style={styles.errorOverlay}>
-              <Text style={styles.errorEmoji}>⚠️</Text>
-              <Text style={styles.errorTitle}>Could not load sheet music</Text>
-              <Text style={styles.errorBody}>
-                The file may be unavailable or in an unsupported format.
-              </Text>
-              <TouchableOpacity style={styles.retryBtn} onPress={handleRetry}>
-                <Text style={styles.retryBtnText}>Retry</Text>
-              </TouchableOpacity>
+              <DisconnectedNotice
+                title={SCORE_OPEN_ERROR.title}
+                body={SCORE_OPEN_ERROR.body}
+                detail={errorDetail}
+                onRetry={handleRetry}
+              />
             </View>
           )}
 
@@ -686,7 +713,8 @@ const baseStyles = StyleSheet.create({
     marginTop: 16,
   },
 
-  // Error overlay (native fallback)
+  // Error overlay (native fallback) — R15: the CONTENT is DisconnectedNotice, so
+  // the old ⚠️/headline/body/retry styles are gone with the wording they styled.
   errorOverlay: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: '#1a1a2e',
@@ -694,34 +722,6 @@ const baseStyles = StyleSheet.create({
     justifyContent: 'center',
     padding: 32,
     zIndex: 10,
-  },
-  errorEmoji: {
-    fontSize: 48,
-    marginBottom: 16,
-  },
-  errorTitle: {
-    color: '#ffffff',
-    fontSize: 18,
-    fontWeight: '700',
-    marginBottom: 8,
-  },
-  errorBody: {
-    color: '#a0a0b8',
-    fontSize: 14,
-    textAlign: 'center',
-    lineHeight: 21,
-    marginBottom: 20,
-  },
-  retryBtn: {
-    backgroundColor: '#e94560',
-    borderRadius: 14,
-    paddingVertical: 12,
-    paddingHorizontal: 32,
-  },
-  retryBtnText: {
-    color: '#ffffff',
-    fontSize: 15,
-    fontWeight: '700',
   },
 
   // Bottom bar

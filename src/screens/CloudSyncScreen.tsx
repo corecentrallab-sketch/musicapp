@@ -48,6 +48,14 @@ import {
   providerConnected,
   syncCloud,
 } from '../services/cloudSync';
+// ── R15: THE ONE ERROR SURFACE ────────────────────────────────────────────────
+// A sync pass that failed used to be a dismissable Alert: the screen looked
+// exactly as it did before, with no record of what happened. The failure is now a
+// real state on the provider's card — the app's shared notice, with the sync's own
+// retry and the technical line behind "Error details". It does NOT say
+// "disconnected from the internet": a sync can fail with the network wide up.
+import { DisconnectedNotice } from '../components/DisconnectedNotice';
+import { SYNC_ERROR } from '../services/errorSurfaces';
 import {
   CLOUD_CONNECTOR_CONFIGURED_LINE,
   CLOUD_CONNECTOR_NOT_CONFIGURED_LINE,
@@ -67,6 +75,8 @@ interface ProviderState {
   connected: boolean;
   syncing: boolean;
   lastSynced: string | null;
+  /** R15: the last sync pass's failure, as the technical line for the notice. */
+  failure: string | null;
 }
 
 const EMPTY: ProviderState = {
@@ -74,6 +84,7 @@ const EMPTY: ProviderState = {
   connected: false,
   syncing: false,
   lastSynced: null,
+  failure: null,
 };
 
 function formatTimestamp(iso: string | null): string {
@@ -108,12 +119,14 @@ export const CloudSyncScreen: React.FC = () => {
       connected: dbConnected,
       syncing: false,
       lastSynced: dbLast,
+      failure: null,
     });
     setGdrive({
       configured: isGDriveConfigured(),
       connected: gdConnected,
       syncing: false,
       lastSynced: gdLast,
+      failure: null,
     });
   }, []);
 
@@ -206,8 +219,13 @@ export const CloudSyncScreen: React.FC = () => {
       const label = provider === 'dropbox' ? 'Dropbox' : 'Google Drive';
       const patch = (syncing: boolean) =>
         provider === 'dropbox'
-          ? setDropbox((s) => ({ ...s, syncing }))
-          : setGdrive((s) => ({ ...s, syncing }));
+          ? setDropbox((s) => ({ ...s, syncing, failure: null }))
+          : setGdrive((s) => ({ ...s, syncing, failure: null }));
+      /** R15: the failed pass becomes a state on the card, not a dismissed Alert. */
+      const recordFailure = (message: string) =>
+        provider === 'dropbox'
+          ? setDropbox((s) => ({ ...s, failure: message }))
+          : setGdrive((s) => ({ ...s, failure: message }));
       patch(true);
       try {
         const report = await syncCloud(provider);
@@ -235,7 +253,7 @@ export const CloudSyncScreen: React.FC = () => {
         Alert.alert(`Sync complete (${label})`, details);
       } catch (e) {
         track('pro_feature_use', { feature: 'cloud_sync', ok: false });
-        Alert.alert(`Sync failed (${label})`, friendlyCloudError(e));
+        recordFailure(friendlyCloudError(e));
       } finally {
         patch(false);
       }
@@ -339,6 +357,19 @@ export const CloudSyncScreen: React.FC = () => {
               {syncing ? 'Syncing…' : 'Sync Now'}
             </Text>
           </Pressable>
+        ) : null}
+
+        {/* R15: the failed pass, on the card it belongs to — the app's ONE error
+            surface, with the sync's own retry. */}
+        {state.failure ? (
+          <View>
+            <DisconnectedNotice
+              title={SYNC_ERROR.title}
+              body={SYNC_ERROR.body}
+              detail={state.failure}
+              onRetry={() => void handleSyncNow(provider)}
+            />
+          </View>
         ) : null}
       </View>
     );
