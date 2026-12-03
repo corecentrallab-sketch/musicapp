@@ -7,17 +7,21 @@
  *
  *   • a family with free scores (Classical) leads with the free library and
  *     keeps the official editions one row below it;
- *   • a family with NO free scores yet says so plainly ("No free scores in this
- *     style yet") and leads with the MONEY PATH — the live official-editions
- *     search for this style, built by the app's own affiliate URL builder
- *     (Sheet Music Direct, id 67650) and opened in the shared in-app shell on an
- *     explicit tap only. Never an auto-redirect (owner rule 08-24).
+ *   • a family with NO free scores leads with the SALE: one headline, the live
+ *     official-editions search for this style as the page's ONE full-width
+ *     button, and the free library demoted to a quiet line under it (F4, vc66 —
+ *     the money row was already first, but it was buried inside three
+ *     free-library statements and styled as a peer card). The official-editions
+ *     URL is built by the app's own affiliate URL builder (Sheet Music Direct,
+ *     id 67650) and opened in the shared in-app shell on an explicit tap only.
+ *     Never an auto-redirect (owner rule 08-24).
  *
  * ZERO DEAD ENDS: every family lands here, the first row of an empty family's
  * screen is a live retailer search, and the free library is always the row
- * underneath it — so a learner is never turned away, and an empty family is a
- * revenue surface rather than a gap. The retailer is never named before the tap;
- * the rows say "official sheet music" (design sheet 7 §"No retailer naming").
+ * underneath it — DEMOTED, never removed, so a learner is never turned away and
+ * an empty family is a revenue surface rather than a gap. The retailer is never
+ * named before the tap; the rows say "official sheet music" (design sheet 7
+ * §"No retailer naming").
  */
 import { useThemedStyles } from '../services/themeStore';
 import React, { useCallback, useState } from 'react';
@@ -131,58 +135,99 @@ export const FamilyScreen: React.FC<FamilyScreenProps> = ({
         <Text style={styles.title}>{model.title}</Text>
         <Text style={styles.subtitle}>{model.subtitle}</Text>
 
-        {/* The honest state card: what this style holds in the FREE library. */}
-        <View style={styles.stateCard}>
-          <Text style={styles.stateEyebrow}>{model.stateEyebrow}</Text>
-          <Text style={styles.stateTitle}>{model.stateTitle}</Text>
-          <Text style={styles.stateBody}>{model.stateBody}</Text>
-          {showEraChips ? (
-            <View style={styles.eraRow}>
-              {model.eraChips.map((era) => (
-                <View key={era.id} style={styles.eraChip}>
-                  <Text style={styles.eraChipText}>{eraChipLabel(era.id, eraCounts)}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-        </View>
+        {model.hasFreeScores ? (
+          /* A family WITH free scores: the honest state card, unchanged. */
+          <View style={styles.stateCard}>
+            <Text style={styles.stateEyebrow}>{model.stateEyebrow}</Text>
+            <Text style={styles.stateTitle}>{model.stateTitle}</Text>
+            <Text style={styles.stateBody}>{model.stateBody}</Text>
+            {showEraChips ? (
+              <View style={styles.eraRow}>
+                {model.eraChips.map((era) => (
+                  <View key={era.id} style={styles.eraChip}>
+                    <Text style={styles.eraChipText}>{eraChipLabel(era.id, eraCounts)}</Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+          </View>
+        ) : (
+          /* F4 (vc66): a family with NO free scores leads with the SALE. One
+             headline — the sale's eyebrow and a buy-facing line — and no body
+             paragraph: the honest limit is the footnote under the money row.
+             The three free-library statements that used to sit here are what
+             buried the live money row the owner could not find. */
+          <View style={styles.saleHead}>
+            <Text style={styles.saleEyebrow}>{model.stateEyebrow}</Text>
+            <Text style={styles.saleHeadline}>{model.stateTitle}</Text>
+          </View>
+        )}
 
         {/* THE ROWS, in the model's order: for a family with no free scores the
-            MONEY row is first, for Classical the free library is. */}
+            MONEY row is first (and is the page's one full-width button, with the
+            free library demoted to a quiet line under it); for Classical the
+            free library leads and the money row keeps its card. */}
         {model.rows.map((row) => {
           const isMoney = row.kind === 'money';
           const url = row.url;
+          // The page's ONE primary action. Only the money row can be a button:
+          // a free browse is not a purchase, so the library row keeps its card
+          // in Classical and drops to a text row in an empty family.
+          const isButton = isMoney && row.emphasis === 'primary';
+          const isQuiet = !isMoney && row.emphasis === 'quiet';
           return (
-            <TouchableOpacity
-              key={row.kind}
-              style={[styles.row, isMoney ? styles.moneyRow : styles.freeRow]}
-              activeOpacity={0.7}
-              onPress={() => (isMoney && url ? handleOpenRetailer(url) : onBrowseFreeScores())}
-              accessibilityRole="button"
-              accessibilityLabel={`${row.label} — ${row.hint}`}
-              testID={isMoney ? 'family-money-row' : 'family-free-row'}
-            >
-              <Text style={styles.rowGlyph}>{isMoney ? '🛍' : '📚'}</Text>
-              <View style={styles.rowText}>
-                <Text style={[styles.rowLabel, isMoney && styles.moneyRowLabel]}>
-                  {row.label}
-                </Text>
-                <Text style={styles.rowHint} numberOfLines={2}>
-                  {row.hint}
-                </Text>
-              </View>
-              <Text style={styles.rowChevron}>›</Text>
-            </TouchableOpacity>
+            <React.Fragment key={row.kind}>
+              <TouchableOpacity
+                style={[
+                  styles.row,
+                  isButton ? styles.moneyButton : isMoney ? styles.moneyRow : isQuiet ? styles.quietRow : styles.freeRow,
+                ]}
+                activeOpacity={0.7}
+                onPress={() => (isMoney && url ? handleOpenRetailer(url) : onBrowseFreeScores())}
+                accessibilityRole="button"
+                accessibilityLabel={`${row.label} — ${row.hint}`}
+                testID={isMoney ? 'family-money-row' : 'family-free-row'}
+              >
+                {isButton ? null : <Text style={styles.rowGlyph}>{isMoney ? '🛍' : '📚'}</Text>}
+                <View style={styles.rowText}>
+                  <Text
+                    style={[
+                      styles.rowLabel,
+                      isMoney && !isButton && styles.moneyRowLabel,
+                      isButton && styles.moneyButtonLabel,
+                      isQuiet && styles.quietRowLabel,
+                    ]}
+                  >
+                    {row.label}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.rowHint,
+                      isButton && styles.moneyButtonHint,
+                      isQuiet && styles.quietRowHint,
+                    ]}
+                    numberOfLines={2}
+                  >
+                    {row.hint}
+                  </Text>
+                </View>
+                <Text style={[styles.rowChevron, isButton && styles.moneyButtonChevron]}>›</Text>
+              </TouchableOpacity>
+              {/* v47.1 Part B item 3: the family money row IS an affiliate action,
+                  so the disclosure travels with it — a sibling OUTSIDE the
+                  pressable, never a child (machine-checked). */}
+              {isMoney ? (
+                <Text style={styles.moneyDisclosure}>{AFFILIATE_DISCLOSURE}</Text>
+              ) : null}
+            </React.Fragment>
           );
         })}
 
-        {/* v47.1 Part B item 3: the family money row IS an affiliate action,
-            so the disclosure travels with it. */}
-        <Text style={styles.moneyDisclosure}>{AFFILIATE_DISCLOSURE}</Text>
-        {/* The footer states the split plainly — derived from the family table,
-            never typed ("Free scores today: 1 of 5 style families"). */}
+        {/* An empty family's ONE footnote: the honest limit, now below the money
+            row where it reads as a limit. A populated family keeps the derived
+            footer line ("Free scores today: 1 of 5 style families"). */}
         <Text style={styles.footer} testID={FAMILY_FOOTER_TEST_ID}>
-          {model.footer}
+          {model.footnote ?? model.footer}
         </Text>
       </ScrollView>
 
@@ -260,6 +305,26 @@ const baseStyles = StyleSheet.create({
     lineHeight: 17,
     marginTop: 6,
   },
+  // ── the empty family's ONE headline (F4, vc66) ────────────────────────────
+  // No card, no body paragraph: the sale's eyebrow and a buy-facing line, so the
+  // page opens on the offer instead of on three statements about the free
+  // library it does not have.
+  saleHead: {
+    marginTop: 20,
+  },
+  saleEyebrow: {
+    color: '#a0a0b8',
+    fontSize: 9,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+    marginBottom: 8,
+  },
+  saleHeadline: {
+    color: '#ffffff',
+    fontSize: 19,
+    fontWeight: '700',
+    lineHeight: 25,
+  },
   eraRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -295,10 +360,61 @@ const baseStyles = StyleSheet.create({
     backgroundColor: '#16213e',
     borderColor: '#e94560',
   },
+  // ── THE ONE BUTTON (F4, vc66) ─────────────────────────────────────────────
+  // For a family with no free scores the money row is the page's primary
+  // action: a full-width button on the design system's anchor `#3A4E85`
+  // (white-on-anchor is 8.05:1), 16 radius, a 48 pt-tall target — not a peer
+  // card with a crimson edge. The free library keeps its way out underneath it
+  // as a quiet line (`quietRow`), never as a second button.
+  moneyButton: {
+    backgroundColor: '#3A4E85',
+    borderWidth: 0,
+    borderRadius: 16,
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    marginTop: 16,
+    minHeight: 48,
+  },
+  moneyButtonLabel: {
+    color: '#ffffff',
+    fontSize: 15.5,
+    fontWeight: '700',
+  },
+  moneyButtonHint: {
+    color: 'rgba(255,255,255,0.82)',
+    fontSize: 11.5,
+    lineHeight: 16,
+    marginTop: 3,
+  },
+  moneyButtonChevron: {
+    color: 'rgba(255,255,255,0.9)',
+  },
   // Free row: the ordinary card fill + hairline — an action, not a badge.
   freeRow: {
     backgroundColor: '#16213e',
     borderColor: '#0f3460',
+  },
+  // The DEMOTED free row of an empty family: no card, no fill, no border — one
+  // line of text under the button, still a 44 pt target and still a live route
+  // into the free library (never removed: the guard requires both rows).
+  quietRow: {
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    paddingHorizontal: 2,
+    paddingVertical: 10,
+    marginTop: 8,
+    minHeight: 44,
+  },
+  quietRowLabel: {
+    color: '#a0a0b8',
+    fontSize: 12.5,
+    fontWeight: '600',
+  },
+  quietRowHint: {
+    color: '#6c6c8a',
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 2,
   },
   rowGlyph: {
     fontSize: 16,

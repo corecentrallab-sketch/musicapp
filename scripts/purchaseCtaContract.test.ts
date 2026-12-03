@@ -677,6 +677,8 @@ const PURCHASE_SURFACES: [string, string][] = [
   ['src/screens/HistoryScreen.tsx', 'History’s saved modern row (C3 / D7)'],
   ['src/screens/PieceDetailScreen.tsx', 'the piece page (the v31 reference implementation)'],
   ['src/components/ModernSongInterstitial.tsx', 'the modern-song interstitial'],
+  ['src/components/FamilyScreen.tsx', 'the style-family page’s official-editions row (F4)'],
+  ['src/screens/FindPieceScreen.tsx', 'the Discover surface (its retailer search + no-match routes)'],
 ];
 
 const SHELL_PATH = 'src/components/PurchaseWebView.tsx';
