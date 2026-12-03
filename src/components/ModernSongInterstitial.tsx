@@ -22,7 +22,14 @@ import {
   Image,
   ScrollView,
 } from 'react-native';
-import { WebView } from 'react-native-webview';
+// The ONE in-app retailer shell (src/components/PurchaseWebView.tsx). The modern
+// song's retailer page is NOT its own WebView any more: a second, unhandled
+// WebView here was the surface that stayed a blank page when a tap happened
+// offline (F6/vc66 C7, owner 12-01). The shared shell carries the full failure
+// story — the DisconnectedNotice on onError / onHttpError / an empty URL, and the
+// ~12 s onLoadStart/onLoadEnd timer for the load that never reports anything — so
+// every retailer surface in the app fails the same way, by construction.
+import { PurchaseWebView } from './PurchaseWebView';
 import type { ModernMatch } from '../types';
 import {
   closeRetailer,
@@ -164,51 +171,29 @@ export const ModernSongInterstitial: React.FC<ModernSongInterstitialProps> = ({
     );
   }
 
-  // ── Recognized song → the in-app retailer page, in its OWN full-screen Modal ──
+  // ── Recognized song → the in-app retailer page, in the SHARED shell ──
   // Owner rule (08-24): the retailer opens inside our own app shell so the user's
-  // position is preserved. It MUST be a Modal of its own: a plain View here
-  // unmounts the interstitial's Modal, so the caller's card shows through and the
-  // page is swallowed on the way back (owner-reproduced on device, 09-22).
-  // src/services/inAppBrowserContract.ts guards this class of defect.
+  // position is preserved. PurchaseWebView owns that Modal — a full-screen,
+  // opaque, BACK-closable one — so this branch hands it the URL and the same
+  // `handleRetailerBack` transition the old inline Modal used: hardware BACK and
+  // "← Back to NoteSnap" still drop the retailer page and land on the recognized
+  // song, never out to the caller's card (owner-reproduced defect, 09-22).
+  //
+  // Reusing the shell (rather than keeping a private WebView here) is what makes a
+  // FAILED load visible on this surface too: the shell shows the shared
+  // DisconnectedNotice on onError, on onHttpError and after the ~12 s
+  // onLoadStart/onLoadEnd timeout, and on an empty URL. The old bare <WebView>
+  // had no callbacks at all, so an offline tap was a header over an empty body
+  // (F6/vc66 C7, owner 12-01). The javaScriptEnabled + domStorageEnabled flags the
+  // retailer pages need (RC v26 Test 6) live on the shell's WebView, which
+  // src/services/inAppBrowserContract.ts requires of every app-shell WebView.
   if (surface === 'retailer' && match && retailerUrl) {
     return (
-      <Modal
-        visible={!!retailerUrl}
-        animationType="slide"
-        presentationStyle="fullScreen"
-        transparent={false}
-        onRequestClose={handleRetailerBack}
-      >
-        <View style={styles.webviewContainer}>
-          <View style={styles.webviewHeader}>
-            <TouchableOpacity
-              style={styles.webviewBack}
-              onPress={handleRetailerBack}
-            >
-              <Text style={styles.webviewBackText}>← Back to NoteSnap</Text>
-            </TouchableOpacity>
-            <Text style={styles.webviewTitle} numberOfLines={1}>
-              {match.song} — official sheet music
-            </Text>
-          </View>
-          {/* THE money-path flags (owner-reproduced dead end, RC v26 Test 6 →
-              build #3): without these the retailer page's own JavaScript never
-              runs on Android. react-native-webview defaults domStorageEnabled to
-              FALSE and SMD's search page is a JS app — it initialised with no
-              session storage and rendered its empty "No results" state, for EVERY
-              query (Musicnotes worked because its page is server-rendered). Owner
-              ground truth: SMD's own box returns 2,060 results for the ASCII term
-              "Fur Elise", so the term was never the problem.
-              src/services/inAppBrowserContract.ts now REQUIRES both flags on
-              every app-shell WebView so this cannot silently regress. */}
-          <WebView
-            source={{ uri: retailerUrl }}
-            style={styles.webview}
-            javaScriptEnabled
-            domStorageEnabled
-          />
-        </View>
-      </Modal>
+      <PurchaseWebView
+        url={retailerUrl}
+        title={`${match.song} — official sheet music`}
+        onClose={handleRetailerBack}
+      />
     );
   }
 
@@ -569,19 +554,4 @@ const baseStyles = StyleSheet.create({
   },
   doneBtn: { marginTop: 12, padding: 8 },
   doneBtnText: { color: '#a0a0b8', fontSize: 14, fontWeight: '600' },
-
-  // In-app retailer WebView
-  webviewContainer: { flex: 1, backgroundColor: '#16213e' },
-  webviewHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingTop: 52,
-    paddingHorizontal: 16,
-    paddingBottom: 10,
-    backgroundColor: '#16213e',
-  },
-  webviewBack: { marginRight: 12 },
-  webviewBackText: { color: '#e94560', fontSize: 15, fontWeight: '700' },
-  webviewTitle: { color: '#ffffff', fontSize: 15, fontWeight: '700', flex: 1 },
-  webview: { flex: 1 },
 });

@@ -53,7 +53,9 @@ import {
 import {
   findBrowserContractViolations,
   findWebViewFlagViolations,
+  webViewTags,
 } from '../src/services/inAppBrowserContract';
+import { maskComments } from '../src/services/modalBackContract';
 import type { ModernMatch } from '../src/types';
 
 declare const require: (id: string) => any;
@@ -430,10 +432,28 @@ function wiringTests(): void {
     2,
     'both retailer CTAs route through the ONE retailer-URL state (no second WebView)',
   );
+  // One shell, one BACK rule, and — since F6/vc66 C7 — ONE failure story too: the
+  // interstitial no longer mounts a WebView of its own. It renders the shared
+  // PurchaseWebView, so the DisconnectedNotice / ~12 s load timeout / onHttpError
+  // handling that covers the piece page covers this surface by construction
+  // instead of by a second implementation that can drift.
   assertEq(
-    (source.match(/<WebView/g) ?? []).length,
+    webViewTags(source).length,
+    0,
+    'the component mounts NO WebView of its own (a private one is a silent blank page when a tap happens offline)',
+  );
+  assertEq(
+    purchaseShellMounts(source),
     1,
-    'the component still has exactly ONE WebView (BACK keeps one rule)',
+    'the retailer page is the ONE shared PurchaseWebView',
+  );
+  assert(
+    /<PurchaseWebView\b[\s\S]{0,200}?url=\{retailerUrl\}/.test(source),
+    'the shell is fed the retailer URL state the two CTAs set',
+  );
+  assert(
+    /<PurchaseWebView\b[\s\S]{0,300}?onClose=\{handleRetailerBack\}/.test(source),
+    'the shell’s "← Back to NoteSnap" and hardware BACK are still the interstitial’s own handler',
   );
   assert(
     /handleRetailerBack/.test(source) && /closeRetailer\(/.test(source),
@@ -763,6 +783,123 @@ function liveShellScanTests(): void {
   );
 }
 
+// ─── 7. F6/vc66 C7: a retailer tap that fails is never a blank page ─
+//
+// The owner tapped a retailer CTA offline and got the shell's header over an empty
+// dark body: no message, no retry, nothing (F6, owner 12-01). PurchaseWebView now
+// owns that whole story — the shared DisconnectedNotice on `onError`, on
+// `onHttpError` (a retailer error status never comes through `onError`), after a
+// ~12 s `onLoadStart`/`onLoadEnd` timer for the load that reports nothing at all,
+// and on an empty URL instead of a silent no-op.
+//
+// The guard has two halves, and it needs both: (1) the shell really carries that
+// handling, and (2) NO purchase surface mounts a WebView of its own — the modern
+// interstitial did, which is why this defect survived the first fix. A private
+// WebView anywhere on the money path is a surface that fails silently again.
+
+/** Each way a retailer load can fail, and the code that must handle it. */
+const SHELL_FAILURE_HANDLING: [string, RegExp][] = [
+  ['the shared notice', /<DisconnectedNotice\b/],
+  ['the notice shown on a failed load', /failure !== null[\s\S]{0,200}?<DisconnectedNotice/],
+  ['onError', /onError=\{/],
+  ['onHttpError', /onHttpError=\{/],
+  ['the load timer armed on load start', /onLoadStart=\{[\s\S]{0,200}?setTimeout\(/],
+  ['the load timer cleared on load end', /onLoadEnd=\{(?:\(\)\s*=>\s*)?clearLoadTimer/],
+  ['the ~12 s timeout', /PURCHASE_LOAD_TIMEOUT_MS\s*=\s*12000/],
+  ['the no-page notice (an empty URL is never a silent no-op)', /NO_RETAILER_PAGE_DETAIL/],
+  ['a retry that re-mounts the page', /onRetry=\{retry\}/],
+];
+
+/** The failure handling a shell source is MISSING — empty means it handles them all. */
+function missingShellFailureHandling(source: string): string[] {
+  const masked = maskComments(source);
+  return SHELL_FAILURE_HANDLING.filter(([, pattern]) => !pattern.test(masked)).map(
+    ([name]) => name,
+  );
+}
+
+/**
+ * Every WebView on a purchase surface that loads a REMOTE page (`source={{ uri }}`)
+ * — i.e. a retailer page rendered outside the shared shell, where nothing handles
+ * a failed load. An inline app-rendered preview (`source={{ html }}`, the result
+ * card's sheet viewer) is not a retailer page and is not counted: it has no remote
+ * document to fail to arrive.
+ */
+function remotePageLoads(source: string): number {
+  return webViewTags(source).filter(({ tag }) => /\buri\s*:/.test(tag)).length;
+}
+
+function failedLoadTests(): void {
+  console.log('\nF6: a retailer tap that fails shows the notice, on every surface');
+
+  for (const [path, label] of PURCHASE_SURFACES) {
+    const source = readAppFile(path);
+    assertEq(
+      remotePageLoads(source),
+      0,
+      `${label}: loads no retailer page in a WebView of its own (the shared shell does)`,
+    );
+    assertEq(
+      purchaseShellMounts(source),
+      1,
+      `${label}: its retailer page is the ONE shared shell`,
+    );
+  }
+
+  const shell = readAppFile(SHELL_PATH);
+  const missing = missingShellFailureHandling(shell);
+  for (const name of missing) console.error(`  ✗ the shell is missing ${name}`);
+  assertEq(
+    missing.length,
+    0,
+    'the shell handles every way a load fails: onError, onHttpError, the load that never reports, an empty URL',
+  );
+
+  console.log('\nmutation probes: take the failure handling back out');
+
+  // (F6-a) the modern surface grows its own bare WebView again — exactly the shape
+  // that shipped as a blank page offline.
+  const interstitial = readAppFile('src/components/ModernSongInterstitial.tsx');
+  const ownWebView = interstitial.replace(
+    /<PurchaseWebView[\s\S]{0,200}?\/>/,
+    '<WebView source={{ uri: retailerUrl }} style={styles.webview} javaScriptEnabled domStorageEnabled />',
+  );
+  assert(ownWebView !== interstitial, 'the bare-WebView mutation changed ModernSongInterstitial');
+  assertEq(
+    remotePageLoads(ownWebView),
+    1,
+    'MUTATION: a retailer WebView of the modern surface’s own is flagged (it carries no failure handling)',
+  );
+  assertEq(
+    remotePageLoads(interstitial),
+    0,
+    'the untouched modern surface still passes (the probe changed the source it targeted)',
+  );
+
+  // (F6-b) the shell loses onHttpError — a retailer that answers with an error
+  // status is a blank body again.
+  const noHttpError = shell.replace('onHttpError={', 'onHttpErrorIgnored={');
+  assert(noHttpError !== shell, 'the onHttpError mutation changed the shell');
+  assert(
+    missingShellFailureHandling(noHttpError).includes('onHttpError'),
+    'MUTATION: dropping onHttpError from the shell FAILS the failure-handling guard',
+  );
+
+  // (F6-c) the ~12 s timer goes away — the load that never reports anything hangs.
+  const noTimer = shell.replace('onLoadStart={', 'onLoadStartIgnored={');
+  assert(noTimer !== shell, 'the load-timer mutation changed the shell');
+  assert(
+    missingShellFailureHandling(noTimer).includes('the load timer armed on load start'),
+    'MUTATION: dropping the ~12 s load timer FAILS the guard',
+  );
+
+  assertEq(
+    missingShellFailureHandling(shell).length,
+    0,
+    'the untouched shell still passes (the probes changed the source they targeted)',
+  );
+}
+
 // ─── run ────────────────────────────────────────────────────────
 
 function main(): void {
@@ -773,6 +910,7 @@ function main(): void {
   liveScanTests();
   shellContractTests();
   liveShellScanTests();
+  failedLoadTests();
   console.log(`\n${passes} passed, ${failures} failed\n`);
   process.exit(failures === 0 ? 0 : 1);
 }
