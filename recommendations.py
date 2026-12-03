@@ -203,7 +203,13 @@ def cmd_checklist(args):
                 "   - claimed fixed in %s — not yet seen on a phone, so re-test it"
                 % (it.get("last_tested_build") or "an earlier build")
             )
-        out.append("   - SHOULD SEE: \"%s\"" % " ".join(it["owner_words"].split()))
+        # Prefer what the user should see NOW. `owner_words` is the historic
+        # complaint, which stops being a usable test instruction the moment the
+        # fix changes the gesture — R20 asked for "press and hold", we shipped a
+        # visible button, and a checklist still telling the owner to long-press
+        # would reproduce the very failure the fix removes.
+        expected = it.get("shouldSee") or it["owner_words"]
+        out.append("   - SHOULD SEE: \"%s\"" % " ".join(expected.split()))
         out.append("   - from: %s" % it["source"])
         if it.get("notes"):
             out.append("   - note: %s" % " ".join(it["notes"].split()))
