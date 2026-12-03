@@ -365,29 +365,48 @@ function componentTests(): void {
   assert(blocks.length >= 5, `the component has ${blocks.length} returned surfaces (≥ 5)`);
 
   const roots = blocks.map((b) => (jsxRootTag(b.text)?.name ?? null));
+  // The retailer branch returns the shared shell (a component whose own root is a
+  // full-screen, BACK-closable Modal — asserted below); every other surface is a
+  // Modal of its own.
   assert(
-    roots.filter((r) => r !== null).every((r) => r === 'Modal'),
-    `every returned surface is a Modal — roots: ${roots.map((r) => r ?? 'null').join(', ')}`,
+    roots
+      .filter((r) => r !== null)
+      .every((r) => r === 'Modal' || r === 'PurchaseWebView'),
+    `every returned surface is a Modal or the shared shell — roots: ${roots.map((r) => r ?? 'null').join(', ')}`,
+  );
+  assertEq(
+    roots.filter((r) => r === 'PurchaseWebView').length,
+    1,
+    'exactly one branch renders the retailer page (through the shared shell)',
   );
   assert(
     !roots.includes('View') && !roots.includes('ScrollView'),
     'no branch returns a bare View/ScrollView (the shipped defect shape)',
   );
 
-  // The one in-app browser surface, and its Modal wrapper.
+  // The retailer page is no longer this component's OWN browser surface: it
+  // renders the shared PurchaseWebView (F6/vc66 C7, owner 12-01). That shell owns
+  // the full-screen, BACK-closable Modal AND the failure handling — the shared
+  // DisconnectedNotice on onError/onHttpError, the ~12 s onLoadStart/onLoadEnd
+  // timeout for the load that never reports, and the notice on an empty URL. A
+  // private WebView here is exactly the surface that stayed a blank page when the
+  // tap happened offline, so "zero own WebViews" is the assertion that matters.
   const surfaces = browserSurfaces([{ path: COMPONENT, source }]);
-  assertEq(surfaces.length, 1, 'the retailer page is the component\'s only browser surface');
-  const retailer = surfaces[0];
-  assertEq(retailer.rootTag, 'Modal', 'the retailer WebView is rooted in a Modal');
+  assertEq(
+    surfaces.length,
+    0,
+    'the component owns no browser surface of its own (the retailer page is the shared shell)',
+  );
+  const SHELL = 'src/components/PurchaseWebView.tsx';
+  const shellSurfaces = browserSurfaces([{ path: SHELL, source: readAppFile(SHELL) }]);
+  assertEq(shellSurfaces.length, 1, 'the shared shell IS the retailer browser surface');
+  const retailer = shellSurfaces[0];
+  assertEq(retailer.rootTag, 'Modal', 'the retailer page is rooted in a Modal');
   const tag = retailer.rootTagSource ?? '';
   const backHandler = propSource(tag, 'onRequestClose');
   assert(
     backHandler !== null,
     'the retailer Modal sets onRequestClose (hardware BACK is handled — house contract)',
-  );
-  assert(
-    backHandler !== 'onClose' && backHandler !== 'onRetry',
-    'BACK on the retailer page is NOT the interstitial close/retry handler',
   );
   assertEq(
     (propSource(tag, 'transparent') ?? '').trim(),
@@ -403,51 +422,42 @@ function componentTests(): void {
     'fullScreen',
     'the retailer Modal is full screen',
   );
-  assert(
-    propSource(tag, 'visible') !== null,
-    'the retailer Modal is bound to the retailer URL state',
-  );
+  assert(/[\s]visible(?=[\s/>])/.test(tag), 'the retailer Modal is shown whenever it is mounted');
 
   // BACK and the visible back button must be the SAME transition.
-  const retailerBlock = blocks.find((b) => b.text.includes('<WebView'));
-  assert(!!retailerBlock, 'the retailer branch renders the WebView');
+  const retailerBlock = blocks.find((b) => b.text.includes('<PurchaseWebView'));
+  assert(!!retailerBlock, 'the retailer branch renders the shared shell');
   const blockText = retailerBlock?.text ?? '';
   assert(
-    blockText.includes('← Back to NoteSnap'),
-    'the in-app shell keeps its "← Back to NoteSnap" affordance',
+    /<PurchaseWebView[\s\S]{0,200}?url=\{retailerUrl\}/.test(blockText),
+    'the shell is bound to the retailer URL the backend supplied',
   );
   assert(
-    /onPress=\{handleRetailerBack\}|onPress=\{\(\)\s*=>\s*setRetailerUrl\(null\)\}/.test(blockText),
-    'the back button clears the retailer URL (returns to the interstitial)',
+    /<PurchaseWebView[\s\S]{0,300}?onClose=\{handleRetailerBack\}/.test(blockText),
+    'the shell’s "← Back to NoteSnap" and hardware BACK are ONE handler (they cannot drift apart)',
   );
   assert(
-    backHandler === 'handleRetailerBack' || /setRetailerUrl\(null\)/.test(backHandler ?? ''),
-    'hardware BACK clears the retailer URL through the declared handler',
+    !blockText.includes('<WebView'),
+    'the retailer branch mounts no WebView of its own (no second, unhandled load)',
   );
+  assert(
+    blockText.includes('official sheet music'),
+    'the shell’s header still names the song and what the page is for',
+  );
+  assert(
+    readAppFile(SHELL).includes('← Back to NoteSnap'),
+    'the shared shell keeps the "← Back to NoteSnap" affordance this surface relies on',
+  );
+
   const handlerDef = /const\s+handleRetailerBack\s*=[\s\S]{0,300}?;/.exec(source);
-  if (handlerDef) {
-    assert(
-      /setRetailerUrl\(/.test(handlerDef[0]),
-      'handleRetailerBack sets the retailer URL state',
-    );
-    assert(
-      /closeRetailer\(/.test(handlerDef[0]),
-      'handleRetailerBack uses the tested closeRetailer() semantics (one BACK rule)',
-    );
-  } else {
-    assert(
-      /setRetailerUrl\(null\)/.test(blockText),
-      'the back affordance clears the retailer URL inline',
-    );
-  }
+  assert(handlerDef !== null, 'handleRetailerBack is declared');
   assert(
-    blockText.includes('onPress={handleRetailerBack}') &&
-      backHandler === 'handleRetailerBack',
-    'the back button and hardware BACK share ONE handler (they cannot drift apart)',
+    /setRetailerUrl\(/.test(handlerDef?.[0] ?? ''),
+    'handleRetailerBack sets the retailer URL state',
   );
   assert(
-    /<WebView[\s\S]{0,120}retailerUrl/.test(blockText),
-    'the WebView is bound to the retailer URL the backend supplied',
+    /closeRetailer\(/.test(handlerDef?.[0] ?? ''),
+    'handleRetailerBack uses the tested closeRetailer() semantics (one BACK rule)',
   );
 
   // The render chain must be driven by the tested decision function.
@@ -472,7 +482,8 @@ function componentTests(): void {
     'the recognized-song interstitial is a Modal of its own',
   );
   assert(
-    !recognizedText.includes('<WebView'),
+    !recognizedText.includes('<WebView') &&
+      !recognizedText.includes('<PurchaseWebView'),
     'the interstitial does NOT render the retailer page itself (no auto-redirect)',
   );
   assert(
@@ -563,7 +574,22 @@ function liveScanTests(): void {
   const surfaces = browserSurfaces(files);
   assert(
     surfaces.length >= 2,
-    `found ${surfaces.length} in-app browser surfaces (≥ 2: the score viewer + the retailer page)`,
+    `found ${surfaces.length} in-app browser surfaces (≥ 2: the score viewer + the retailer shell)`,
+  );
+
+  // The modern-song surface is the one that shipped WITHOUT failure handling: its
+  // retailer page must come from the shared shell, never from a WebView of its own
+  // (F6/vc66 C7, owner 12-01). Zero own WebViews is the invariant; the shell's
+  // callbacks are asserted in scripts/purchaseCtaContract.test.ts.
+  const modernSurface = readAppFile(COMPONENT);
+  assertEq(
+    webViewTags(modernSurface).length,
+    0,
+    'the modern-song surface owns no WebView (its retailer page is the shared shell)',
+  );
+  assert(
+    /<PurchaseWebView\b/.test(modernSurface),
+    'the modern-song surface renders the shared PurchaseWebView',
   );
 
   // This suite carries its own per-surface scanner, so it consults the shared
@@ -717,13 +743,25 @@ function webViewFlagTests(): void {
 
   // ── the live app: the real retailer surface must be flagged correctly ──
   const files = appSources();
-  const retailerTags = webViewTags(readAppFile(COMPONENT));
-  assertEq(retailerTags.length, 1, 'the retailer interstitial renders exactly one WebView');
+  // The money-path WebView is the SHARED SHELL's now (F6/vc66 C7, owner 12-01): the
+  // interstitial renders none of its own, so the flags are asserted on the tag that
+  // actually loads the retailer page — and the interstitial must open the shell.
+  assertEq(
+    webViewTags(readAppFile(COMPONENT)).length,
+    0,
+    'the retailer interstitial renders no WebView of its own',
+  );
+  assert(
+    /<PurchaseWebView\b/.test(readAppFile(COMPONENT)),
+    'the interstitial opens the retailer page through the shared shell',
+  );
+  const retailerTags = webViewTags(readAppFile('src/components/PurchaseWebView.tsx'));
+  assertEq(retailerTags.length, 1, 'the shared retailer shell renders exactly one WebView');
   for (const tag of retailerTags) {
     assertEq(
       missingWebViewFlags(tag.tag).length,
       0,
-      `${COMPONENT}:${tag.line} (the money-path WebView) carries every required flag`,
+      `PurchaseWebView.tsx:${tag.line} (the money-path WebView) carries every required flag`,
     );
   }
 
