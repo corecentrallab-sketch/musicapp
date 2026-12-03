@@ -237,20 +237,15 @@ export const ModernSongInterstitial: React.FC<ModernSongInterstitialProps> = ({
               <Text style={styles.songTitle}>{match.song}</Text>
               <Text style={styles.artist}>{match.artist}</Text>
 
-              {genreLine ? <Text style={styles.meta}>{genreLine}</Text> : null}
-
-              {match.composer ? (
-                <Text style={styles.meta}>
-                  Composer: {match.composer}
-                </Text>
-              ) : null}
-              {match.album ? <Text style={styles.meta}>{match.album}</Text> : null}
-
-              <Text style={styles.footerNote}>
-                NoteSnap never hosts or distributes copyrighted sheet music —
-                we only point you to licensed retailers.
-              </Text>
-
+              {/* ── THE RETAIL GROUP, FIRST (vc66 N7, owner 12-01) ──
+                  The owner's two readings of this card: "too much unnecessary
+                  text under the Get official sheet music button" and "the other
+                  retailers are at the bottom of the page almost out of the users
+                  sight". So the buy button comes directly under the song's
+                  identity, its disclosure is its SIBLING, and the second
+                  retailer sits immediately below it. The song's details, the
+                  copyright position and the retention levers all move BELOW
+                  this group. */}
               {canBuy ? (
                 <>
                   {/* THE purchase pressable: its children are the button's own
@@ -302,9 +297,11 @@ export const ModernSongInterstitial: React.FC<ModernSongInterstitialProps> = ({
                   backend also returns `modern.musicnotesUrl`, so the user has a
                   second licensed place to buy from — rendered ONLY when it is a
                   different page from the primary button's target
-                  (`modernSecondaryRetailerUrl`). It opens in the SAME in-app shell
-                  as the primary button — one WebView, one BACK rule — and only on
-                  an explicit tap: still no auto-redirect. */}
+                  (`modernSecondaryRetailerUrl`). It sits DIRECTLY under the
+                  primary button (vc66 N7, owner 12-01: it was the bottom of the
+                  page, "almost out of the users sight"). It opens in the SAME
+                  in-app shell as the primary button — one WebView, one BACK rule
+                  — and only on an explicit tap: still no auto-redirect. */}
               {secondaryRetailer ? (
                 <TouchableOpacity
                   style={styles.musicnotesBtn}
@@ -315,6 +312,21 @@ export const ModernSongInterstitial: React.FC<ModernSongInterstitialProps> = ({
                   <Text style={styles.musicnotesBtnText}>🎼 Try Musicnotes</Text>
                 </TouchableOpacity>
               ) : null}
+
+              {genreLine ? <Text style={styles.meta}>{genreLine}</Text> : null}
+
+              {match.composer ? (
+                <Text style={styles.meta}>
+                  Composer: {match.composer}
+                </Text>
+              ) : null}
+              {match.album ? <Text style={styles.meta}>{match.album}</Text> : null}
+
+              {/* The copyright position, BELOW the retail group (vc66 N7). */}
+              <Text style={styles.footerNote}>
+                NoteSnap never hosts or distributes copyrighted sheet music —
+                we only point you to licensed retailers.
+              </Text>
 
               {/* Retention levers. The CTA names ALL THREE modes the capture
                   accepts (owner 09-28, RC v28 Test 4b: "A hum is a hum — a
