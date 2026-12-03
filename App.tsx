@@ -50,6 +50,19 @@ import type { OnboardingAnswers, RootStackParamList } from './src/types';
 // place that runs exactly once when the app starts.
 import { initAnalytics } from './src/services/analyticsDevice';
 import { track } from './src/services/analytics';
+// ── R15: THE APP'S OFFLINE START ──────────────────────────────────────────────
+// R15 makes the app's own start one of the full-page error surfaces. Launching
+// with no internet used to open straight onto Home and fail piece by piece; now
+// one bounded reachability check answers the question at launch
+// (services/startupConnectivity: ANY response counts as online, a thrown request
+// is the only "offline", and anything unexpected fails OPEN) and the app shows the
+// LOCKED offline copy — the R14 wording, unchanged — with the technical line
+// behind "Error details". "Continue offline" is always there, because reading your
+// own Library offline is a promised, free feature and this page must never be a
+// wall.
+import { DisconnectedNotice } from './src/components/DisconnectedNotice';
+import { probeStartupReachability } from './src/services/startupConnectivity';
+import { getApiBaseUrl } from './src/services/api';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -107,6 +120,9 @@ function navigationTheme(mode: string, theme: {
 function AppShell() {
   const [loading, setLoading] = useState(true);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  /** R15: set only when the launch check got no answer at all (see the effect below). */
+  const [offline, setOffline] = useState<{ detail: string | null } | null>(null);
+  const [checkingConnection, setCheckingConnection] = useState(false);
   // The chosen palette (v33 §F2 → v34b app-wide). `theme` repaints the loading
   // view, the stack headers/footers, the status bar and the container; the
   // screens do the same with their own useThemedStyles binding.
@@ -121,10 +137,29 @@ function AppShell() {
     initAnalytics();
     track('app_open');
   }, []);
+  /**
+   * THE LAUNCH CHECK + THE ONBOARDING READ, TOGETHER. They run in parallel so the
+   * offline page costs the user nothing on a working connection; the probe is
+   * bounded (services/startupConnectivity.STARTUP_PROBE_TIMEOUT_MS), so a dead
+   * network cannot hold the splash open either. Onboarding wins the screen — it
+   * needs no network at all — and the offline page follows it.
+   */
+  const runConnectionCheck = async (): Promise<void> => {
+    setCheckingConnection(true);
+    const probe = await probeStartupReachability(getApiBaseUrl(), (url, init) =>
+      fetch(url, init),
+    );
+    setCheckingConnection(false);
+    setOffline(probe.online ? null : { detail: probe.detail });
+  };
   useEffect(() => {
     (async () => {
-      const completed = await hasCompletedOnboarding();
+      const [completed, probe] = await Promise.all([
+        hasCompletedOnboarding(),
+        probeStartupReachability(getApiBaseUrl(), (url, init) => fetch(url, init)),
+      ]);
       setShowOnboarding(!completed);
+      setOffline(probe.online ? null : { detail: probe.detail });
       setLoading(false);
     })();
   }, []);
@@ -204,6 +239,37 @@ function AppShell() {
       </SafeAreaProvider>
     );
   }
+  /**
+   * R15: NO INTERNET AT LAUNCH. The app's ONE error surface, with the LOCKED
+   * offline copy (no props for title/body — that is the R14 wording, byte for
+   * byte), the launch check's own failure behind "Error details", a retry that
+   * re-runs the check, and "Continue offline" as the other honest way out.
+   */
+  if (offline) {
+    return (
+      <SafeAreaProvider>
+        <StatusBar style={statusBarStyle} />
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: theme.surfaceAlt,
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+          }}
+        >
+          <DisconnectedNotice
+            detail={offline.detail}
+            onRetry={() => void runConnectionCheck()}
+            retryLabel={checkingConnection ? 'Checking…' : undefined}
+            secondaryLabel="Continue offline"
+            onSecondary={() => setOffline(null)}
+          />
+        </View>
+      </SafeAreaProvider>
+    );
+  }
+
   // The stack's own chrome, from the same tokens as the screens: header fill =
   // surface, title/back tint = accent, an empty screen's body = surfaceAlt.
   const stackScreenOptions = {

@@ -50,6 +50,14 @@ import {
 import { readerViewportKey, readerZoomProps } from '../services/scoreReaderViewport';
 import { scoreWindowDocument, scoreWindowWrapScale } from '../services/scoreWindow';
 import { useFullScreenScoreWindow } from './scoreWindowContext';
+// ── R15: THE ONE ERROR SURFACE ────────────────────────────────────────────────
+// A score the renderer cannot draw used to be a silent blank box: the WebView had
+// no failure callback at all, so a broken render looked like an empty page with no
+// way out. It now renders the app's shared notice (honest line, real retry, the
+// technical line behind "Error details") — and NOT the offline copy, because the
+// internet is not what failed.
+import { DisconnectedNotice } from './DisconnectedNotice';
+import { SCORE_DRAW_ERROR, webViewFailureDetail } from '../services/errorSurfaces';
 
 /** The ink a score is drawn in when the caller names none (near-black on paper). */
 export { ABC_DEFAULT_INK, ABC_DEFAULT_BACKGROUND } from '../services/abcHtml';
@@ -369,6 +377,26 @@ export const AbcScoreView: React.FC<AbcScoreViewProps> = ({
    */
   const [measured, setMeasured] = useState<{ key: string; height: number } | null>(null);
   /**
+   * ── R15: A DRAWING THAT FAILED IS NOT A BLANK PAGE ──────────────────────────
+   * `drawFailed` turns the box into the app's one error surface; `drawDetail` is
+   * the WebView's own description for the "Error details" reveal; `drawAttempt`
+   * is the retry — bumping it re-keys the WebView, which remounts the document
+   * and draws the score again for real (a button that only cleared a flag would
+   * be a dead button).
+   */
+  const [drawFailed, setDrawFailed] = useState(false);
+  const [drawDetail, setDrawDetail] = useState<string | null>(null);
+  const [drawAttempt, setDrawAttempt] = useState(0);
+  const failDraw = React.useCallback((event: { description?: unknown; code?: unknown; url?: unknown; statusCode?: unknown }) => {
+    setDrawFailed(true);
+    setDrawDetail(webViewFailureDetail(event));
+  }, []);
+  const retryDraw = React.useCallback(() => {
+    setDrawFailed(false);
+    setDrawDetail(null);
+    setDrawAttempt((attempt) => attempt + 1);
+  }, []);
+  /**
    * THE READER'S BAND (v39 Part 2). A whole-work viewer decides from the SAME
    * measurement which of its two bands it is in: inline `page` (the reader sizes
    * itself to the whole document) or `self-scroll` (the document is taller than
@@ -376,6 +404,15 @@ export const AbcScoreView: React.FC<AbcScoreViewProps> = ({
    * itself — every bar reachable, nothing clipped). A non-whole-work viewer never
    * takes this path at all, so every existing call site keeps today's behaviour.
    */
+  /**
+   * R15: a NEW drawing clears the old failure. Keyed on the render key, so the
+   * notice can never survive onto a score that draws fine.
+   */
+  React.useEffect(() => {
+    setDrawFailed(false);
+    setDrawDetail(null);
+  }, [key]);
+
   const readerBand = reader
     ? // D27: a reader drawing is wider than its box by design, so the WebView is
       // ALWAYS the scroller — both ways — whatever height the document reports.
@@ -441,25 +478,42 @@ export const AbcScoreView: React.FC<AbcScoreViewProps> = ({
         // Applying a measured height therefore also has to take the container OFF
         // the flex axis (`flex: 0` = grow 0 / shrink 0 / basis auto), or the
         // flexBasis of 0 would win over the height and nothing would grow.
-        appliedHeight !== null && { flex: 0, height: appliedHeight },
+        !drawFailed && appliedHeight !== null && { flex: 0, height: appliedHeight },
       ]}
     >
-      <WebView
-        key={key}
-        source={{ html }}
-        style={[styles.webview, { backgroundColor: background }]}
-        originWhitelist={['*']}
-        javaScriptEnabled
-        domStorageEnabled
-        mixedContentMode="always"
-        scrollEnabled={viewerInteractive}
-        // D37: a READER is pinch-zoomable (and keeps the WebView's own +/−
-        // widget hidden); the card spreads nothing and is unchanged.
-        {...zoomProps}
-        androidLayerType={Platform.OS === 'android' ? 'hardware' : undefined}
-        pointerEvents={viewerInteractive ? 'auto' : 'none'}
-        onMessage={handleMessage}
-      />
+      {drawFailed ? (
+        /* R15: the app's ONE error surface. A drawing that failed says so, offers
+           a retry that really redraws, and keeps the technical line behind the
+           reveal — never a silent blank box. */
+        <View style={styles.failureBox}>
+          <DisconnectedNotice
+            title={SCORE_DRAW_ERROR.title}
+            body={SCORE_DRAW_ERROR.body}
+            detail={drawDetail}
+            onRetry={retryDraw}
+          />
+        </View>
+      ) : (
+        <WebView
+          key={`${key}-a${drawAttempt}`}
+          source={{ html }}
+          style={[styles.webview, { backgroundColor: background }]}
+          originWhitelist={['*']}
+          javaScriptEnabled
+          domStorageEnabled
+          mixedContentMode="always"
+          scrollEnabled={viewerInteractive}
+          // D37: a READER is pinch-zoomable (and keeps the WebView's own +/−
+          // widget hidden); the card spreads nothing and is unchanged.
+          {...zoomProps}
+          androidLayerType={Platform.OS === 'android' ? 'hardware' : undefined}
+          pointerEvents={viewerInteractive ? 'auto' : 'none'}
+          onMessage={handleMessage}
+          // R15: a render that never happens is a failure, not an empty page.
+          onError={(event) => failDraw(event.nativeEvent)}
+          onHttpError={(event) => failDraw(event.nativeEvent)}
+        />
+      )}
       {/* THE TOUCH SHIELD (v36 fix 1; only when the caller says the score is
           decoration). It is drawn AFTER the WebView, so it is the topmost sibling
           in this box and a finger on the staff hits THIS, never the native
@@ -471,7 +525,7 @@ export const AbcScoreView: React.FC<AbcScoreViewProps> = ({
           scroller" — the exact combination a button inside a ScrollView has, which
           is why a page still scrolls from over a button. The tap does nothing (the
           score is not a control); the finger's MOVEMENT scrolls the page. */}
-      {!viewerInteractive && (
+      {!viewerInteractive && !drawFailed && (
         <Pressable
           style={styles.shield}
           onPress={() => undefined}
@@ -484,6 +538,8 @@ export const AbcScoreView: React.FC<AbcScoreViewProps> = ({
 };
 
 const baseStyles = StyleSheet.create({
+  /** R15: the notice's own box — the score's height rule does not apply to it. */
+  failureBox: { paddingVertical: 8, justifyContent: 'center' },
   container: {
     flex: 1,
     minHeight: ABC_MIN_HEIGHT,

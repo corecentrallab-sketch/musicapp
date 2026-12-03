@@ -33,6 +33,14 @@ import { useThemedStyles } from '../services/themeStore';
 import { colors, radius, spacing } from '../theme/tokens';
 import { useAudioRecorder } from '../hooks/useAudioRecorder';
 import { TunerMeter } from '../components/TunerMeter';
+// ── R15: THE ONE ERROR SURFACE ────────────────────────────────────────────────
+// A microphone that will not start (or a take the on-device reader cannot read)
+// is a full-page dead end. It used to be one line of red-ish text under the
+// meter; it now renders the app's shared notice with a real retry and the
+// recorder's own message behind "Error details". It does NOT say "disconnected
+// from the internet" — the internet has nothing to do with the microphone.
+import { DisconnectedNotice } from '../components/DisconnectedNotice';
+import { TUNER_MIC_ERROR } from '../services/errorSurfaces';
 import { decodePcm16Base64 } from '../services/wavCapture';
 import {
   TUNER_AUTO_CTA,
@@ -329,14 +337,27 @@ export const TunerScreen: React.FC = () => {
 
       <TunerMeter reading={reading} busy={busy} />
 
-      <Text style={styles.readoutLine} accessibilityLabel={describeTunerReading(reading)}>
-        {message ??
-          (busy
-            ? status === 'listening'
-              ? TUNER_LISTENING_LINE
-              : tunerHearingLine(hearingTick)
-            : recorder.error ?? TUNER_IDLE_LINE)}
-      </Text>
+      {status === 'error' ? (
+        /* R15: the app's ONE error surface. The recorder's own message is the
+           technical line; the retry re-runs the same bounded take. */
+        <View>
+          <DisconnectedNotice
+            title={TUNER_MIC_ERROR.title}
+            body={TUNER_MIC_ERROR.body}
+            detail={message ?? recorder.error ?? null}
+            onRetry={startTake}
+          />
+        </View>
+      ) : (
+        <Text style={styles.readoutLine} accessibilityLabel={describeTunerReading(reading)}>
+          {message ??
+            (busy
+              ? status === 'listening'
+                ? TUNER_LISTENING_LINE
+                : tunerHearingLine(hearingTick)
+              : recorder.error ?? TUNER_IDLE_LINE)}
+        </Text>
+      )}
 
       <Pressable
         style={({ pressed }) => [

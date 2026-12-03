@@ -83,6 +83,8 @@ import { resultGenreLabel } from '../services/resultGenre';
 // the full-screen reader, the purchase action, or nothing but honest words),
 // where the score came from, and every string the card shows. The card and the
 // tier1 gate read the SAME module, so the copy cannot drift.
+import { DisconnectedNotice } from './DisconnectedNotice';
+import { RECOGNITION_ERROR } from '../services/errorSurfaces';
 import {
   BROWSE_LIBRARY_LEVER_HINT,
   BROWSE_LIBRARY_LEVER_LABEL,
@@ -383,6 +385,11 @@ export const RecognitionResultView: React.FC<RecognitionResultViewProps> = ({
 
   // ── Error Phase ──
   if (phase.type === 'error') {
+    /* R15: the app's ONE error surface. A recognition that ended in an error is a
+       full-page dead end, so it renders the shared notice — this surface's own
+       honest line, the error's own message behind "Error details", the real retry,
+       and Cancel as the other way out. Still a Modal that BACK closes via onClose
+       (services/modalBackContract.ts). */
     return (
       <Modal
         visible={true}
@@ -391,19 +398,14 @@ export const RecognitionResultView: React.FC<RecognitionResultViewProps> = ({
         onRequestClose={onClose}
       >
         <View style={styles.overlay}>
-          <View style={styles.card}>
-            <Text style={styles.errorEmoji}>⚠️</Text>
-            <Text style={styles.cardTitle}>Something went wrong</Text>
-            <Text style={styles.errorText}>{phase.message}</Text>
-            <View style={styles.buttonRow}>
-              <TouchableOpacity style={styles.secondaryBtn} onPress={onClose}>
-                <Text style={styles.secondaryBtnText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={styles.primaryBtn} onPress={onRetry}>
-                <Text style={styles.primaryBtnText}>Try Again</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+          <DisconnectedNotice
+            title={RECOGNITION_ERROR.title}
+            body={RECOGNITION_ERROR.body}
+            detail={phase.message}
+            onRetry={onRetry}
+            secondaryLabel="Cancel"
+            onSecondary={onClose}
+          />
         </View>
       </Modal>
     );
