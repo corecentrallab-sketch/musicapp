@@ -122,7 +122,7 @@ describe("pieceAffiliateLink (Sheet Music Direct primary)", () => {
     expect(link!.fallbackUrl).toBe(vsmSearchUrl("Für Elise")!);
     expect(link!.fallbackUrl).toContain(`af=${VSM_AFFILIATE_CODE}`);
     expect(link!.fallbackUrl).toContain(
-      `${VSM_SEARCH_ORIGIN}${VSM_SEARCH_PATH}?q=${encodeURIComponent("Für Elise")}`,
+      `${VSM_SEARCH_ORIGIN}${VSM_SEARCH_PATH}?k=F%C3%BCr+Elise`,
     );
     expect(auditVsmAffiliateUrl(link!.fallbackUrl!).ok).toBe(true);
     expect(pieceAffiliateFallbackUrl("Für Elise", "Ludwig van Beethoven")).toBe(
