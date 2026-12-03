@@ -216,13 +216,31 @@ export function familiesOnMoneyPath(
 /** The tile's second line for a family with no free scores (never "0 pieces"). */
 export const FAMILY_OFFICIAL_LINE = 'Official sheet music';
 
-/** The family screen's state-card eyebrow. */
+/** The family screen's state-card eyebrow (the family that HAS free scores). */
 export const FAMILY_STATE_EYEBROW = 'FREE LIBRARY';
 
-/** Honest state title when a family holds no free scores yet. */
+/**
+ * The EMPTY family screen's eyebrow — the sale's own. (F4, vc66: the owner read
+ * "FREE LIBRARY" + "No free scores in this style yet" as the page's headline,
+ * with the live money row buried under it.)
+ */
+export const FAMILY_SALE_EYEBROW = 'OFFICIAL EDITIONS';
+
+/**
+ * The EMPTY family screen's ONE headline: a buy-facing line, never a library
+ * apology. The honest limit (`FAMILY_EMPTY_STATE_TITLE`) moves below the money
+ * row as the footnote, where it reads as a limit instead of as the page.
+ */
+export const FAMILY_SALE_STATE_TITLE = 'Own this style — official editions';
+
+/** Honest state title when a family holds no free scores yet. Rendered as the
+ *  empty family's FOOTNOTE (under the money row), never as its headline. */
 export const FAMILY_EMPTY_STATE_TITLE = 'No free scores in this style yet';
 
-/** Honest state body — growth framing, no date, no queue, no promise. */
+/** What the free library holds for an empty family — growth framing, no date,
+ *  no queue, no promise. The empty screen prints the limit as the footnote and
+ *  lets the money row carry the offer, so this line stays the model's own
+ *  description of the free library rather than a paragraph on the page. */
 export const FAMILY_EMPTY_STATE_BODY =
   'The free library grows one style at a time, and this one has not landed yet. ' +
   'Official editions are ready now.';
@@ -302,9 +320,16 @@ export function familyAffiliateUrl(family: GenreFamily): string | undefined {
   return sheetMusicDirectSearchUrl(family.q);
 }
 
-/** The money row's hint: the exact style phrase that will be searched. */
-export function familyMoneyRowHint(family: GenreFamily): string {
-  return `Search “${family.q}” and this style's editions`;
+/**
+ * The money row's hint: the OFFER, not the search mechanics.
+ *
+ * It used to print `Search “classical” and this style's editions`, which the
+ * owner (vc66, F4) read as an instruction to go and run a search rather than as
+ * something to buy. The hint now says what the user gets and where it opens —
+ * and still never names the retailer before the tap (design sheet 7).
+ */
+export function familyMoneyRowHint(_family: GenreFamily): string {
+  return 'Printed editions for this style · opens inside NoteSnap';
 }
 
 /** The free row's hint, naming the one family that has free scores. */
@@ -450,6 +475,18 @@ export interface FamilyScreenRow {
   kind: 'money' | 'library';
   label: string;
   hint: string;
+  /**
+   * Which row carries the page's ONE primary action.
+   *
+   *   • a family with NO free scores → the MONEY row is 'primary' (rendered as
+   *     the one full-width button) and the free library is 'quiet' — demoted to
+   *     a line of text under it, never removed: `everyFamilyResolves()` needs
+   *     both rows, and the free library stays the honest way out for someone who
+   *     came for scores;
+   *   • a family that HAS free scores → both rows keep their ordinary card
+   *     treatment (the free library leads, the money row sits one tap below).
+   */
+  emphasis: 'primary' | 'quiet';
   /** The retailer URL — present on every 'money' row, absent otherwise. */
   url?: string;
 }
@@ -458,6 +495,8 @@ export interface FamilyScreenModel {
   id: FamilyId;
   title: string;
   subtitle: string;
+  /** True when this family holds free scores in the library. */
+  hasFreeScores: boolean;
   stateEyebrow: string;
   stateTitle: string;
   stateBody: string;
@@ -465,6 +504,12 @@ export interface FamilyScreenModel {
   rows: FamilyScreenRow[];
   /** The honest footer line ("Free scores today: 1 of 5 style families"). */
   footer: string;
+  /**
+   * The ONE line under an empty family's money row — the honest limit ("No free
+   * scores in this style yet"), where it reads as a limit rather than as the
+   * page's headline. Null for a family that has free scores (it shows `footer`).
+   */
+  footnote: string | null;
   /** The era chips this screen renders (Classical only). */
   eraChips: readonly { id: EraId; label: string }[];
   /** True when this screen's first row is the money path. */
@@ -495,30 +540,38 @@ export function familyScreenModel(
   opts: { freeCount?: number | null; eraCounts?: EraCounts | null } = {},
 ): FamilyScreenModel {
   const freeCount = opts.freeCount ?? null;
+  const hasFree = family.content === 'library';
   const moneyRow: FamilyScreenRow = {
     kind: 'money',
     label: FAMILY_MONEY_ROW_LABEL,
     hint: familyMoneyRowHint(family),
+    // The money row is the page's ONE primary action. For a family with free
+    // scores the free library leads the page instead, so both rows there keep
+    // their ordinary card treatment (`emphasis` is not a second pill).
+    emphasis: 'primary',
     url: familyAffiliateUrl(family),
   };
   const freeRow: FamilyScreenRow = {
     kind: 'library',
     label: FAMILY_FREE_ROW_LABEL,
     hint: familyFreeRowHint(freeCount),
+    // DEMOTED, NEVER REMOVED (owner rule: no dead ends; F4 vc66).
+    emphasis: hasFree ? 'primary' : 'quiet',
   };
-  const hasFree = family.content === 'library';
   const rows: FamilyScreenRow[] = hasFree ? [freeRow, moneyRow] : [moneyRow, freeRow];
   return {
     id: family.id,
     title: family.name,
     subtitle: family.subtitle,
-    stateEyebrow: FAMILY_STATE_EYEBROW,
-    stateTitle: hasFree ? familyFreeStateTitle(freeCount) : FAMILY_EMPTY_STATE_TITLE,
+    hasFreeScores: hasFree,
+    stateEyebrow: hasFree ? FAMILY_STATE_EYEBROW : FAMILY_SALE_EYEBROW,
+    stateTitle: hasFree ? familyFreeStateTitle(freeCount) : FAMILY_SALE_STATE_TITLE,
     stateBody: hasFree
       ? 'Every free score in this style opens straight into the reader.'
       : FAMILY_EMPTY_STATE_BODY,
     rows,
     footer: familyFooterLine(),
+    footnote: hasFree ? null : FAMILY_EMPTY_STATE_TITLE,
     eraChips: hasFree ? ERA_CHIPS : [],
     moneyFirst: rows[0]?.kind === 'money',
   };
@@ -593,6 +646,15 @@ export function everyFamilyResolves(families: readonly GenreFamily[] = GENRE_FAM
     if (model.rows.length < 2) return false;
     if (family.content === 'none' && !model.moneyFirst) return false;
     if (family.content === 'none' && !model.rows[0].url) return false;
+    // F4 (vc66): the empty family's hierarchy is part of the contract — the
+    // money row is the page's ONE primary action and the free library is
+    // DEMOTED to a quiet line. Never removed (both rows are still required
+    // above), never promoted back to a peer card.
+    if (family.content === 'none') {
+      if (model.rows[0].emphasis !== 'primary') return false;
+      if (model.rows[1].emphasis !== 'quiet') return false;
+      if (model.footnote !== FAMILY_EMPTY_STATE_TITLE) return false;
+    }
   }
   return true;
 }

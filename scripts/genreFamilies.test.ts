@@ -43,6 +43,8 @@ import {
   FAMILY_FREE_ROW_LABEL,
   FAMILY_MONEY_ROW_LABEL,
   FAMILY_OFFICIAL_LINE,
+  FAMILY_SALE_STATE_TITLE,
+  FAMILY_SALE_EYEBROW,
   FAMILY_SCREEN_MARKERS,
   FAMILY_STATE_EYEBROW,
   GENRE_FAMILIES,
@@ -201,6 +203,27 @@ function tableAndCopyTests(): void {
   assertEq(FAMILY_MONEY_ROW_LABEL, 'Official sheet music', 'the money row label');
   assertEq(FAMILY_FREE_ROW_LABEL, 'Browse what is free now', 'the free row label');
   assertEq(FAMILY_STATE_EYEBROW, 'FREE LIBRARY', 'the state card eyebrow');
+  // F4 (vc66): an EMPTY family leads with the sale, not with a library apology.
+  // `FAMILY_EMPTY_STATE_TITLE` above is now that screen's FOOTNOTE (pinned by
+  // the model assertions below); these two are its ONE headline.
+  assertEq(FAMILY_SALE_EYEBROW, 'OFFICIAL EDITIONS', 'the empty family’s sale eyebrow');
+  assertEq(
+    FAMILY_SALE_STATE_TITLE,
+    'Own this style — official editions',
+    'the empty family’s one headline — buy-facing, never a library apology',
+  );
+  // The money row's hint is the OFFER (what you get, where it opens), not the
+  // search mechanics the owner read as instructions.
+  const emptyFamily = familyById('early-jazz-blues') as GenreFamily;
+  assertEq(
+    familyMoneyRowHint(emptyFamily),
+    'Printed editions for this style · opens inside NoteSnap',
+    'the money row hint is the offer, not a search instruction',
+  );
+  assert(
+    familyMoneyRowHint(emptyFamily).indexOf('Search “') < 0,
+    'the money row hint never prints the search phrase again (F4)',
+  );
   assertEq(DISCOVER_STYLE_LABEL, 'BROWSE BY STYLE', 'the Discover section label');
   assertEq(FAMILY_FOOTER_TEST_ID, 'family-footer', 'the footer test id the guard reads');
 
@@ -397,7 +420,18 @@ function layoutAndScreenTests(): void {
   assertEq(jazzModel.rows[0].kind, 'money', 'row 1 is the money row');
   assertEq(jazzModel.rows[1].kind, 'library', 'row 2 is the free library');
   assert(!!jazzModel.rows[0].url, 'the money row carries a live URL');
-  assertEq(jazzModel.stateTitle, 'No free scores in this style yet', 'the honest state title');
+  // F4 (vc66): the page leads with the SALE. One headline, one button, one
+  // footnote — and the free row is DEMOTED, never deleted.
+  assertEq(jazzModel.stateTitle, FAMILY_SALE_STATE_TITLE, 'the empty family leads with the sale headline');
+  assertEq(jazzModel.stateEyebrow, FAMILY_SALE_EYEBROW, 'the empty family’s eyebrow is the sale’s own');
+  assertEq(
+    jazzModel.footnote,
+    FAMILY_EMPTY_STATE_TITLE,
+    'the honest limit is the ONE footnote under the money row',
+  );
+  assertEq(jazzModel.rows[0].emphasis, 'primary', 'the money row is the page’s one primary action');
+  assertEq(jazzModel.rows[1].emphasis, 'quiet', 'the free row is demoted to a quiet line');
+  assertEq(jazzModel.rows.length, 2, 'the free row is demoted, never deleted (no dead ends)');
   assertEq(jazzModel.footer, 'Free scores today: 1 of 5 style families', 'the footer line');
   assertEq(jazzModel.eraChips.length, 0, 'an empty family shows no era chips');
 
@@ -407,6 +441,11 @@ function layoutAndScreenTests(): void {
   assertEq(classicalModel.rows[1].kind, 'money', 'its money row is still one tap away');
   assertEq(classicalModel.eraChips.length, 6, 'the populated family carries the six era chips');
   assert(!classicalModel.moneyFirst, 'the populated family is not money-first');
+  // The populated family is unchanged by F4: no footnote, and neither row is
+  // demoted (the free library is its lead, its money row keeps its card).
+  assertEq(classicalModel.footnote, null, 'the populated family shows the derived footer, not a footnote');
+  assertEq(classicalModel.rows[0].emphasis, 'primary', 'the free library row leads the populated family');
+  assertEq(classicalModel.rows[1].emphasis, 'primary', 'the populated family demotes nothing');
 
   console.log('\nEVERY FAMILY RESOLVES (the model half of the guard)');
   assert(everyFamilyResolves(), 'the shipped table passes');

@@ -355,6 +355,13 @@ export const PURCHASE_SHELL_OPENERS: readonly string[] = [
   'setPurchaseWebUrl',
   'setRetailerUrl',
   'openInAppPurchase',
+  // The Discover surface's and the style-family page's opener: it wraps the
+  // shell's own setter (`handleOpenRetailer(url)` → `setRetailerUrl(url)`), and
+  // `searchSubmitContract.RETAILER_OPEN_HANDLER` already names it as the one
+  // tap-only retailer route for typed searches. It was invisible to this scan,
+  // which is why neither surface could be listed in `PURCHASE_SURFACES` (F4,
+  // vc66: six surfaces mount the shell, four were named).
+  'handleOpenRetailer',
 ];
 
 /**
