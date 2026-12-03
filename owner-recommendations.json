@@ -16,7 +16,7 @@
     "status": "PASS",
     "last_tested_build": "v67",
     "pass_date": "2026-12-01",
-    "notes": "PASS on v67 #2 \u2014 Home, Piece Detail and Recognition."
+    "notes": "PASS on v67 #2 — Home, Piece Detail and Recognition."
   },
   {
     "id": "R3",
@@ -30,7 +30,7 @@
   {
     "id": "R4",
     "title": "The vc65 cut-off library page and empty full screen are the same bug",
-    "owner_words": "The vc65 'cut-off library page' and 'empty full screen' are the same bug \u2014 both must be gone. REPORT IF: the library score still shows the old fixed strip.",
+    "owner_words": "The vc65 'cut-off library page' and 'empty full screen' are the same bug — both must be gone. REPORT IF: the library score still shows the old fixed strip.",
     "source": "v67",
     "status": "FIXED_UNPROVEN",
     "last_tested_build": "v67",
@@ -43,7 +43,7 @@
     "source": "v67",
     "status": "OPEN",
     "last_tested_build": "v67",
-    "notes": "The third reader \u2014 untouched by vc67."
+    "notes": "The third reader — untouched by vc67."
   },
   {
     "id": "R6",
@@ -65,18 +65,18 @@
   },
   {
     "id": "R8",
-    "title": "pitch=0ms@server \u2014 never a zero",
+    "title": "pitch=0ms@server — never a zero",
     "owner_words": "pitch=0ms@server... Never a zero",
     "source": "v65 #6 NB, v66 A5",
     "status": "PASS",
     "last_tested_build": "v66",
     "pass_date": "2026-11-28",
-    "notes": "PASS on v66 A5 ('Server Pass') \u2014 re-confirm on v68."
+    "notes": "PASS on v66 A5 ('Server Pass') — re-confirm on v68."
   },
   {
     "id": "R9",
     "title": "Coverage line must not repeat the take's own length",
-    "owner_words": "the card reads 'this read covered 180s of audio' on a 3:00 take \u2014 the line prints the take's length, not the read's",
+    "owner_words": "the card reads 'this read covered 180s of audio' on a 3:00 take — the line prints the take's length, not the read's",
     "source": "v66 A6",
     "status": "PASS",
     "last_tested_build": "v66",
@@ -85,13 +85,13 @@
   },
   {
     "id": "R10",
-    "title": "The read step line \u2014 how to see it",
+    "title": "The read step line — how to see it",
     "owner_words": "Clarify how to do this please",
     "source": "v65 #5",
     "status": "PASS",
     "last_tested_build": "v66",
     "pass_date": "2026-11-28",
-    "notes": "PASS on v66 A7 \u2014 the step line only exists while a read runs, and vc66 made it legible."
+    "notes": "PASS on v66 A7 — the step line only exists while a read runs, and vc66 made it legible."
   },
   {
     "id": "R11",
@@ -133,14 +133,15 @@
     "title": "Every error page needs an app message and a technical box",
     "owner_words": "All error pages should state there is an error but also have a message from the Notesnap app to the user... and have a small box at the bottom of the page where the user can click into to locate the technical information.",
     "source": "v66 D6 NB",
-    "status": "OPEN",
-    "last_tested_build": "v66",
-    "notes": "PARTIAL as of 458de17 (12-03): the shared component exists - src/components/DisconnectedNotice.tsx, exactly the R14 copy with the 'Error details' reveal - and is wired into the four retailer surfaces via PurchaseWebView plus PieceDetailScreen. WHAT REMAINS: the other error surfaces still do not use it. Sweep every error/dead-end page and put the same component on it - recognition failure, tuner, the practice/record screen (see R23), score load failure, offline start. One component, no per-screen wording. Do NOT re-invent the copy per screen; import it."
+    "status": "FIXED_UNPROVEN",
+    "last_tested_build": "v68",
+    "notes": "DONE IN BUILD v68 (merge 32c663c, PR #266). One component, no per-screen wording: DisconnectedNotice now takes title/body/retryLabel/secondaryLabel, the owner-locked offline copy stays byte-identical AND stays the default, and every other surface's sentence lives in src/services/errorSurfaces.ts. Converted: score PDF won't open, score won't draw (AbcScoreView had no failure callback at all - a broken score was a silent blank box), full-screen score window with no score, Library PDF reader (its Alert is gone), tuner mic/decode failure, cloud sync failed pass (a real state with a retry, not a dismissable Alert), recognition error phase, and the app's own offline start. Guard: scripts/r15ErrorSurfaces.test.ts, 68 assertions, 6 mutation probes, and every non-offline line is asserted NOT to mention the internet, the network or being offline - a mic failure must never claim the app is disconnected. DELIBERATELY NOT CONVERTED: the hum and modern-search error modals (their copy is pinned by the modernRetailerInterstitial/frontDoor guards - a separate guard change), inline chips and cards, and per-button Alerts in the cloud import/connect paths. NOT PROVEN ON A PHONE YET.",
+    "shouldSee": "Airplane mode ON, then close NoteSnap completely and open it again. The launch screen shows the NoteSnap mark, 'NoteSnap is disconnected from the internet', 'To get the best from NoteSnap, connect to the internet.', a 'Try again' pill and 'Continue offline'. Tap 'Continue offline' - the app opens normally and your Library still reads offline. Tap 'Error details' - one technical line appears. THEN THE OTHER SURFACES: in the tuner, start a take with the microphone blocked (another app holding it, or microphone permission off) - the page must say 'NoteSnap could not take a reading' in its own words, NOT the internet sentence, with its own Error details and a Try again that re-runs the take. With airplane mode ON, run a cloud sync - the provider card shows 'NoteSnap could not finish that sync' with a retry, not a pop-up."
   },
   {
     "id": "R16",
     "title": "D42 fires while music is audible 3-4 m away",
-    "owner_words": "D42... music on a speaker 3-4 m away, loud but distant... you must NOT see 'move closer to the music' \u2014 Fail on Bryan Ferry, 'More than This'",
+    "owner_words": "D42... music on a speaker 3-4 m away, loud but distant... you must NOT see 'move closer to the music' — Fail on Bryan Ferry, 'More than This'",
     "source": "v67 #4",
     "status": "OPEN",
     "last_tested_build": "v67",
@@ -174,7 +175,7 @@
   {
     "id": "R20",
     "title": "Delete in Library - tap the ... button on the row",
-    "owner_words": "in Library there needs to be a delete button \u2014 Suggest press and hold file to delete function",
+    "owner_words": "in Library there needs to be a delete button — Suggest press and hold file to delete function",
     "source": "v66 B1 NB, v67",
     "status": "FIXED_UNPROVEN",
     "last_tested_build": "v67",
@@ -191,7 +192,7 @@
   },
   {
     "id": "R22",
-    "title": "The scan page cannot be closed \u2014 it loops back to the camera",
+    "title": "The scan page cannot be closed — it loops back to the camera",
     "owner_words": "the open page for scanning is difficult to close as it keeps looping back to take a photo. Cannot close page. Even when pressing the top back button. Repair this next build.",
     "source": "v66 B6",
     "status": "OPEN",
@@ -204,16 +205,17 @@
     "source": "v66 D1 (Fail)",
     "status": "KNOWN_NOT_FIXABLE",
     "last_tested_build": "v66",
-    "notes": "AudD misses it \u2014 and so does Shazam. No fingerprint database holds it. Not a NoteSnap defect; the honest answer is the affiliate route, which is what the modern-song path exists for."
+    "notes": "AudD misses it — and so does Shazam. No fingerprint database holds it. Not a NoteSnap defect; the honest answer is the affiliate route, which is what the modern-song path exists for."
   },
   {
     "id": "R23",
     "title": "The diagnostics panel dumps raw timings at the user",
     "owner_words": "v65 screenshot: the Record-your-practice screen shows 'Read timings - where the time went on this phone' with total=13372ms upload=13332ms unpack=908ms pitch=0ms@server build=11ms draw=?, a server line, a decoder-probe explanation and a 'Run the 3-minute decoder test' button, all permanently visible. v66 C7: 'Put an error button at bottom of the page to be clicked that once clicked shows the technical error.'",
     "source": "v65 screenshot uploads/v65-device-result.png + v66 C7",
-    "status": "OPEN",
-    "last_tested_build": "v65",
-    "notes": "Logged as N10 in OPEN-ITEMS but left out of this spine until 12-01 - the exact gap the spine exists to prevent. Same one-tap-reveal work as R14/R15; do them together.\n\nSTILL OPEN as of 458de17 (12-03). DisconnectedNotice now provides the one-tap 'Error details' reveal this needs, so the work is APPLYING it, not building it: the Record-your-practice screen must stop showing the timings block (total/upload/unpack/pitch/build/draw, the server line, the decoder-probe explanation and the 'Run the 3-minute decoder test' button) permanently. Move the lot behind 'Error details'. The owner has now complained about this twice (v65 screenshot, v66 C7) - it is on a launch surface."
+    "status": "FIXED_UNPROVEN",
+    "last_tested_build": "v68",
+    "notes": "DONE IN BUILD v68 (merge 2e66a49, PR #265). The whole technical body - stage timings, the server line, the probe explanation and the 'Run the 3-minute decoder test' button - sits behind ONE 'Error details' reveal that starts closed, reusing the R14 reveal wording rather than inventing a second one. The card moved below the Done pill, which is where the owner asked for it. The decoder's armed branch sits OUTSIDE the reveal, so closing the panel cannot kill a running decode. Guard: theProbeIsBehindOneReveal in vc60Contract.ts plus four mutations in vc60DecoderProbe.test.ts. NOT PROVEN ON A PHONE YET.",
+    "shouldSee": "Open Record your practice and finish a take, then scroll to the bottom of the review page. The timings block (total/upload/unpack/pitch/build/draw), the server line, the decoder-probe explanation and the 'Run the 3-minute decoder test' button are NOT visible any more. There is one small 'Error details' line at the bottom - tap it and the timings appear, tap again and they hide. The Done pill sits above it, not below."
   },
   {
     "id": "R24",
