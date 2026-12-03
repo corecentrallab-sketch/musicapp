@@ -742,6 +742,182 @@ function disclosurePlacementTests(): void {
   );
 }
 
+// ─── 9. the sales order on both modern-song surfaces (vc66 N7) ───
+//
+// Owner, 12-01: "too much unnecessary text under the Get official sheet music
+// button" and "the other retailers are at the bottom of the page almost out of
+// the users sight". The ratified order is: the song's identity, then the buy
+// button, then its disclosure (a SIBLING), then the second retailer, and only
+// then the copyright paragraph and the retention levers.
+//
+// A REORDER IS INVISIBLE TO EVERY OTHER SUITE — none of them reads block order —
+// so the next edit could put the button back under four paragraphs and stay
+// green. This section is that missing guard, and it is shown to FAIL on a
+// mutated copy of each file.
+
+const MODERN_INTERSTITIAL_FILE = 'src/components/ModernSongInterstitial.tsx';
+const RESULT_VIEW_FILE = 'src/components/RecognitionResultView.tsx';
+
+interface OrderMarker {
+  label: string;
+  needle: string;
+}
+
+/** The region between two markers (the sales branch of one surface). */
+function salesBranch(source: string, startMarker: string, endMarker: string): string {
+  const start = source.indexOf(startMarker);
+  if (start < 0) return '';
+  const end = source.indexOf(endMarker, start + startMarker.length);
+  return end > start ? source.slice(start, end) : '';
+}
+
+/**
+ * Every way `source` breaks `order`: a marker that is not rendered at all, or
+ * one that renders ABOVE a marker it must follow. Empty = the order holds.
+ */
+function salesOrderViolations(source: string, order: readonly OrderMarker[]): string[] {
+  const problems: string[] = [];
+  let previousAt = -1;
+  let previousLabel = '';
+  for (const marker of order) {
+    const at = source.indexOf(marker.needle);
+    if (at < 0) {
+      problems.push(`"${marker.label}" is not rendered at all`);
+      continue;
+    }
+    if (previousAt >= 0 && at < previousAt) {
+      problems.push(`"${marker.label}" renders ABOVE "${previousLabel}"`);
+    }
+    previousAt = at;
+    previousLabel = marker.label;
+  }
+  return problems;
+}
+
+function modernSalesOrderTests(): void {
+  console.log('\nthe buy button sits directly under the song, on both modern surfaces');
+
+  // ── (a) the modern-song interstitial ──
+  const interstitial = readSrc(MODERN_INTERSTITIAL_FILE);
+  const recognized = salesBranch(
+    interstitial,
+    "surface === 'recognized' && match",
+    '// ── No modern match',
+  );
+  assert(recognized.length > 500, 'the interstitial\u2019s recognized branch was really read');
+
+  const interstitialOrder: readonly OrderMarker[] = [
+    { label: 'the song title', needle: 'styles.songTitle' },
+    { label: 'the buy button', needle: 'styles.buyBtn' },
+    { label: 'the affiliate disclosure', needle: '{AFFILIATE_DISCLOSURE}' },
+    { label: 'the second retailer', needle: 'styles.musicnotesBtn' },
+    { label: 'the copyright paragraph', needle: 'styles.footerNote' },
+    { label: 'the retention levers', needle: 'styles.humBtn' },
+  ];
+  assertEq(
+    salesOrderViolations(recognized, interstitialOrder).join(' | '),
+    '',
+    'the interstitial renders: title → buy → disclosure → 2nd retailer → copyright → levers',
+  );
+
+  // MUTATION — put the copyright paragraph back above the buy button (the shape
+  // the owner complained about) and watch the assertion go red.
+  const footerNoteBlock = /<Text style=\{styles\.footerNote\}>[\s\S]*?<\/Text>/.exec(recognized);
+  const hoistedNote =
+    footerNoteBlock && recognized.indexOf('<Text style={styles.songTitle}') >= 0
+      ? recognized
+          .replace(footerNoteBlock[0], '')
+          .replace(
+            '<Text style={styles.songTitle}',
+            footerNoteBlock[0] + '\n<Text style={styles.songTitle}',
+          )
+      : '';
+  assert(
+    !!footerNoteBlock && hoistedNote !== '' && hoistedNote !== recognized,
+    'probe: the copyright paragraph was hoisted above the song title',
+  );
+  const hoistedViolations = salesOrderViolations(hoistedNote, interstitialOrder);
+  assert(
+    hoistedViolations.length > 0,
+    `probe: …and the order assertion FAILS on it (${hoistedViolations.join('; ')})`,
+  );
+
+  // ── (b) the modern match on the result card ──
+  const resultView = readSrc(RESULT_VIEW_FILE);
+  const modernBlock = salesBranch(resultView, "kind === 'modern' ?", '{/* ── THE INLINE SCORE');
+  assert(modernBlock.length > 500, 'the result card\u2019s modern branch was really read');
+
+  const resultOrder: readonly OrderMarker[] = [
+    { label: 'the buy button', needle: 'styles.purchaseBtn' },
+    { label: 'the affiliate disclosure', needle: '{AFFILIATE_DISCLOSURE}' },
+    { label: 'the second retailer', needle: 'SecondaryOfferButton' },
+    { label: 'the copyright paragraph', needle: 'MODERN_COPYRIGHT_NOTE' },
+    { label: 'the retention levers', needle: 'styles.leversTitle' },
+  ];
+  assertEq(
+    salesOrderViolations(modernBlock, resultOrder).join(' | '),
+    '',
+    'the result card renders: buy → disclosure → 2nd retailer → copyright → levers',
+  );
+
+  // MUTATION — the pre-fix shape: the copyright note first, the buy button after.
+  const noteBlock = /<Text style=\{styles\.copyrightNote\}>\{MODERN_COPYRIGHT_NOTE\}<\/Text>/.exec(
+    modernBlock,
+  );
+  const noteFirst =
+    noteBlock && modernBlock.indexOf('styles.purchaseBtn') >= 0
+      ? modernBlock
+          .replace(noteBlock[0], '')
+          .replace('{hasPurchaseUrl ? (', noteBlock[0] + '\n{hasPurchaseUrl ? (')
+      : '';
+  assert(
+    !!noteBlock && noteFirst !== '' && noteFirst !== modernBlock,
+    'probe: the copyright note was hoisted above the buy button',
+  );
+  const noteFirstViolations = salesOrderViolations(noteFirst, resultOrder);
+  assert(
+    noteFirstViolations.length > 0,
+    `probe: …and the order assertion FAILS on it (${noteFirstViolations.join('; ')})`,
+  );
+
+  // ── (c) the PD printed-arrangement search SURVIVES the move ──
+  //
+  // `secondaryOffer` is resolved for BOTH kinds, and the shared block near the
+  // bottom of the card is the ONLY render a library/PD (or hum) result gets.
+  // Moving that block into the modern branch would delete the PD search, so the
+  // offer markup is built ONCE and rendered in two MUTUALLY EXCLUSIVE places:
+  // inside the modern branch, and in the shared block gated to the other kinds.
+  // Both are asserted here — and the markup existing once is what keeps the card
+  // at one secondary purchase ACTION (purchaseCta.uniquePurchaseActionPerSurface).
+  const secondaryMarkup = resultView.split('style={styles.secondaryOfferBtn}').length - 1;
+  assertEq(
+    secondaryMarkup,
+    1,
+    'the secondary-offer markup exists ONCE (one action, two mutually exclusive render sites)',
+  );
+  assert(
+    modernBlock.indexOf('SecondaryOfferButton') >= 0,
+    'the modern branch renders the secondary retailer under the buy button (N7)',
+  );
+  assert(
+    resultView.indexOf("secondaryOffer && kind !== 'modern'") >= 0,
+    'the shared secondary-offer block is gated to the non-modern kinds (the PD search stays)',
+  );
+
+  // MUTATION — delete the shared render, as a "move" into the modern branch
+  // would, and watch the PD assertion go red.
+  const sharedGate = "secondaryOffer && kind !== 'modern' ? (";
+  const withoutShared = resultView.replace(sharedGate, '');
+  assert(
+    withoutShared !== resultView && withoutShared !== '',
+    'probe: the shared (library/PD) render was deleted',
+  );
+  assert(
+    withoutShared.indexOf("secondaryOffer && kind !== 'modern'") < 0,
+    'probe: …and the PD-gate assertion FAILS on it (the printed-arrangement search would be gone)',
+  );
+}
+
 // ─── run ────────────────────────────────────────────────────────
 function main(): void {
   console.log('v47.1 Part B items 1-3 — the money CTA, its pre-fill, its disclosure');
@@ -753,6 +929,7 @@ function main(): void {
   disclosureTests();
   parseGuardTests();
   disclosurePlacementTests();
+  modernSalesOrderTests();
   console.log(`\n${passes} passed, ${failures} failed\n`);
   process.exit(failures === 0 ? 0 : 1);
 }

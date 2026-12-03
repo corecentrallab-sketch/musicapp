@@ -634,7 +634,15 @@ export const RecognitionResultView: React.FC<RecognitionResultViewProps> = ({
                 resultSurfaceContract.ts freezes this boundary as a predicate. */}
             {kind === 'modern' ? (
               <View style={styles.modernBlock}>
-                <Text style={styles.copyrightNote}>{MODERN_COPYRIGHT_NOTE}</Text>
+                {/* ── THE RETAIL GROUP, FIRST (vc66 N7, owner 12-01) ──
+                    The buy button sits directly under the song's identity, the
+                    disclosure is its SIBLING (never a child: a legal line inside
+                    the pressable becomes part of the tap target and of the
+                    accessible name), and the second retailer sits immediately
+                    below it — the owner's "the other retailers are at the bottom
+                    of the page almost out of the users sight". The copyright
+                    position and the retention levers move BELOW this group, so
+                    nothing stands between the title and the way to buy. */}
 
                 {/* THE single purchase action, opened in the in-app shell above
                     (owner 10-02, audit D5) — never the system browser. */}
@@ -666,6 +674,25 @@ export const RecognitionResultView: React.FC<RecognitionResultViewProps> = ({
                      real next step (§E.2, the zero-promise rule). */
                   <Text style={styles.honestGapText}>{MODERN_NO_LINK_LINE}</Text>
                 )}
+
+                {/* THE SECONDARY OFFER on a modern match — the deduped backup
+                    retailer, right beside the primary button instead of at the
+                    bottom of the card (vc66 N7). It is the SAME element the
+                    library/PD result renders in its own block further down, so
+                    the card never carries two secondary actions; that shared
+                    block is gated to the non-modern kinds and stays exactly
+                    where it was, so the PD printed-arrangement search can never
+                    disappear with this one. */}
+                {secondaryOffer ? (
+                  <SecondaryOfferButton
+                    secondaryOffer={secondaryOffer}
+                    label={resultSecondaryOfferLabel(kind)}
+                    setPurchaseWebUrl={setPurchaseWebUrl}
+                  />
+                ) : null}
+
+                {/* The copyright position, BELOW the retail group (vc66 N7). */}
+                <Text style={styles.copyrightNote}>{MODERN_COPYRIGHT_NOTE}</Text>
 
                 {/* The retention levers (owner 09-28). Each renders only with its
                     handler, so neither can become a decorative button. */}
@@ -777,24 +804,22 @@ export const RecognitionResultView: React.FC<RecognitionResultViewProps> = ({
               />
             ) : null}
 
-            {/* ── THE SECONDARY OFFER ──
+            {/* ── THE SECONDARY OFFER (library/PD and hum results) ──
                 At most ONE, and only when the money module resolved a target that
                 is not the page the primary action opens: the affiliate SEARCH for
                 a printed arrangement on a library/PD (or hum) result — free score
-                first, never a purchase claim — or the deduped backup retailer on a
-                modern match. Opened in the in-app shell above, like the primary. */}
-            {secondaryOffer ? (
-              <TouchableOpacity
-                style={styles.secondaryOfferBtn}
-                onPress={() => setPurchaseWebUrl(secondaryOffer)}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityHint="Opens the retailer inside NoteSnap"
-              >
-                <Text style={styles.secondaryOfferText}>
-                  {resultSecondaryOfferLabel(kind)}
-                </Text>
-              </TouchableOpacity>
+                first, never a purchase claim. Opened in the in-app shell above,
+                like the primary.
+                A MODERN match's own secondary offer renders INSIDE the modern
+                branch, right under the buy button (vc66 N7), so this block is
+                gated to the other kinds — moving it, rather than re-rendering the
+                same element, would delete the PD printed-arrangement search. */}
+            {secondaryOffer && kind !== 'modern' ? (
+              <SecondaryOfferButton
+                secondaryOffer={secondaryOffer}
+                label={resultSecondaryOfferLabel(kind)}
+                setPurchaseWebUrl={setPurchaseWebUrl}
+              />
             ) : null}
 
             {/* ── EXPORT MIDI (the hum take) ──
@@ -934,6 +959,10 @@ const baseStyles = StyleSheet.create({
     lineHeight: 16,
     textAlign: 'center',
     marginTop: 10,
+    // F9 (vc66, owner 12-01): the capture line below is pulled up into this
+    // note's last line unless the pair carries a gap of its own. Both halves
+    // of the fix live here and in `captureLine` — never a negative margin.
+    marginBottom: 2,
   },
   noMatchText: {
     fontSize: 14,
@@ -945,11 +974,14 @@ const baseStyles = StyleSheet.create({
   // The capture diagnostics line (V26): small, muted, no verdict words — it
   // exists so a screenshot is measurable ("Captured 12.4s · level -18 dBFS")
   // without shipping a debug readout to a musician.
+  // F9 (vc66, owner 12-01): the marginTop was -12, which dragged this line up
+  // over the beta note's last line ("Captured 12s · level -22 dBFS" printed on
+  // top of "…not every song will match yet."). Positive gap, never negative.
   captureLine: {
     fontSize: 12,
     color: '#6f6f88',
     textAlign: 'center',
-    marginTop: -12,
+    marginTop: 6,
     marginBottom: 16,
   },
   // The secondary-way-in label above the hum button (owner 09-25): the big red
@@ -1332,3 +1364,42 @@ const baseStyles = StyleSheet.create({
     fontWeight: '600',
   },
 });
+
+/**
+ * THE SECONDARY OFFER, defined ONCE (vc66 N7, owner 12-01).
+ *
+ * `secondaryOffer` is resolved for BOTH result kinds, and this card renders the
+ * offer in two MUTUALLY EXCLUSIVE places: inside the modern branch, directly
+ * under the buy button (the owner read the old position as "the other retailers
+ * are at the bottom of the page almost out of the users sight"), and — for a
+ * library/PD or hum result — in the shared block further down, where the free
+ * score comes first.
+ *
+ * It lives here, as one element, on purpose: the card still carries exactly one
+ * secondary purchase ACTION (`purchaseCta.uniquePurchaseActionPerSurface` counts
+ * pressables, and a second copy of this markup would read as the owner's
+ * duplicate-CTA class), and the shared site is gated to the non-modern kinds, so
+ * the two sites can never both render.
+ */
+const SecondaryOfferButton = ({
+  secondaryOffer,
+  label,
+  setPurchaseWebUrl,
+}: {
+  secondaryOffer: string;
+  label: string;
+  setPurchaseWebUrl: (url: string) => void;
+}) => {
+  const { styles } = useThemedStyles(baseStyles);
+  return (
+    <TouchableOpacity
+      style={styles.secondaryOfferBtn}
+      onPress={() => setPurchaseWebUrl(secondaryOffer)}
+      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityHint="Opens the retailer inside NoteSnap"
+    >
+      <Text style={styles.secondaryOfferText}>{label}</Text>
+    </TouchableOpacity>
+  );
+};
