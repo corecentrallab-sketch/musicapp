@@ -22,11 +22,30 @@
  * own audio track on the device, so the 60-second server cap disappears — is worth
  * 8–12 engineer-days ONLY if a 3-minute decode survives on the handset. That is a
  * question no desk can answer, so this build asks it on the owner's phone.
+ *
+ * ── R23 (owner, v65 screenshot and vc66 C7) ── NOTHING TECHNICAL BEFORE THE TAP ──
+ * The card used to render its whole body unconditionally on the review page: the read
+ * timings label, every stage line, the server line, the probe explanation and the
+ * "Run the 3-minute decoder test" button. The owner's words: *"Put an error button at
+ * bottom of the page to be clicked that once clicked shows the technical error."* So
+ * the entire technical body now lives behind ONE collapsed "Error details" reveal at
+ * the bottom — the same control, wording and shape as `DisconnectedNotice` (owner
+ * decision 2026-12-01: ONE error surface, never a second pattern). Collapsed, the page
+ * shows a quiet underlined link and nothing else technical.
+ *
+ * The probe is still opt-in twice over: the reveal must be opened AND its own control
+ * pressed. The decoder page (the WebView) stays mounted outside the reveal so closing
+ * the panel mid-decode cannot kill a 3-minute measurement — it is parked off-screen
+ * and renders nothing visible either way.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import * as FileSystem from 'expo-file-system';
 import { WebView } from 'react-native-webview';
+import {
+  DISCONNECTED_DETAILS_LABEL,
+  DISCONNECTED_DETAILS_OPEN_LABEL,
+} from './DisconnectedNotice';
 import { useThemedStyles } from '../services/themeStore';
 import {
   READ_DRAW_NOT_MEASURED_NOTE,
@@ -133,6 +152,8 @@ export const TakeDecoderProbeCard: React.FC<TakeDecoderProbeCardProps> = ({
   const source = pickTakeProbeSource({ audioUri, videoUri });
   const sourceLine = takeProbeSourceLine(source);
   const uri = source?.uri ?? null;
+  /** R23: the one collapsed "Error details" reveal. Closed on every visit. */
+  const [open, setOpen] = useState(false);
   const [armed, setArmed] = useState(false);
   const [running, setRunning] = useState(false);
   const [line, setLine] = useState<string | null>(null);
@@ -272,65 +293,89 @@ export const TakeDecoderProbeCard: React.FC<TakeDecoderProbeCardProps> = ({
   }, [postToPage, running, uri]);
 
   return (
-    <View style={styles.card}>
-      {/* ── vc61 (spec §2) ── THE READ'S OWN STAGE TIMINGS, NEWEST FIRST. Real elapsed
-          milliseconds measured on this phone; `?` for a stage that was not measured, and the
-          staff draw is never invented (see services/takeReadTimings.ts). */}
-      <Text style={styles.label}>{READ_TIMINGS_LABEL}</Text>
-      {(readTimings ?? []).length === 0 ? (
-        <Text style={styles.hint}>{readTimingsLine(null)}</Text>
-      ) : (
-        (readTimings ?? []).map((timing, index) => (
-          <View key={`${timing.at}-${index}`}>
-            {/* ── vc62 (D30) ── WHICH TAKE THIS READ TIMED, above its own line. */}
-            {takeReadLabelLine(timing.label ?? null) ? (
-              <Text style={styles.detail}>{takeReadLabelLine(timing.label ?? null)}</Text>
-            ) : null}
-            <Text style={styles.line} selectable>
-              {readTimingsLine(timing)}
-            </Text>
-            {/* ── vc62 (D26/D32) ── THE SERVER'S SPANS AND THE ROUND TRIP ITSELF. */}
-            {readTimingsServerLine(timing) ? (
-              <Text style={styles.hint} selectable>
-                {readTimingsServerLine(timing)}
-              </Text>
-            ) : null}
-            {readTimingsAudioLine(timing) ? (
-              <Text style={styles.detail}>{readTimingsAudioLine(timing)}</Text>
-            ) : null}
-          </View>
-        ))
-      )}
-      <Text style={styles.risk}>{READ_DRAW_NOT_MEASURED_NOTE}</Text>
-      <Text style={styles.label}>{PROBE_LABEL}</Text>
-      <Text style={styles.hint}>{PROBE_HINT}</Text>
-      {/* ── vc64 (D34) ── WHICH FILE THIS PRESS READS, before it is pressed: the
-          take's audio, or — only when there is no audio copy — the camera video. */}
-      <Text style={styles.source}>{sourceLine}</Text>
-      <Pressable
-        style={[styles.button, running && styles.buttonBusy]}
-        onPress={() => void run()}
+    <View style={styles.shell}>
+      {/* ── R23 (owner, v65 screenshot / vc66 C7) ── ONE COLLAPSED "ERROR
+          DETAILS" REVEAL AT THE BOTTOM — the same control, wording and shape as
+          DisconnectedNotice, the app's one error surface. Before the tap this page
+          shows no timings label, no stage line, no server line and no probe control;
+          only this link. The decoder page below stays outside the reveal so closing
+          the panel mid-decode cannot kill a 3-minute measurement. */}
+      <TouchableOpacity
+        style={styles.reveal}
+        onPress={() => setOpen((v) => !v)}
         accessibilityRole="button"
-        accessibilityLabel={PROBE_CTA}
-        disabled={running || !uri}
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={
+          open ? DISCONNECTED_DETAILS_OPEN_LABEL : DISCONNECTED_DETAILS_LABEL
+        }
+        testID="take-decoder-probe-details"
       >
-        <Text style={styles.buttonText}>{PROBE_CTA}</Text>
-      </Pressable>
-      <Text style={styles.risk}>{PROBE_RISK_LINE}</Text>
-      {running ? <Text style={styles.running}>{PROBE_RUNNING_LINE}</Text> : null}
-      {/* vc62 (D29): how much of the file this attempt read — a capped read is not
-          the same measurement as a whole-file one, so it is said out loud. */}
-      {readBound ? (
-        <Text style={styles.detail} selectable>
-          {readBound}
+        <Text style={styles.revealText}>
+          {open ? DISCONNECTED_DETAILS_OPEN_LABEL : DISCONNECTED_DETAILS_LABEL}
         </Text>
+      </TouchableOpacity>
+      {open ? (
+        <View style={styles.card}>
+          {/* ── vc61 (spec §2) ── THE READ'S OWN STAGE TIMINGS, NEWEST FIRST. Real elapsed
+              milliseconds measured on this phone; `?` for a stage that was not measured, and the
+              staff draw is never invented (see services/takeReadTimings.ts). */}
+          <Text style={styles.label}>{READ_TIMINGS_LABEL}</Text>
+          {(readTimings ?? []).length === 0 ? (
+            <Text style={styles.hint}>{readTimingsLine(null)}</Text>
+          ) : (
+            (readTimings ?? []).map((timing, index) => (
+              <View key={`${timing.at}-${index}`}>
+                {/* ── vc62 (D30) ── WHICH TAKE THIS READ TIMED, above its own line. */}
+                {takeReadLabelLine(timing.label ?? null) ? (
+                  <Text style={styles.detail}>{takeReadLabelLine(timing.label ?? null)}</Text>
+                ) : null}
+                <Text style={styles.line} selectable>
+                  {readTimingsLine(timing)}
+                </Text>
+                {/* ── vc62 (D26/D32) ── THE SERVER'S SPANS AND THE ROUND TRIP ITSELF. */}
+                {readTimingsServerLine(timing) ? (
+                  <Text style={styles.hint} selectable>
+                    {readTimingsServerLine(timing)}
+                  </Text>
+                ) : null}
+                {readTimingsAudioLine(timing) ? (
+                  <Text style={styles.detail}>{readTimingsAudioLine(timing)}</Text>
+                ) : null}
+              </View>
+            ))
+          )}
+          <Text style={styles.risk}>{READ_DRAW_NOT_MEASURED_NOTE}</Text>
+          <Text style={styles.label}>{PROBE_LABEL}</Text>
+          <Text style={styles.hint}>{PROBE_HINT}</Text>
+          {/* ── vc64 (D34) ── WHICH FILE THIS PRESS READS, before it is pressed: the
+              take's audio, or — only when there is no audio copy — the camera video. */}
+          <Text style={styles.source}>{sourceLine}</Text>
+          <Pressable
+            style={[styles.button, running && styles.buttonBusy]}
+            onPress={() => void run()}
+            accessibilityRole="button"
+            accessibilityLabel={PROBE_CTA}
+            disabled={running || !uri}
+          >
+            <Text style={styles.buttonText}>{PROBE_CTA}</Text>
+          </Pressable>
+          <Text style={styles.risk}>{PROBE_RISK_LINE}</Text>
+          {running ? <Text style={styles.running}>{PROBE_RUNNING_LINE}</Text> : null}
+          {/* vc62 (D29): how much of the file this attempt read — a capped read is not
+              the same measurement as a whole-file one, so it is said out loud. */}
+          {readBound ? (
+            <Text style={styles.detail} selectable>
+              {readBound}
+            </Text>
+          ) : null}
+          {line ? (
+            <Text style={styles.line} selectable>
+              {line}
+            </Text>
+          ) : null}
+          {detail ? <Text style={styles.detail}>{detail}</Text> : null}
+        </View>
       ) : null}
-      {line ? (
-        <Text style={styles.line} selectable>
-          {line}
-        </Text>
-      ) : null}
-      {detail ? <Text style={styles.detail}>{detail}</Text> : null}
       {armed ? (
         /* The decoder page, mounted only after the press and parked off-screen. */
         <View style={styles.host} pointerEvents="none">
@@ -351,13 +396,31 @@ export const TakeDecoderProbeCard: React.FC<TakeDecoderProbeCardProps> = ({
 };
 
 const baseStyles = StyleSheet.create({
+  /** R23: the shell holds the one reveal and, when it is open, the technical card. */
+  shell: { marginTop: 14 },
+  /**
+   * R23: the collapsed control — DisconnectedNotice's reveal, unchanged in shape:
+   * a quiet underlined 13 pt link in the design system's #6F7A92 (4.31:1), a 44 pt
+   * tap target, and no other pixel on the page before the tap.
+   */
+  reveal: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  revealText: {
+    color: '#6F7A92',
+    fontSize: 13,
+    fontWeight: '600',
+    textDecorationLine: 'underline',
+  },
   card: {
     backgroundColor: '#12122b',
     borderRadius: 14,
     borderWidth: 1,
     borderColor: '#0f3460',
     padding: 14,
-    marginTop: 14,
+    marginTop: 8,
   },
   label: { color: '#a0a0b8', fontSize: 12, fontWeight: '800', letterSpacing: 0.4 },
   hint: { color: '#7d7d99', fontSize: 11, lineHeight: 16, marginTop: 6 },

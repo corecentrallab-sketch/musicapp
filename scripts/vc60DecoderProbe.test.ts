@@ -12,10 +12,14 @@
  *     still 60. Every one of those is re-run over MUTATED REAL BYTES and required to
  *     fail there, including the case the guard exists for: the probe wired into the
  *     default read path.
+ *   • GUARD 5 (R23) — the card's whole technical body (timings label, stage lines,
+ *     server line, probe explanation, probe control) is behind ONE collapsed "Error
+ *     details" reveal, the DisconnectedNotice one. A leak of any of it above the
+ *     reveal is re-run over mutated real bytes and required to fail.
  *
  * Plain Node. Run with: npm run test:tier1
  */
-import { theProbeIsOptIn } from '../src/services/vc60Contract';
+import { theProbeIsBehindOneReveal, theProbeIsOptIn } from '../src/services/vc60Contract';
 import {
   PROBE_CTA,
   PROBE_FAILED_LINE,
@@ -158,6 +162,24 @@ function testTheGuard(): void {
     SHIPPED_READ.indexOf('deriveCaptureTakeFromRecording') >= 0,
     'control: the shipped read is the file the guard is reading',
   );
+
+  // ── R23 ── ONE COLLAPSED REVEAL, AND NOTHING TECHNICAL BEFORE THE TAP.
+  assert(
+    theProbeIsBehindOneReveal(CARD),
+    'GUARD 5 (R23): the timings label, the stage lines and the probe CTA all render inside the one collapsed reveal',
+  );
+  assert(
+    CARD.indexOf("from './DisconnectedNotice'") >= 0,
+    'control: the reveal is the app\u2019s one error surface, not a second invented pattern',
+  );
+  assert(
+    CARD.indexOf('DISCONNECTED_DETAILS_LABEL') >= 0,
+    'control: the reveal is labelled with the wording the owner already sees',
+  );
+  assert(
+    theProbeIsBehindOneReveal(['export const x = 1;'].join('\n')) === false,
+    'GUARD 5 (R23): a module too small to be the real card fails',
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -237,6 +259,53 @@ function testTheGuardBites(): void {
     notMounted !== SCREEN &&
       theProbeIsOptIn({ ...INPUT, screen: notMounted }) === false,
     'GUARD 4 bites: a review page that does not mount the probe is rejected',
+  );
+
+  // ── R23: GUARD 5 BITES — THE TECHNICAL BODY LEAKS OUT OF THE REVEAL ──────────
+  const shell = '    <View style={styles.shell}>';
+
+  // (i) The timings label put back on the page, above the reveal.
+  const leakedLabel = CARD.replace(
+    shell,
+    `${shell}\n      <Text style={styles.label}>{READ_TIMINGS_LABEL}</Text>`,
+  );
+  assert(
+    leakedLabel !== CARD &&
+      theProbeIsBehindOneReveal(leakedLabel) === false,
+    'GUARD 5 (R23) bites: a timings label rendered outside the reveal is rejected',
+  );
+
+  // (j) The probe control put back on the page, above the reveal.
+  const leakedCta = CARD.replace(
+    shell,
+    `${shell}\n      <Pressable onPress={() => void run()}><Text>{PROBE_CTA}</Text></Pressable>`,
+  );
+  assert(
+    leakedCta !== CARD &&
+      theProbeIsBehindOneReveal(leakedCta) === false,
+    'GUARD 5 (R23) bites: a probe CTA rendered outside the reveal is rejected',
+  );
+
+  // (k) The reveal defaulting to OPEN — the page a wall of timings again.
+  const startsOpen = CARD.replace(
+    'const [open, setOpen] = useState(false)',
+    'const [open, setOpen] = useState(true)',
+  );
+  assert(
+    startsOpen !== CARD &&
+      theProbeIsBehindOneReveal(startsOpen) === false,
+    'GUARD 5 (R23) bites: a reveal that starts open is rejected',
+  );
+
+  // (l) A SECOND reveal pattern, invented instead of the app's one.
+  const secondPattern = CARD.replace(
+    "} from './DisconnectedNotice';",
+    "} from './themeStore';",
+  );
+  assert(
+    secondPattern !== CARD &&
+      theProbeIsBehindOneReveal(secondPattern) === false,
+    'GUARD 5 (R23) bites: a second, invented reveal wording is rejected',
   );
 }
 

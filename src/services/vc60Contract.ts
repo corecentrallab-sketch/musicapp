@@ -166,3 +166,69 @@ export function theProbeIsOptIn(input: {
   if (coverage !== 60) return false;
   return true;
 }
+
+/**
+ * GUARD 5 (R23) — THE PROBE'S TECHNICAL BODY LIVES BEHIND ONE COLLAPSED REVEAL.
+ *
+ * The defect (owner, v65 screenshot and again vc66 C7): `TakeDecoderProbeCard` rendered
+ * its whole body unconditionally on the practice-video review page — the read-timings
+ * label, every stage line, the server line, the probe explanation and the "Run the
+ * 3-minute decoder test" button — so the page was a wall of timings before the owner
+ * had asked for anything. His words: *"Put an error button at bottom of the page to be
+ * clicked that once clicked shows the technical error."*
+ *
+ * So, in CODE (comments stripped, so a doc comment naming a token cannot satisfy this):
+ *   • the card carries the app's ONE reveal wording (`DisconnectedNotice`), not a
+ *     second invented one;
+ *   • that reveal starts CLOSED (`useState(false)`) and its toggle is the thing
+ *     that opens it;
+ *   • NOT ONE technical token renders outside the reveal: each one's first
+ *     occurrence after `return (` is inside the open branch;
+ *   • the probe's own control is inside the reveal too, so a measurement still
+ *     needs the reveal opened AND its own press.
+ *
+ * What this does NOT weaken: `theProbeIsOptIn` above still requires the WebView to be
+ * inside the `armed` branch, and that branch is deliberately left outside the reveal so
+ * closing the panel mid-decode cannot kill a three-minute measurement.
+ */
+export function theProbeIsBehindOneReveal(probeCard: string): boolean {
+  const card = stripComments(typeof probeCard === 'string' ? probeCard : '');
+
+  // (a) THE REVEAL IS THE APP'S ONE REVEAL, AND IT STARTS CLOSED.
+  if (!/from '\.\/DisconnectedNotice'/.test(card)) return false;
+  if (card.indexOf('const [open, setOpen] = useState(false)') < 0) return false;
+
+  const render = card.indexOf('return (');
+  if (render < 0) return false;
+  const gate = card.indexOf('{open ? (');
+  if (gate < 0) return false;
+  const toggle = card.indexOf('onPress={() => setOpen((v) => !v)}');
+  if (toggle < 0 || toggle > gate) return false;
+
+  // (b) NOTHING TECHNICAL OUTSIDE THE REVEAL. Every token below is the visible body
+  //     the owner asked to hide: the timings label, the per-stage and server lines,
+  //     the probe's own label, hint, risk and control, and the file-source line.
+  const technical = [
+    'READ_TIMINGS_LABEL',
+    'readTimingsLine(',
+    'readTimingsServerLine(',
+    'readTimingsAudioLine(',
+    'takeReadLabelLine(',
+    'READ_DRAW_NOT_MEASURED_NOTE',
+    'PROBE_LABEL',
+    'PROBE_HINT',
+    'PROBE_CTA',
+    'PROBE_RISK_LINE',
+    'PROBE_RUNNING_LINE',
+    'sourceLine',
+  ];
+  for (const token of technical) {
+    const at = card.indexOf(token, render);
+    if (at < 0 || at < gate) return false;
+  }
+
+  // (c) AND THE PROBE'S OWN PRESS IS INSIDE IT TOO.
+  const press = card.indexOf('onPress={() => void run()}', render);
+  if (press < 0 || press < gate) return false;
+  return true;
+}
