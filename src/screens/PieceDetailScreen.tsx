@@ -566,11 +566,21 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
           {/* ONE full-width primary money CTA, its own block, nothing on the row
               with it. Label + destination come from the row: the licensed page
               when the catalog carries one, otherwise "Search Official Published
-              Editions" pre-filled with this row's composer + title. */}
+              Editions" pre-filled with this row's composer + title.
+
+              THE SECOND RETAILER DOOR (audit F2): Sheet Music Direct does not
+              stock ~37% of the catalogue's rows, so the tap above can land on a
+              retailer page with nothing for this work. The row's own backend
+              field `affiliate_fallback_url` (Virtual Sheet Music search, tagged
+              af=notesnap) is handed over here as a quieter line under that CTA —
+              the app never builds it — and it opens through the SAME
+              `openInAppPurchase` shell, so it inherits the offline/error notices.
+              Absent field ⇒ no line at all (no dead second door). */}
           <OfficialEditionsCta
             title={piece.title}
             composer={piece.composer}
             purchaseUrl={purchaseUrl}
+            fallbackUrl={piece.affiliateFallbackUrl ?? null}
             onOpen={openInAppPurchase}
           />
           {onHumIt || onFindPiece ? (

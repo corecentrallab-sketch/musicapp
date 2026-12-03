@@ -521,6 +521,17 @@ export interface CatalogPiece {
   sheetMusicAvailable: boolean;
   sheetMusicUrl: string | null;
   albumArtUrl: string | null;
+  /**
+   * ADDITIVE (audit F2): the row's SECOND retailer door — a Virtual Sheet Music
+   * SEARCH pre-filled with this row's own title, tagged `af=notesnap`, built by
+   * the BACKEND (`affiliate_fallback_url` on every `/api/pieces` row) and never
+   * by the app. It exists because Sheet Music Direct does not stock ~37% of the
+   * catalogue, so the primary search can dead-end.
+   *
+   * Absent/null when the catalog carries none — the piece page then renders no
+   * second line at all (never a dead link).
+   */
+  affiliateFallbackUrl?: string | null;
 }
 
 /** Represents a music recommendation shown in the Home feed. */
@@ -619,4 +630,15 @@ export interface DailyChallengePiece {
    * and on rows saved before this change, which keep their honest states.
    */
   purchaseUrls?: PurchaseUrls | null;
+  /**
+   * ADDITIVE (audit F2): the piece page's SECOND retailer door — the row's own
+   * backend-built Virtual Sheet Music search (`affiliate_fallback_url`), tagged
+   * `af=notesnap`. Rendered as a quiet line under the primary money CTA, through
+   * the same in-app shell, and validated by `services/vsmFallbackDoor.ts`.
+   *
+   * Present only when the catalog supplied one (every `/api/pieces` row does);
+   * absent/null on a modern-song save, a hum row and a find-a-piece row that
+   * carried none — the page then renders no second line at all.
+   */
+  affiliateFallbackUrl?: string | null;
 }

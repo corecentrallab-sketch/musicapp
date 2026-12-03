@@ -127,6 +127,15 @@ export function parseCatalogPiece(raw: unknown): CatalogPiece | null {
     albumArtUrl:
       clean(typeof r.album_art_url === 'string' ? r.album_art_url : undefined) ??
       null,
+    // THE SECOND RETAILER DOOR (audit F2): the backend's own VSM search link for
+    // this row. Kept as the server sent it (no client-side query building); the
+    // piece page validates it again through `vsmFallbackUrl()` before rendering.
+    affiliateFallbackUrl:
+      clean(
+        typeof r.affiliate_fallback_url === 'string'
+          ? r.affiliate_fallback_url
+          : undefined,
+      ) ?? null,
   };
 }
 
@@ -257,6 +266,9 @@ export function catalogPieceToDetail(piece: CatalogPiece): DailyChallengePiece {
     isPublicDomain: piece.isPublicDomain,
     sheetMusicAvailable: piece.sheetMusicAvailable,
     catalog: piece.catalog,
+    // The row's own second retailer door (audit F2) travels with the payload, so
+    // the piece page can render it under the primary CTA without asking again.
+    affiliateFallbackUrl: piece.affiliateFallbackUrl ?? null,
     // ABC (coach reference melody) is not part of the search row; the screen
     // fills it in from /api/pieces/:id after the tap, exactly like History does.
     abc: null,

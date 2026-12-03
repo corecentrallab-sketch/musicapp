@@ -29,6 +29,7 @@ import {
   AFFILIATE_DISCLOSURE,
   resolveUnscoredMoneyCta,
 } from '../services/v471bMoneyCta';
+import { VSM_FALLBACK_LABEL, vsmFallbackUrl } from '../services/vsmFallbackDoor';
 
 interface OfficialEditionsCtaProps {
   /** The piece's own title — used verbatim in the retailer search pre-fill. */
@@ -37,6 +38,14 @@ interface OfficialEditionsCtaProps {
   composer?: string | null;
   /** The row's own licensed retailer page, when the catalog carries one. */
   purchaseUrl?: string | null;
+  /**
+   * THE SECOND RETAILER DOOR (audit F2): the row's own backend-built Virtual
+   * Sheet Music search (`affiliate_fallback_url`), shown as a quieter line under
+   * the primary CTA because Sheet Music Direct does not stock ~37% of the
+   * catalogue. Validated by `vsmFallbackUrl()` — a URL that has lost
+   * `af=notesnap` renders NO line at all.
+   */
+  fallbackUrl?: string | null;
   /** Opens the retailer in the page's shared in-app browser shell. Tap only. */
   onOpen: (url: string) => void;
 }
@@ -45,32 +54,58 @@ export const OfficialEditionsCta: React.FC<OfficialEditionsCtaProps> = ({
   title,
   composer,
   purchaseUrl,
+  fallbackUrl,
   onOpen,
 }) => {
   const { styles } = useThemedStyles(baseStyles);
   const cta = resolveUnscoredMoneyCta({ title, composer, purchaseUrl });
+  // The second door resolves to null unless it is https, on the VSM host, and
+  // still carries our signed parameter — never a link that pays nobody.
+  const fallback = vsmFallbackUrl(fallbackUrl);
   // No destination → no block. Never a disabled button, never a placeholder.
   if (cta.kind === 'none' || !cta.url) return null;
   const url = cta.url;
   return (
-    <View style={styles.moneyCtaBlock}>
-      <TouchableOpacity
-        style={styles.moneyCtaBtn}
-        onPress={() => onOpen(url)}
-        activeOpacity={0.8}
-        accessibilityRole="button"
-        accessibilityLabel={cta.label}
-        accessibilityHint="Opens the licensed retailer inside NoteSnap"
-      >
-        <Text style={styles.moneyCtaBtnText}>{cta.label}</Text>
-        {cta.query ? (
-          <Text style={styles.moneyCtaQuery} numberOfLines={1}>
-            “{cta.query}”
-          </Text>
-        ) : null}
-      </TouchableOpacity>
-      <Text style={styles.moneyCtaDisclosure}>{AFFILIATE_DISCLOSURE}</Text>
-    </View>
+    <>
+      <View style={styles.moneyCtaBlock}>
+        <TouchableOpacity
+          style={styles.moneyCtaBtn}
+          onPress={() => onOpen(url)}
+          activeOpacity={0.8}
+          accessibilityRole="button"
+          accessibilityLabel={cta.label}
+          accessibilityHint="Opens the licensed retailer inside NoteSnap"
+        >
+          <Text style={styles.moneyCtaBtnText}>{cta.label}</Text>
+          {cta.query ? (
+            <Text style={styles.moneyCtaQuery} numberOfLines={1}>
+              “{cta.query}”
+            </Text>
+          ) : null}
+        </TouchableOpacity>
+        <Text style={styles.moneyCtaDisclosure}>{AFFILIATE_DISCLOSURE}</Text>
+      </View>
+      {/*
+        THE SECOND RETAILER DOOR — a quiet text line, not a second accent pill.
+        It sits OUTSIDE `moneyCtaBlock` on purpose: that block is guarded to hold
+        exactly ONE pressable (services/v471bMoneyCta.ts, predicate 3), and this
+        is the page's second door, not a second primary CTA. Same `onOpen` as the
+        button above, so it lands in the page's one in-app shell and inherits its
+        offline/error notices. The disclosure above stays outside this tap target.
+      */}
+      {fallback ? (
+        <TouchableOpacity
+          style={styles.vsmFallbackBtn}
+          onPress={() => onOpen(fallback)}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={VSM_FALLBACK_LABEL}
+          accessibilityHint="Searches Virtual Sheet Music inside NoteSnap"
+        >
+          <Text style={styles.vsmFallbackText}>{VSM_FALLBACK_LABEL}</Text>
+        </TouchableOpacity>
+      ) : null}
+    </>
   );
 };
 
@@ -107,6 +142,24 @@ const baseStyles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 15,
     marginTop: 8,
+  },
+  // THE SECOND RETAILER DOOR — quieter than the pill above it: no fill, no
+  // border, the anchor colour on the page surface, a full 44 pt tap target.
+  vsmFallbackBtn: {
+    alignSelf: 'stretch',
+    marginHorizontal: 20,
+    marginTop: 6,
+    minHeight: 44,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  vsmFallbackText: {
+    color: '#3A4E85',
+    fontSize: 13,
+    fontWeight: '600',
+    textAlign: 'center',
   },
 });
 
