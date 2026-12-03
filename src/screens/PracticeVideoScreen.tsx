@@ -3133,12 +3133,6 @@ export const PracticeVideoScreen: React.FC<PracticeVideoScreenProps> = ({
                 take and the card reported a device limit that was not there. The
                 audio file goes FIRST; the video is passed only as the fallback for a
                 take with no audio copy, and the card prints which one it read. */}
-            <TakeDecoderProbeCard
-              audioUri={audioUriRef.current}
-              videoUri={ref?.uri ?? null}
-              readTimings={readTimings}
-            />
-
             <TouchableOpacity
               style={styles.primaryBtn}
               onPress={() => {
@@ -3151,6 +3145,21 @@ export const PracticeVideoScreen: React.FC<PracticeVideoScreenProps> = ({
             >
               <Text style={styles.primaryBtnText}>{PRACTICE_VIDEO_DONE_CTA}</Text>
             </TouchableOpacity>
+
+            {/* ── R23 (owner, v65 screenshot / vc66 C7) ── LAST THING ON THE PAGE.
+                The probe card used to render its whole technical body here, above the
+                Done button: the timings label, every stage line, the server line, the
+                probe explanation and the "Run the 3-minute decoder test" button, all of
+                it permanent. It now sits BELOW the primary action as one collapsed
+                "Error details" reveal (the same control as DisconnectedNotice), so the
+                page shows the take, the Done button and one small link until the owner
+                taps. Everything the probe does — including the press that starts the
+                decode — is unchanged; only where it is shown has moved. */}
+            <TakeDecoderProbeCard
+              audioUri={audioUriRef.current}
+              videoUri={ref?.uri ?? null}
+              readTimings={readTimings}
+            />
           </>
         ) : null}
 
