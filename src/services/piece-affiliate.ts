@@ -7,13 +7,25 @@
  * share ONE attribution path. Both build the link here, on top of the verified
  * Sheet Music Direct builder in `modern-retailer.ts` (affiliate ID 67650).
  *
- * Sheet Music Direct is primary (owner decision, approved 09-14). Musicnotes is
- * the backup: it is only used when the SMD builder cannot produce a URL at all,
- * which today means "there is nothing to search for".
+ * QUERY SHAPE — TITLE FIRST, COMPOSER AS THE SECOND ATTEMPT (round-4 audit F2,
+ * 2026-12-01, live-probed): the search text used to be `"<title> <composer>"`,
+ * and 11 of 30 sampled catalog rows dead-ended on Sheet Music Direct's own
+ * branded "no results" page (HTTP 404 at the origin) — 3 more served a 200 that
+ * still carried a "0 results" marker. Retrying six of the failures with the TITLE
+ * ALONE recovered two outright (*Impromptu No. 3 in G-flat Major*, *Keyboard
+ * Suite No. 1 in A Major*), because SMD's matcher scores extra tokens to zero —
+ * the same effect the owner hit on modern songs (see `modern-retailer.ts`).
+ * So the primary query is now the TITLE ONLY, and the composer-qualified search
+ * survives as the documented SECOND ATTEMPT (`altUrl`), which a surface may offer
+ * when the title-only page comes back empty. Nothing else about the SMD link
+ * changed: same route, same `tid`/`affiliateId` 67650.
  *
- * The search query for a catalog piece is `"<title> <composer>"` (recommended
- * wiring for classical pieces — a title alone is often ambiguous, and SMD's
- * search endpoint takes free text).
+ * FALLBACK RETAILER — VIRTUAL SHEET MUSIC (round-4 audit F1, owner 11-27): the
+ * signed second affiliate (`?af=notesnap`, 30% own / 20% Hal Leonard, Alfred,
+ * Schott, 90-day cookie) was emitted NOWHERE. It is now the fallback retailer:
+ * `fallbackUrl` is carried on every piece (the second door when SMD's page says
+ * "no results"), and it BECOMES the CTA when the SMD builder has nothing to
+ * search for. Musicnotes stays last — UX-only, no affiliate programme.
  *
  * The module is pure: no environment, no network, no database. That keeps it
  * usable from the API handler (server) and from a route loader (SSR) alike, and
@@ -23,6 +35,7 @@ import {
   musicnotesSearchUrl,
   sheetMusicDirectSearchUrl,
 } from "./modern-retailer";
+import { VSM_RETAILER_NAME, vsmSearchUrl } from "./vsm-retailer";
 
 /** Retailer labels shown next to the CTA — never invented, always the real one. */
 export const SMD_RETAILER_NAME = "Sheet Music Direct";
@@ -36,31 +49,58 @@ export interface PieceAffiliateLink {
   retailer: string;
   /** True when the primary (Sheet Music Direct) builder failed and we fell back. */
   usedFallback: boolean;
+  /** SECOND ATTEMPT: the composer-qualified SMD query (omitted when it adds nothing). */
+  altQuery?: string;
+  /** The composer-qualified SMD URL — offered when the title-only page is empty. */
+  altUrl?: string;
+  /** The VSM fallback link for this piece (always carries `af=notesnap`). */
+  fallbackUrl?: string;
+  /** Label for `fallbackUrl` — the registered VSM name. */
+  fallbackRetailer?: string;
 }
 
 /**
  * Builders, injected so the fallback branch is testable. Production callers use
  * the defaults; the defaults are the single shared builders from
- * `modern-retailer.ts`, so no surface can drift to an attribute-less URL.
+ * `modern-retailer.ts` / `vsm-retailer.ts`, so no surface can drift to an
+ * attribute-less URL.
  */
 export interface PieceAffiliateBuilders {
   sheetMusicDirect: (query: string) => string | undefined;
   musicnotes: (query: string) => string | undefined;
+  /** Optional so existing injected builders keep working; defaults to VSM. */
+  vsm?: (query: string) => string | undefined;
 }
 
 const DEFAULT_BUILDERS: PieceAffiliateBuilders = {
   sheetMusicDirect: sheetMusicDirectSearchUrl,
   musicnotes: musicnotesSearchUrl,
+  vsm: vsmSearchUrl,
 };
 
+/** Collapse whitespace and trim — the only normalisation a query needs. */
+function cleanPart(part: string): string {
+  return part.replace(/\s+/g, " ").trim();
+}
+
 /**
- * Search text for a catalog piece: title plus composer, whitespace-collapsed,
- * skipping whichever part is missing. Returns "" when there is nothing to
- * search for — the caller then renders no CTA rather than a dead link.
+ * The PRIMARY search text for a catalog piece: the TITLE ALONE (round-4 audit
+ * F2). A composer token pushes SMD's matcher to zero results on a large share of
+ * the catalog, so it never goes in the first query.
+ */
+export function pieceAffiliateTitleQuery(title: string): string {
+  return cleanPart(title);
+}
+
+/**
+ * The SECOND-ATTEMPT search text: title plus composer, whitespace-collapsed,
+ * skipping whichever part is missing. Returns "" when there is nothing to search
+ * for. Identical to the pre-F2 primary query, kept so the composer-qualified
+ * search is still available when the title-only page finds nothing.
  */
 export function pieceAffiliateQuery(title: string, composer: string): string {
   return [title, composer]
-    .map((part) => part.replace(/\s+/g, " ").trim())
+    .map(cleanPart)
     .filter((part) => part !== "")
     .join(" ");
 }
@@ -72,36 +112,63 @@ export function pieceAffiliateQuery(title: string, composer: string): string {
  * meaningless (and noisy) query, so a piece without a title renders no CTA at
  * all rather than a dead link.
  *
- * Sheet Music Direct first (primary, affiliate ID 67650); Musicnotes only if the
- * SMD builder returns nothing. Never returns a URL without an affiliate ID.
+ * Order: Sheet Music Direct built from the TITLE (primary), then Virtual Sheet
+ * Music with `af=notesnap` (the signed second affiliate) if the SMD builder
+ * returns nothing, then Musicnotes (UX-only, no affiliate programme) as the last
+ * resort. Never returns a URL without an affiliate ID or `af` code.
  */
 export function pieceAffiliateLink(
   title: string,
   composer: string,
   builders: PieceAffiliateBuilders = DEFAULT_BUILDERS,
 ): PieceAffiliateLink | null {
-  if (title.replace(/\s+/g, " ").trim() === "") return null;
+  const titleQuery = pieceAffiliateTitleQuery(title);
+  if (titleQuery === "") return null;
 
-  const query = pieceAffiliateQuery(title, composer);
-  if (query === "") return null;
+  // The second attempt only exists when the composer actually adds a token.
+  const fullQuery = pieceAffiliateQuery(title, composer);
+  const altQuery = fullQuery !== "" && fullQuery !== titleQuery ? fullQuery : undefined;
+  const altUrl = altQuery ? builders.sheetMusicDirect(altQuery) : undefined;
+  const vsm = (builders.vsm ?? vsmSearchUrl)(titleQuery);
 
-  const smd = builders.sheetMusicDirect(query);
+  const smd = builders.sheetMusicDirect(titleQuery);
   if (smd) {
     return {
-      query,
+      query: titleQuery,
       url: smd,
       retailer: SMD_RETAILER_NAME,
       usedFallback: false,
+      altQuery,
+      altUrl,
+      // The second door for this piece: SMD's own page answers "no results" on a
+      // large share of the catalog (audit F2), and this is the signed fallback.
+      fallbackUrl: vsm,
+      fallbackRetailer: vsm ? VSM_RETAILER_NAME : undefined,
     };
   }
 
-  const musicnotes = builders.musicnotes(query);
+  if (vsm) {
+    return {
+      query: titleQuery,
+      url: vsm,
+      retailer: VSM_RETAILER_NAME,
+      usedFallback: true,
+      altQuery,
+      altUrl,
+      fallbackUrl: vsm,
+      fallbackRetailer: VSM_RETAILER_NAME,
+    };
+  }
+
+  const musicnotes = builders.musicnotes(titleQuery);
   if (musicnotes) {
     return {
-      query,
+      query: titleQuery,
       url: musicnotes,
       retailer: MUSICNOTES_RETAILER_NAME,
       usedFallback: true,
+      altQuery,
+      altUrl,
     };
   }
 
@@ -115,4 +182,22 @@ export function pieceAffiliateUrl(
   builders?: PieceAffiliateBuilders,
 ): string | null {
   return pieceAffiliateLink(title, composer, builders)?.url ?? null;
+}
+
+/** The composer-qualified SECOND-ATTEMPT URL for a piece, or null. */
+export function pieceAffiliateAltUrl(
+  title: string,
+  composer: string,
+  builders?: PieceAffiliateBuilders,
+): string | null {
+  return pieceAffiliateLink(title, composer, builders)?.altUrl ?? null;
+}
+
+/** The VSM fallback URL for a piece (`af=notesnap`), or null. */
+export function pieceAffiliateFallbackUrl(
+  title: string,
+  composer: string,
+  builders?: PieceAffiliateBuilders,
+): string | null {
+  return pieceAffiliateLink(title, composer, builders)?.fallbackUrl ?? null;
 }

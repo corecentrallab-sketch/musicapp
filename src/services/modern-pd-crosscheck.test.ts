@@ -174,9 +174,10 @@ describe("PD cross-check — OWNER 09-25: Lang Lang's Für Elise is OUR work", (
     expect(url.pathname).toBe(SMD_SEARCH_PATH);
     expect(url.searchParams.get("tid")).toBe(SMD_AFFILIATE_ID);
     expect(url.searchParams.get("affiliateId")).toBe(SMD_AFFILIATE_ID);
-    expect(url.searchParams.get("query")).toBe(
-      "Bagatelle in A Minor (Für Elise) Ludwig van Beethoven",
-    );
+    // TITLE ONLY (round-4 audit F2): the composer token is what pushed SMD's
+    // matcher to its own "no results" page on 11 of 30 sampled catalogue rows.
+    expect(url.searchParams.get("query")).toBe("Bagatelle in A Minor (Für Elise)");
+    expect(url.searchParams.get("query")).not.toContain("Beethoven");
   });
 
   test("the provider's own card title (`Fur Elise (Piano Version)`) maps the same work", () => {
