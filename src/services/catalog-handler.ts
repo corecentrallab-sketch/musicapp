@@ -70,7 +70,11 @@
  */
 import { sql } from "~/db";
 import { difficultyLabel } from "./daily-challenge-handler";
-import { pieceAffiliateUrl } from "./piece-affiliate";
+import {
+  pieceAffiliateAltUrl,
+  pieceAffiliateFallbackUrl,
+  pieceAffiliateUrl,
+} from "./piece-affiliate";
 import { lookupCatalogAlias, squashCatalogTerm } from "./catalog-search-terms";
 
 const CORS_HEADERS: Record<string, string> = {
@@ -248,7 +252,15 @@ export function serializePiece(row: PieceRow): Record<string, unknown> {
     // piece — including the ~85% with no score of our own, which is exactly where
     // "get the official sheet music" is the only thing we can honestly offer.
     // Null only when there is nothing to search for.
+    // TITLE-ONLY since round-4 audit F2 (11 of 30 sampled rows dead-ended on
+    // SMD's "no results" page with the composer in the query).
     affiliate_url: pieceAffiliateUrl(row.title, row.composer),
+    // The composer-qualified SECOND ATTEMPT — offered when the title-only SMD
+    // page comes back empty. Null when the composer adds nothing.
+    affiliate_url_alt: pieceAffiliateAltUrl(row.title, row.composer),
+    // The signed VSM fallback (always carries `af=notesnap`): the second retailer
+    // door for the same piece, and the CTA when SMD has nothing to search for.
+    affiliate_fallback_url: pieceAffiliateFallbackUrl(row.title, row.composer),
   };
 }
 

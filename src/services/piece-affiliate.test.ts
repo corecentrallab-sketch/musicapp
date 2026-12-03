@@ -12,8 +12,11 @@ import { describe, test, expect } from "bun:test";
 import {
   MUSICNOTES_RETAILER_NAME,
   SMD_RETAILER_NAME,
+  pieceAffiliateAltUrl,
+  pieceAffiliateFallbackUrl,
   pieceAffiliateLink,
   pieceAffiliateQuery,
+  pieceAffiliateTitleQuery,
   pieceAffiliateUrl,
 } from "./piece-affiliate";
 import {
@@ -22,6 +25,14 @@ import {
   MUSICNOTES_SEARCH_QUERY_PARAM,
   sheetMusicDirectSearchUrl,
 } from "./modern-retailer";
+import {
+  VSM_AFFILIATE_CODE,
+  VSM_RETAILER_NAME,
+  VSM_SEARCH_ORIGIN,
+  VSM_SEARCH_PATH,
+  auditVsmAffiliateUrl,
+  vsmSearchUrl,
+} from "./vsm-retailer";
 import {
   SMD_AFFILIATE_ID,
   SMD_SEARCH_PATH,
@@ -51,6 +62,11 @@ describe("pieceAffiliateQuery", () => {
     expect(pieceAffiliateQuery("", "")).toBe("");
     expect(pieceAffiliateQuery("   ", "")).toBe("");
   });
+
+  test("pieceAffiliateTitleQuery drops the composer (round-4 audit F2)", () => {
+    expect(pieceAffiliateTitleQuery("  Clair   de  Lune ")).toBe("Clair de Lune");
+    expect(pieceAffiliateTitleQuery("")).toBe("");
+  });
 });
 
 describe("pieceAffiliateLink (Sheet Music Direct primary)", () => {
@@ -62,12 +78,30 @@ describe("pieceAffiliateLink (Sheet Music Direct primary)", () => {
     expect(link!.url).toContain(
       `https://www.sheetmusicdirect.com${SMD_SEARCH_PATH}`,
     );
-    expect(link!.url).toContain(
-      `query=${encodeURIComponent("Für Elise Ludwig van Beethoven")}`,
-    );
+    // ROUND-4 AUDIT F2: the PRIMARY query is the TITLE ALONE. The composer token
+    // is what pushed SMD's matcher to its "no results" page on 11 of 30 sampled
+    // catalogue rows.
+    expect(link!.url).toContain(`query=${encodeURIComponent("Für Elise")}`);
+    expect(link!.url).not.toContain("Beethoven");
     expect(link!.url).toContain(`tid=${SMD_AFFILIATE_ID}`);
     expect(link!.url).toContain(`affiliateId=${SMD_AFFILIATE_ID}`);
     expect(auditSmdAffiliateUrl(link!.url).ok).toBe(true);
+  });
+
+  test("the composer-qualified search survives as the SECOND ATTEMPT", () => {
+    const link = pieceAffiliateLink("Für Elise", "Ludwig van Beethoven");
+    expect(link!.altQuery).toBe("Für Elise Ludwig van Beethoven");
+    expect(link!.altUrl).toContain(
+      `query=${encodeURIComponent("Für Elise Ludwig van Beethoven")}`,
+    );
+    expect(link!.altUrl).toContain(`tid=${SMD_AFFILIATE_ID}`);
+    expect(auditSmdAffiliateUrl(link!.altUrl!).ok).toBe(true);
+    expect(pieceAffiliateAltUrl("Für Elise", "Ludwig van Beethoven")).toBe(
+      link!.altUrl!,
+    );
+    // No composer -> there is no second attempt to offer.
+    expect(pieceAffiliateLink("Greensleeves", "")!.altUrl).toBeUndefined();
+    expect(pieceAffiliateAltUrl("Greensleeves", "   ")).toBeNull();
   });
 
   test("title-only piece (no composer) still builds an SMD link", () => {
@@ -82,7 +116,34 @@ describe("pieceAffiliateLink (Sheet Music Direct primary)", () => {
     expect(pieceAffiliateUrl("", "Anonymous")).toBeNull();
   });
 
-  test("musicnotes fallback is used only when the SMD builder fails", () => {
+  test("every piece carries the VSM fallback with af=notesnap (audit F1)", () => {
+    const link = pieceAffiliateLink("Für Elise", "Ludwig van Beethoven");
+    expect(link!.fallbackRetailer).toBe(VSM_RETAILER_NAME);
+    expect(link!.fallbackUrl).toBe(vsmSearchUrl("Für Elise")!);
+    expect(link!.fallbackUrl).toContain(`af=${VSM_AFFILIATE_CODE}`);
+    expect(link!.fallbackUrl).toContain(
+      `${VSM_SEARCH_ORIGIN}${VSM_SEARCH_PATH}?q=${encodeURIComponent("Für Elise")}`,
+    );
+    expect(auditVsmAffiliateUrl(link!.fallbackUrl!).ok).toBe(true);
+    expect(pieceAffiliateFallbackUrl("Für Elise", "Ludwig van Beethoven")).toBe(
+      link!.fallbackUrl!,
+    );
+  });
+
+  test("SMD builder fails -> VSM (af=notesnap) becomes the CTA", () => {
+    const link = pieceAffiliateLink("Any Piece", "Any Composer", {
+      sheetMusicDirect: () => undefined,
+      musicnotes: () => undefined,
+      vsm: vsmSearchUrl,
+    });
+    expect(link).not.toBeNull();
+    expect(link!.usedFallback).toBe(true);
+    expect(link!.retailer).toBe(VSM_RETAILER_NAME);
+    expect(auditVsmAffiliateUrl(link!.url).ok).toBe(true);
+    expect(link!.url).toContain("af=notesnap");
+  });
+
+  test("musicnotes fallback is used only when the SMD and VSM builders fail", () => {
     const link = pieceAffiliateLink("Any Piece", "Any Composer", {
       sheetMusicDirect: () => undefined,
       // A stand-in for the injected backup builder — deliberately the live shape
@@ -90,6 +151,7 @@ describe("pieceAffiliateLink (Sheet Music Direct primary)", () => {
       // `affiliate-url-contract.test.ts` and owner bug 09-25).
       musicnotes: () =>
         `${MUSICNOTES_SEARCH_ORIGIN}${MUSICNOTES_SEARCH_PATH}?${MUSICNOTES_SEARCH_QUERY_PARAM}=Any`,
+      vsm: () => undefined,
     });
     expect(link).not.toBeNull();
     expect(link!.usedFallback).toBe(true);
@@ -97,10 +159,11 @@ describe("pieceAffiliateLink (Sheet Music Direct primary)", () => {
     expect(link!.url).toContain("musicnotes.com");
   });
 
-  test("both builders failing -> null", () => {
+  test("all builders failing -> null", () => {
     const link = pieceAffiliateLink("Any Piece", "Any Composer", {
       sheetMusicDirect: () => undefined,
       musicnotes: () => undefined,
+      vsm: () => undefined,
     });
     expect(link).toBeNull();
   });
