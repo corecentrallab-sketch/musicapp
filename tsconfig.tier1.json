@@ -234,6 +234,8 @@
     "scripts/v471PlanPrices.test.ts",
     "scripts/v471SettingsFit.test.ts",
     "scripts/v471bMoneyCta.test.ts",
+    "src/services/vsmFallbackDoor.ts",
+    "scripts/vsmFallbackDoor.test.ts",
     "scripts/v471bShareLink.test.ts",
     "src/services/analytics.ts",
     "src/services/v472AnalyticsContract.ts",
