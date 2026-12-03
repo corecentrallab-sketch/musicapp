@@ -354,6 +354,25 @@ export const LibraryScreen: React.FC = () => {
         ) : (
           <Text style={[styles.badge, styles.badgeSoon]}>Soon</Text>
         )}
+        {/* THE VISIBLE ROW MENU. The same menu has always been on this row via
+            onLongPress, which nothing on screen announced — the owner tested vc67
+            and reported delete missing. This trailing trigger opens the very same
+            showItemMenu (Rename / Send to cloud / Share / Delete), so the menu is
+            discoverable by tap; the long-press stays as the second way in. It is
+            a 44 pt target, drawn in the spec's control token (#6F7A92). */}
+        <Pressable
+          style={({ pressed }) => [styles.rowMenu, pressed && styles.rowMenuPressed]}
+          onPress={() => showItemMenu(item)}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`Options for ${item.title}: rename, share or delete`}
+        >
+          <Ionicons
+            name="ellipsis-horizontal"
+            size={20}
+            color={colors.border.control}
+          />
+        </Pressable>
       </Pressable>
     ),
     [abcTexts, openItem, showItemMenu]
@@ -502,6 +521,20 @@ const baseStyles = StyleSheet.create({
   rowDate: {
     color: colors.text.secondary,
     fontSize: 12,
+  },
+  /* The visible row-menu trigger: a 44 pt target at the trailing edge, drawn in
+     the design system's control token (#6F7A92, 4.31:1 — the colour the spec
+     reserves for anything tappable). Press feedback is the spec's tint, not a
+     new colour. */
+  rowMenu: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowMenuPressed: {
+    backgroundColor: colors.bg.surfaceTinted,
   },
   /* "Soon" badge for a row whose format has no viewer yet — the honest stand-in
      for a chevron that promised an open the tap cannot deliver (same badge
