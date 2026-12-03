@@ -136,7 +136,10 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
 
   const openInAppPurchase = useCallback((url: string | null | undefined) => {
     const trimmed = typeof url === 'string' ? url.trim() : '';
-    if (!trimmed) return; // never open an empty page
+    // An empty URL is NEVER a silent no-op (F6, vc66 C7): the tap still opens the
+    // shell, which shows the disconnected notice and says there was no page to
+    // load. Returning here was the second half of the owner's dead tap — a button
+    // that did nothing at all, with no way to tell it from a broken one.
     setPurchaseWebUrl(trimmed);
   }, []);
 
@@ -688,7 +691,9 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
           action, opened as a full-screen Modal over this page
           (src/components/PurchaseWebView.tsx — BACK returns to the piece page,
           never out of the app). */}
-      {purchaseWebUrl && (
+      {/* `!== null` rather than truthiness: an empty URL still opens the shell,
+          on its disconnected notice (F6). */}
+      {purchaseWebUrl !== null && (
         <PurchaseWebView
           url={purchaseWebUrl}
           title={`${piece.title} — official sheet music`}

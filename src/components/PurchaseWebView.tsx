@@ -24,21 +24,76 @@
  * It hosts nothing: the URL is one the backend supplied for the user's own
  * recognition and it is opened only on an explicit tap.
  *
- * A failed load is not a blank page (bundle C.4, owner 10-02). Retailers do
- * bot-check and networks do drop: the shell keeps its header (so the user is never
- * stranded) and, on a WebView error, says so and offers a real RETRY — the page is
- * re-mounted with a new key, which is what actually reloads it. There is
- * deliberately NO "open in the browser" escape: the whole point of this shell is
- * that a purchase route never leaves NoteSnap, and that promise is guarded by
- * src/services/purchaseCta.ts (`noPurchaseActionLeavesTheApp`).
+ * A failed load is not a blank page (bundle C.4, owner 10-02; F6/vc66 C7
+ * 2026-12-01). Retailers do bot-check and networks do drop: the shell keeps its
+ * header (so the user is never stranded) and shows the ONE shared
+ * DisconnectedNotice — the owner's own wording, plus a real RETRY (the page is
+ * re-mounted with a new key, which is what actually reloads it).
+ *
+ * THREE ways a load fails, all of them now visible — before this, only the first
+ * one was:
+ *   1. `onError` — the WebView reports the failure itself;
+ *   2. `onHttpError` — the retailer answered with an error status, which does NOT
+ *      come through `onError`;
+ *   3. THE LOAD THAT NEVER REPORTS ANYTHING (the owner's dead tap): offline, the
+ *      page can sit blank forever without an error callback. `onLoadStart` arms a
+ *      ~12 s timer and `onLoadEnd` clears it, so a load that neither finishes nor
+ *      errors still ends in the notice instead of a header over an empty body.
+ *
+ * An empty URL is no longer a silent no-op either: `null` closes the shell, and
+ * an empty string opens it on the notice (with the reason, and no retry button,
+ * because there is no page to retry).
+ *
+ * There is deliberately NO "open in the browser" escape: the whole point of this
+ * shell is that a purchase route never leaves NoteSnap, and that promise is
+ * guarded by src/services/purchaseCta.ts (`noPurchaseActionLeavesTheApp`).
  */
 import { useThemedStyles } from '../services/themeStore';
 import React from 'react';
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { DisconnectedNotice } from './DisconnectedNotice';
+
+/**
+ * ~12 s: long enough for a slow-but-working retailer page, short enough that an
+ * offline tap is never a header over an empty body.
+ */
+export const PURCHASE_LOAD_TIMEOUT_MS = 12000;
+
+/** The technical line shown when the shell is opened with no page to load. */
+export const NO_RETAILER_PAGE_DETAIL =
+  'No retailer page was supplied for this piece, so there was nothing to open.';
+
+/** The parts of a react-native-webview error event that are worth showing. */
+interface WebViewFailure {
+  description?: string;
+  code?: number;
+  statusCode?: number;
+  url?: string;
+}
+
+/** One honest technical line for the notice's "Error details" reveal. */
+function describeFailure(event: WebViewFailure | undefined): string {
+  if (!event) return 'The retailer page could not be loaded.';
+  const parts: string[] = [];
+  if (event.description) parts.push(event.description);
+  if (typeof event.statusCode === 'number' && event.statusCode > 0) {
+    parts.push(`HTTP ${event.statusCode}`);
+  }
+  if (typeof event.code === 'number' && event.code !== 0) {
+    parts.push(`code ${event.code}`);
+  }
+  if (event.url) parts.push(event.url);
+  return parts.length > 0
+    ? parts.join(' · ')
+    : 'The retailer page could not be loaded.';
+}
 
 interface PurchaseWebViewProps {
-  /** The retailer URL to open. Null closes the shell entirely. */
+  /**
+   * The retailer URL to open. `null` closes the shell entirely; an empty string
+   * opens it on the disconnected notice (never a silent no-op).
+   */
   url: string | null;
   /** Header line — the piece the user is buying sheet music for. */
   title: string;
@@ -50,12 +105,66 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
   title,
   onClose,
 }) => {
-  const { styles, theme } = useThemedStyles(baseStyles);
+  const { styles } = useThemedStyles(baseStyles);
   // The retry counter is the WebView's `key`: bumping it re-mounts the page, which
   // is the only way to make a WebView that failed to load try again.
   const [attempt, setAttempt] = React.useState(0);
-  const [failed, setFailed] = React.useState(false);
-  if (!url) return null;
+  // The technical line behind the notice's reveal; null = the page is fine.
+  const [failure, setFailure] = React.useState<string | null>(null);
+  const loadTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearLoadTimer = React.useCallback(() => {
+    if (loadTimer.current !== null) {
+      clearTimeout(loadTimer.current);
+      loadTimer.current = null;
+    }
+  }, []);
+
+  // A timer left armed after the shell closes would set state on a dead tree.
+  React.useEffect(() => clearLoadTimer, [clearLoadTimer]);
+
+  const retry = React.useCallback(() => {
+    clearLoadTimer();
+    setFailure(null);
+    setAttempt((n) => n + 1);
+  }, [clearLoadTimer]);
+
+  if (url === null) return null;
+  const hasPage = url.trim().length > 0;
+
+  // Mounted in both arms, so the user is never stranded on either.
+  const header = (
+    <View style={styles.header}>
+      <TouchableOpacity style={styles.back} onPress={onClose}>
+        <Text style={styles.backText}>← Back to NoteSnap</Text>
+      </TouchableOpacity>
+      <Text style={styles.title} numberOfLines={1}>
+        {title}
+      </Text>
+    </View>
+  );
+
+  // Opened with nothing to open: say so, on the same notice, instead of showing
+  // a blank body. No retry — there is no page to try again.
+  if (!hasPage) {
+    return (
+      <Modal
+        visible
+        animationType="slide"
+        presentationStyle="fullScreen"
+        transparent={false}
+        onRequestClose={onClose}
+      >
+        <View style={styles.container}>
+          {header}
+          <View style={styles.noticeSlot}>
+            <DisconnectedNotice detail={NO_RETAILER_PAGE_DETAIL} />
+          </View>
+        </View>
+      </Modal>
+    );
+  }
+
   return (
     <Modal
       visible
@@ -65,40 +174,38 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
       onRequestClose={onClose}
     >
       <View style={styles.container}>
-        <View style={styles.header}>
-          <TouchableOpacity style={styles.back} onPress={onClose}>
-            <Text style={styles.backText}>← Back to NoteSnap</Text>
-          </TouchableOpacity>
-          <Text style={styles.title} numberOfLines={1}>
-            {title}
-          </Text>
-        </View>
-        {failed && (
-          <View style={styles.errorBar}>
-            <Text style={styles.errorText}>
-              This page didn't load. Your connection may be down, or the retailer
-              is blocking this request.
-            </Text>
-            <TouchableOpacity
-              style={styles.retryBtn}
-              onPress={() => {
-                setFailed(false);
-                setAttempt((n) => n + 1);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Try loading the retailer page again"
-            >
-              <Text style={styles.retryText}>Try again</Text>
-            </TouchableOpacity>
+        {header}
+        {failure !== null && (
+          <View style={styles.noticeSlot}>
+            <DisconnectedNotice detail={failure} onRetry={retry} />
           </View>
         )}
         <WebView
           key={attempt}
           source={{ uri: url }}
-          style={styles.webview}
+          style={failure !== null ? styles.webviewHidden : styles.webview}
           javaScriptEnabled
           domStorageEnabled
-          onError={() => setFailed(true)}
+          onLoadStart={() => {
+            clearLoadTimer();
+            loadTimer.current = setTimeout(() => {
+              loadTimer.current = null;
+              setFailure(
+                `The retailer page did not finish loading within ${
+                  PURCHASE_LOAD_TIMEOUT_MS / 1000
+                } seconds.`,
+              );
+            }, PURCHASE_LOAD_TIMEOUT_MS);
+          }}
+          onLoadEnd={clearLoadTimer}
+          onError={(e) => {
+            clearLoadTimer();
+            setFailure(describeFailure(e.nativeEvent));
+          }}
+          onHttpError={(e) => {
+            clearLoadTimer();
+            setFailure(describeFailure(e.nativeEvent));
+          }}
         />
       </View>
     </Modal>
@@ -118,28 +225,11 @@ const baseStyles = StyleSheet.create({
   back: { marginRight: 12 },
   backText: { color: '#e94560', fontSize: 15, fontWeight: '700' },
   title: { color: '#ffffff', fontSize: 15, fontWeight: '700', flex: 1 },
-  // A failed load: an honest line + a real retry, under the header (C.4).
-  errorBar: {
-    backgroundColor: '#1a1a2e',
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#0f3460',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  errorText: { color: '#a0a0b8', fontSize: 13, lineHeight: 19 },
-  retryBtn: {
-    marginTop: 10,
-    alignSelf: 'flex-start',
-    backgroundColor: '#0f3460',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#e94560',
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-  },
-  retryText: { color: '#ffffff', fontSize: 14, fontWeight: '700' },
+  // The shared notice takes the body it is standing in for.
+  noticeSlot: { flex: 1, paddingHorizontal: 16, paddingTop: 16 },
   webview: { flex: 1 },
+  // Kept mounted (the `key` retry lives on it) but out of the way of the notice.
+  webviewHidden: { display: 'none' },
 });
 
 export default PurchaseWebView;
