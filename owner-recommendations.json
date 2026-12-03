@@ -123,9 +123,10 @@
     "title": "Offline/error message: NoteSnap wording + a technical-error button (gif REJECTED 12-01)",
     "owner_words": "Change this message to something like a waving Notesnap emoji or 'Notesnap is disconnected from the internet / to get the best from Notesnap connect to the internet'. Put an error button at bottom of the page... that shows the technical error.",
     "source": "v66 C7",
-    "status": "OPEN",
-    "last_tested_build": "v66",
-    "notes": "DECIDED 12-01 (owner asked for the lead's recommendation and accepted it): WORDING ONLY, no gif. The offline screen is a dead end - the user needs what happened and what to do next, and motion does not help. R15 means every error surface gets the same treatment, so a gif would mean an animated asset on all of them at every density, on the launch-critical path where the tab engine is the real dependency. A gif can be revisited AFTER launch, on the offline screen only.\nCOPY (locked): [existing NoteSnap icon mark, static, small] / 'NoteSnap is disconnected from the internet' / 'To get the best from NoteSnap, connect to the internet.' / a small 'Error details' reveal at the bottom.\nThe bottom reveal is ONE shared component with R15 and R23 - build all three as one piece of work."
+    "status": "FIXED_UNPROVEN",
+    "last_tested_build": "v67",
+    "notes": "DECIDED 12-01 (owner asked for the lead's recommendation and accepted it): WORDING ONLY, no gif. The offline screen is a dead end - the user needs what happened and what to do next, and motion does not help. R15 means every error surface gets the same treatment, so a gif would mean an animated asset on all of them at every density, on the launch-critical path where the tab engine is the real dependency. A gif can be revisited AFTER launch, on the offline screen only.\nCOPY (locked): [existing NoteSnap icon mark, static, small] / 'NoteSnap is disconnected from the internet' / 'To get the best from NoteSnap, connect to the internet.' / a small 'Error details' reveal at the bottom.\nThe bottom reveal is ONE shared component with R15 and R23 - build all three as one piece of work.\n\nBUILT 12-03, merged as 458de17 (PR #261, squash) - src/components/DisconnectedNotice.tsx, locked copy verbatim, no gif. Wired into PurchaseWebView (the one shell behind the family page, piece page, History and Find-a-Piece) with onHttpError added and a ~12 s onLoadStart/onLoadEnd timer for the load that never errors; PieceDetailScreen no longer returns silently on an empty URL. Lead re-ran the full test:tier1 chain: EXIT=0, last suite RowMenu passed. NOT COVERED: ModernSongInterstitial.tsx:204 mounts its own WebView with no error handling, so the modern-song retailer tap is STILL blank offline - the primary money path. Follow-up delegation running 12-03. STILL UNPROVEN ON A DEVICE: the airplane-mode tap on each surface. v68 step must ask for it.",
+    "shouldSee": "Turn airplane mode ON. Open any piece and tap the retailer button (or 'Get the official sheet music'). Do NOT wait long: within about 12 seconds the dark page is replaced by a light panel with the NoteSnap mark, 'NoteSnap is disconnected from the internet', 'To get the best from NoteSnap, connect to the internet.', and a small 'Error details' at the bottom. Tap 'Error details' - one technical line appears. No gif. Same on the family page, History and Find-a-Piece. MODERN-SONG PATH IS NOT COVERED BY THIS BUILD - do not report it as failed, it is a separate fix."
   },
   {
     "id": "R15",
@@ -133,7 +134,8 @@
     "owner_words": "All error pages should state there is an error but also have a message from the Notesnap app to the user... and have a small box at the bottom of the page where the user can click into to locate the technical information.",
     "source": "v66 D6 NB",
     "status": "OPEN",
-    "last_tested_build": "v66"
+    "last_tested_build": "v66",
+    "notes": "PARTIAL as of 458de17 (12-03): the shared component exists - src/components/DisconnectedNotice.tsx, exactly the R14 copy with the 'Error details' reveal - and is wired into the four retailer surfaces via PurchaseWebView plus PieceDetailScreen. WHAT REMAINS: the other error surfaces still do not use it. Sweep every error/dead-end page and put the same component on it - recognition failure, tuner, the practice/record screen (see R23), score load failure, offline start. One component, no per-screen wording. Do NOT re-invent the copy per screen; import it."
   },
   {
     "id": "R16",
@@ -211,7 +213,7 @@
     "source": "v65 screenshot uploads/v65-device-result.png + v66 C7",
     "status": "OPEN",
     "last_tested_build": "v65",
-    "notes": "Logged as N10 in OPEN-ITEMS but left out of this spine until 12-01 - the exact gap the spine exists to prevent. Same one-tap-reveal work as R14/R15; do them together."
+    "notes": "Logged as N10 in OPEN-ITEMS but left out of this spine until 12-01 - the exact gap the spine exists to prevent. Same one-tap-reveal work as R14/R15; do them together.\n\nSTILL OPEN as of 458de17 (12-03). DisconnectedNotice now provides the one-tap 'Error details' reveal this needs, so the work is APPLYING it, not building it: the Record-your-practice screen must stop showing the timings block (total/upload/unpack/pitch/build/draw, the server line, the decoder-probe explanation and the 'Run the 3-minute decoder test' button) permanently. Move the lot behind 'Error details'. The owner has now complained about this twice (v65 screenshot, v66 C7) - it is on a launch surface."
   },
   {
     "id": "R24",
