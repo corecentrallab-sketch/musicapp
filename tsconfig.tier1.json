@@ -311,6 +311,7 @@
     "scripts/designTokenMigration.test.ts",
     "src/services/landscapeLayout.ts",
     "scripts/r24Orientation.test.ts",
-    "scripts/scoreReaderOrientation.test.ts"
+    "scripts/scoreReaderOrientation.test.ts",
+    "scripts/libraryRowMenuTrigger.test.ts"
   ]
 }
