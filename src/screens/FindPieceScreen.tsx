@@ -1101,6 +1101,7 @@ export const FindPieceScreen: React.FC<FindPieceScreenProps> = ({
             ? `Official sheet music · ${external.query}`
             : 'Official sheet music'
         }
+        searchQuery={external.query}
         onClose={handleCloseRetailer}
       />
     </View>

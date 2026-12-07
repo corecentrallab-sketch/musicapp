@@ -561,6 +561,7 @@ export const RecognitionResultView: React.FC<RecognitionResultViewProps> = ({
           <PurchaseWebView
             url={purchaseWebUrl}
             title={`${topMatch.title} — official sheet music`}
+            searchQuery={topMatch.title}
             onClose={() => setPurchaseWebUrl(null)}
           />
         )}

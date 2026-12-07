@@ -44,6 +44,24 @@
  * an empty string opens it on the notice (with the reason, and no retry button,
  * because there is no page to retry).
  *
+ * ── vc69 FIX A: THE SHELL MAY NOT CLAIM THE INTERNET IS DOWN ───────────────
+ * The owner (vc68 steps 7 / 9 / 15-NB) saw "NoteSnap is disconnected from the
+ * internet" on an ONLINE phone from seven money-path taps, and all seven arrive
+ * HERE: the result page's CTA, the scan no-match card's two retailer links, and
+ * the five Home family cards. This file was the path — both failure branches
+ * rendered `<DisconnectedNotice detail={…} />` with no title and no body, so the
+ * headline the user reads was the component's DEFAULT, which is the locked
+ * offline sentence. A load failure, a ~12 s timeout and an empty address are not
+ * the internet being down, and the shell cannot pretend to know that they are.
+ *
+ * So the copy is now DECIDED, not defaulted: `errorSurfaces.retailerNotice()`
+ * prints the locked offline sentence only when the app's own reachability check
+ * (services/startupConnectivity — any answer counts as online, a check that
+ * cannot run fails OPEN) got no answer at all. Everything else prints this
+ * surface's own line, and the panel keeps a real route to a buyer: a real retry,
+ * and the OTHER retailer's search for the same piece (`searchQuery`), built by
+ * the two builders the app already probes and opened in this same shell.
+ *
  * There is deliberately NO "open in the browser" escape: the whole point of this
  * shell is that a purchase route never leaves NoteSnap, and that promise is
  * guarded by src/services/purchaseCta.ts (`noPurchaseActionLeavesTheApp`).
@@ -53,6 +71,10 @@ import React from 'react';
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { DisconnectedNotice } from './DisconnectedNotice';
+import { alternateRetailerUrl, retailerNotice } from '../services/errorSurfaces';
+import { probeStartupReachability } from '../services/startupConnectivity';
+import { getApiBaseUrl } from '../services/api';
+import { AFFILIATE_DISCLOSURE } from '../services/v471bMoneyCta';
 
 /**
  * ~12 s: long enough for a slow-but-working retailer page, short enough that an
@@ -97,12 +119,26 @@ interface PurchaseWebViewProps {
   url: string | null;
   /** Header line — the piece the user is buying sheet music for. */
   title: string;
+  /**
+   * The words to search the OTHER retailer for when this store page fails. The
+   * second door inside the failure panel; omitted = no second door (the panel
+   * still offers a real retry and the header's way back).
+   */
+  searchQuery?: string;
+  /**
+   * THE CONNECTIVITY SIGNAL, injected so the gate can drive it: resolves true
+   * only when the device is genuinely offline. Defaults to the app's own
+   * reachability check, which counts ANY answer as online and fails OPEN.
+   */
+  probeOffline?: () => Promise<boolean>;
   onClose: () => void;
 }
 
 export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
   url,
   title,
+  searchQuery,
+  probeOffline,
   onClose,
 }) => {
   const { styles } = useThemedStyles(baseStyles);
@@ -111,6 +147,10 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
   const [attempt, setAttempt] = React.useState(0);
   // The technical line behind the notice's reveal; null = the page is fine.
   const [failure, setFailure] = React.useState<string | null>(null);
+  // vc69 fix A: TRUE only when a reachability check got no answer at all.
+  const [offline, setOffline] = React.useState(false);
+  // The second door, once the user taps it — opened in this same shell.
+  const [alternate, setAlternate] = React.useState<string | null>(null);
   const loadTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearLoadTimer = React.useCallback(() => {
@@ -123,14 +163,64 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
   // A timer left armed after the shell closes would set state on a dead tree.
   React.useEffect(() => clearLoadTimer, [clearLoadTimer]);
 
+  const hasPage = typeof url === 'string' && url.trim().length > 0;
+  const activeUrl = alternate ?? url;
+
+  /**
+   * ASK, DO NOT ASSUME. Any answer from the check (200, 404, even a 500) means
+   * the phone reached something and the answer is "not offline"; only a request
+   * that threw counts. A check that cannot run at all fails OPEN, so a missing
+   * signal can never manufacture a disconnection claim.
+   */
+  const askOffline = React.useCallback(async (): Promise<boolean> => {
+    try {
+      if (typeof probeOffline === 'function') {
+        return (await probeOffline()) === true;
+      }
+      const probe = await probeStartupReachability(getApiBaseUrl(), (u, init) =>
+        fetch(u, init),
+      );
+      return probe.online === false;
+    } catch {
+      return false;
+    }
+  }, [probeOffline]);
+
+  // The shell opened with nothing to open: ask once whether that is because the
+  // device is offline, rather than deciding it from an empty string.
+  React.useEffect(() => {
+    if (hasPage) return undefined;
+    let live = true;
+    void askOffline().then((answer) => {
+      if (live && answer === true) setOffline(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [hasPage, askOffline]);
+
   const retry = React.useCallback(() => {
     clearLoadTimer();
     setFailure(null);
+    setOffline(false);
+    setAlternate(null);
     setAttempt((n) => n + 1);
   }, [clearLoadTimer]);
 
+  /** Record a failure, then ask whether the phone is genuinely offline. */
+  const fail = React.useCallback(
+    (detail: string) => {
+      clearLoadTimer();
+      setFailure(detail);
+      setOffline(false);
+      void askOffline().then((answer) => {
+        if (answer === true) setOffline(true);
+      });
+    },
+    [askOffline, clearLoadTimer],
+  );
+
   if (url === null) return null;
-  const hasPage = url.trim().length > 0;
 
   // Mounted in both arms, so the user is never stranded on either.
   const header = (
@@ -141,6 +231,38 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
       <Text style={styles.title} numberOfLines={1}>
         {title}
       </Text>
+    </View>
+  );
+
+  // THE ONE DECISION for both branches. `offline` is only ever true when the
+  // check got no answer, so the locked sentence can no longer appear for a load
+  // failure, a timeout, or an address we could not build.
+  const notice = retailerNotice(hasPage ? 'load-failed' : 'no-address', {
+    offline,
+    detail: hasPage ? failure : NO_RETAILER_PAGE_DETAIL,
+  });
+  const secondDoor = alternateRetailerUrl(activeUrl, searchQuery);
+
+  const panel = (
+    <View style={styles.noticeSlot}>
+      <DisconnectedNotice
+        title={notice.title ?? undefined}
+        body={notice.body ?? undefined}
+        detail={notice.detail ?? undefined}
+        onRetry={hasPage ? retry : undefined}
+        secondaryLabel={secondDoor ? secondDoor.label : undefined}
+        onSecondary={
+          secondDoor
+            ? () => {
+                setFailure(null);
+                setOffline(false);
+                setAlternate(secondDoor.url);
+                setAttempt((n) => n + 1);
+              }
+            : undefined
+        }
+      />
+      {secondDoor ? <Text style={styles.disclosure}>{AFFILIATE_DISCLOSURE}</Text> : null}
     </View>
   );
 
@@ -157,9 +279,7 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
       >
         <View style={styles.container}>
           {header}
-          <View style={styles.noticeSlot}>
-            <DisconnectedNotice detail={NO_RETAILER_PAGE_DETAIL} />
-          </View>
+          {panel}
         </View>
       </Modal>
     );
@@ -175,14 +295,10 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
     >
       <View style={styles.container}>
         {header}
-        {failure !== null && (
-          <View style={styles.noticeSlot}>
-            <DisconnectedNotice detail={failure} onRetry={retry} />
-          </View>
-        )}
+        {failure !== null && panel}
         <WebView
           key={attempt}
-          source={{ uri: url }}
+          source={{ uri: activeUrl ?? '' }}
           style={failure !== null ? styles.webviewHidden : styles.webview}
           javaScriptEnabled
           domStorageEnabled
@@ -190,7 +306,7 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
             clearLoadTimer();
             loadTimer.current = setTimeout(() => {
               loadTimer.current = null;
-              setFailure(
+              fail(
                 `The retailer page did not finish loading within ${
                   PURCHASE_LOAD_TIMEOUT_MS / 1000
                 } seconds.`,
@@ -199,12 +315,10 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
           }}
           onLoadEnd={clearLoadTimer}
           onError={(e) => {
-            clearLoadTimer();
-            setFailure(describeFailure(e.nativeEvent));
+            fail(describeFailure(e.nativeEvent));
           }}
           onHttpError={(e) => {
-            clearLoadTimer();
-            setFailure(describeFailure(e.nativeEvent));
+            fail(describeFailure(e.nativeEvent));
           }}
         />
       </View>
@@ -227,6 +341,14 @@ const baseStyles = StyleSheet.create({
   title: { color: '#ffffff', fontSize: 15, fontWeight: '700', flex: 1 },
   // The shared notice takes the body it is standing in for.
   noticeSlot: { flex: 1, paddingHorizontal: 16, paddingTop: 16 },
+  // The affiliate disclosure for the second door, OUTSIDE its tap target.
+  disclosure: {
+    color: '#6F7A92',
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 12,
+    textAlign: 'center',
+  },
   webview: { flex: 1 },
   // Kept mounted (the `key` retry lives on it) but out of the way of the notice.
   webviewHidden: { display: 'none' },
