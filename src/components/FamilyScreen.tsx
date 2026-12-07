@@ -236,6 +236,7 @@ export const FamilyScreen: React.FC<FamilyScreenProps> = ({
       <PurchaseWebView
         url={retailerUrl}
         title={`Official sheet music · ${model.title}`}
+        searchQuery={entry.q}
         onClose={handleCloseRetailer}
       />
     </View>

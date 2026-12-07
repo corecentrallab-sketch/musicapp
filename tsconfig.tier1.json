@@ -314,6 +314,7 @@
     "src/services/errorSurfaces.ts",
     "src/services/startupConnectivity.ts",
     "scripts/r15ErrorSurfaces.test.ts",
+    "scripts/vc69FixAOfflineClaim.test.ts",
     "src/services/landscapeLayout.ts",
     "scripts/r24Orientation.test.ts",
     "scripts/scoreReaderOrientation.test.ts",
