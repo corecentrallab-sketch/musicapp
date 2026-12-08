@@ -55,7 +55,15 @@ import {
   readerLeaveOutcome,
   readerSavePlan,
 } from '../src/services/readerKeyControl';
-import { countAbcBars, transposedCopyTitle } from '../src/services/transposedScore';
+import {
+  countAbcBars,
+  SAMPLE_EXCERPT_MAX_BARS,
+  transposedCopyTitle,
+} from '../src/services/transposedScore';
+import {
+  WHOLE_WORK_NOTE_EXCERPT,
+  wholeWorkNote,
+} from '../src/services/scoreCompleteness';
 import {
   READER_EDITOR_PATH,
   READER_KEY_CONTROL_MODULE_PATH,
@@ -160,6 +168,32 @@ const LONG_ABC =
   'g a b c | d e f g | a b c d | e f g a | b c d e | f g a b |\n' +
   'c d e f | g a b c | d e f g | a b c d | e f g a | b c d e |]\n';
 const LONG_BARS = countAbcBars(LONG_ABC);
+
+/** An EXCERPT the way the app itself defines one: no more than its own excerpt limit. */
+const SHORT_ABC =
+  'X:1\nT:Anvil Chorus\nM:4/4\nL:1/4\nK:G\n' + 'G A B c | d e f g | a b c d |]\n';
+const SHORT_BARS = countAbcBars(SHORT_ABC);
+
+/** The owner's whole-work line, verbatim — the words no re-wording may drift. */
+const OWNER_WHOLE_WORK_LINE = 'The whole piece, every bar — scroll to the end.';
+
+/**
+ * THE CLAIM, DERIVED (vc69 B/C, S1+S8). #273 moved the whole-work line out of the
+ * screen and into `scoreCompleteness.ts`, where it is decided by the score's own
+ * bar count. So the guard cannot read the screen for the words any more: it asks
+ * the derivation itself. A complete score must yield the owner's exact words; an
+ * excerpt must NOT — that is the self-contradiction the owner's vc68 screenshots
+ * caught — and a score with nothing readable makes no claim at all. The note
+ * function is injected so a hard-coded caption (the old defect) fails right here.
+ */
+function wholeWorkClaimIsDerived(note: (abc: unknown) => string | null): boolean {
+  return (
+    note(LONG_ABC) === OWNER_WHOLE_WORK_LINE &&
+    note(SHORT_ABC) === WHOLE_WORK_NOTE_EXCERPT &&
+    note(SHORT_ABC) !== OWNER_WHOLE_WORK_LINE &&
+    note('') === null
+  );
+}
 
 console.log('\nuxr1 step 3 — the render chain: a reported height reaches the band');
 assert(
@@ -357,11 +391,39 @@ assertEq(
   true,
   'and a spent stepper is explained, not left as a dead button',
 );
+assert(
+  SHORT_BARS > 0 && SHORT_BARS <= SAMPLE_EXCERPT_MAX_BARS,
+  `the second fixture really is an excerpt by the app's own limit (${SHORT_BARS} bars of ${SAMPLE_EXCERPT_MAX_BARS})`,
+);
 assertEq(
-  SCREEN.indexOf('READER_WHOLE_WORK_NOTE') >= 0 &&
-    SCREEN.indexOf('The whole piece, every bar — scroll to the end.') >= 0,
+  wholeWorkNote(LONG_ABC),
+  OWNER_WHOLE_WORK_LINE,
+  'a COMPLETE score yields the owner’s whole-work line, word for word',
+);
+assertEq(
+  wholeWorkNote(SHORT_ABC),
+  WHOLE_WORK_NOTE_EXCERPT,
+  'an EXCERPT yields the excerpt line — the same bars that make the badge say “Sample”',
+);
+assert(
+  wholeWorkNote(SHORT_ABC) !== OWNER_WHOLE_WORK_LINE,
+  'and an excerpt never carries the whole-work words (the vc68 S1 self-contradiction)',
+);
+assertEq(
+  wholeWorkNote(''),
+  null,
+  'a score with no readable bars makes no whole-work claim at all',
+);
+assertEq(
+  wholeWorkClaimIsDerived(wholeWorkNote),
   true,
-  'the whole-work line survives this batch untouched',
+  'THE FIX: the whole-work line is DERIVED from the score’s own bar count, and the screen keeps no copy of the words',
+);
+assertEq(
+  SCREEN.indexOf('wholeWorkNote(abc)') >= 0 &&
+    SCREEN.indexOf(OWNER_WHOLE_WORK_LINE) < 0,
+  true,
+  'the reader prints the derived line and hard-codes no whole-work words of its own',
 );
 assertEq(
   SCREEN.indexOf('Reading, transposing, saving and sharing are free through launch.') >= 0,
@@ -462,6 +524,22 @@ probe('the guard leaves without ever asking', screenWithoutTheDecision, SCREEN, 
 const screenWithoutTheLeave = mutate(SCREEN, 'allowLeaveRef.current = true;', '');
 probe('the decided leave can never pop the route (an inescapable reader)', screenWithoutTheLeave, SCREEN, () =>
   readerGuardsTheBackOut(screenWithoutTheLeave),
+);
+// S1 — the caption is hard-coded: an excerpt claims the whole piece (the vc68 bug).
+const hardCodedWholeWorkNote = (_abc: unknown): string | null => OWNER_WHOLE_WORK_LINE;
+probe('the whole-work line is hard-coded, so an excerpt claims the whole piece', 'hard-coded', 'derived', () =>
+  wholeWorkClaimIsDerived(hardCodedWholeWorkNote),
+);
+// S1 — the line never reaches a complete score: the owner's words are lost.
+const neverTheWholeWorkNote = (_abc: unknown): string | null => WHOLE_WORK_NOTE_EXCERPT;
+probe('the owner’s whole-work line is never printed, even for a complete score', 'excerpt-only', 'derived', () =>
+  wholeWorkClaimIsDerived(neverTheWholeWorkNote),
+);
+// S8 — no bars read, yet a claim is still made.
+const claimingWithNoBars = (abc: unknown): string | null =>
+  abc === '' ? OWNER_WHOLE_WORK_LINE : wholeWorkNote(abc);
+probe('a score with no readable bars still makes a whole-work claim', 'claim-without-bars', 'derived', () =>
+  wholeWorkClaimIsDerived(claimingWithNoBars),
 );
 // The footer must stay a sibling of the scroller (the action that loses work never hides).
 const footerInsideTheScroller = mutate(SCREEN, '</ScrollView>\n', '');
