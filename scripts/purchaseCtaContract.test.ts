@@ -802,14 +802,17 @@ function liveShellScanTests(): void {
 /** Each way a retailer load can fail, and the code that must handle it. */
 const SHELL_FAILURE_HANDLING: [string, RegExp][] = [
   ['the shared notice', /<DisconnectedNotice\b/],
-  ['the notice shown on a failed load', /failure !== null[\s\S]{0,200}?<DisconnectedNotice/],
+  // The notice lives in `panel`, and `panel` is what a failed load renders — so a
+  // load failure can never be a blank body with the WebView hidden behind it.
+  ['the notice shown on a failed load', /<DisconnectedNotice\b[\s\S]*?failure !== null\s*&&\s*panel/],
   ['onError', /onError=\{/],
   ['onHttpError', /onHttpError=\{/],
   ['the load timer armed on load start', /onLoadStart=\{[\s\S]{0,200}?setTimeout\(/],
   ['the load timer cleared on load end', /onLoadEnd=\{(?:\(\)\s*=>\s*)?clearLoadTimer/],
   ['the ~12 s timeout', /PURCHASE_LOAD_TIMEOUT_MS\s*=\s*12000/],
   ['the no-page notice (an empty URL is never a silent no-op)', /NO_RETAILER_PAGE_DETAIL/],
-  ['a retry that re-mounts the page', /onRetry=\{retry\}/],
+  // Passed only when there is a page to re-mount: `hasPage ? retry : undefined`.
+  ['a retry that re-mounts the page', /onRetry=\{(?:hasPage\s*\?\s*)?retry\b/],
 ];
 
 /** The failure handling a shell source is MISSING — empty means it handles them all. */
@@ -893,6 +896,22 @@ function failedLoadTests(): void {
   assert(
     missingShellFailureHandling(noTimer).includes('the load timer armed on load start'),
     'MUTATION: dropping the ~12 s load timer FAILS the guard',
+  );
+
+  // (F6-d) the retry goes away — a failed load leaves the buyer with no way back.
+  const noRetry = shell.replace(/onRetry=\{[^}]*\}/, 'onRetryIgnored={retry}');
+  assert(noRetry !== shell, 'the retry mutation changed the shell');
+  assert(
+    missingShellFailureHandling(noRetry).includes('a retry that re-mounts the page'),
+    'MUTATION: dropping the retry from the shell FAILS the failure-handling guard',
+  );
+
+  // (F6-e) a failed load stops rendering the panel — the blank body is back.
+  const noPanel = shell.replace('{failure !== null && panel}', '{failure !== null && null}');
+  assert(noPanel !== shell, 'the failed-load panel mutation changed the shell');
+  assert(
+    missingShellFailureHandling(noPanel).includes('the notice shown on a failed load'),
+    'MUTATION: not rendering the notice on a failed load FAILS the guard',
   );
 
   assertEq(
