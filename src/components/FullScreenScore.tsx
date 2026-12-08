@@ -147,13 +147,13 @@ export const FullScreenScore: React.FC<FullScreenScoreProps> = ({
       cancelled = true;
       const restore = async (): Promise<void> => {
         try {
+          // vc69 E: an EXPLICIT lock, never an unlock. `plan.close` is always a
+          // real lock, so this path cannot hand the decision back to the device's
+          // auto-rotate switch — which is off on the owner's handset.
           const lock = priorLock.current;
-          if (lock === null) await ScreenOrientation.unlockAsync();
-          else {
-            await ScreenOrientation.lockAsync(
-              lock as unknown as ScreenOrientation.OrientationLock,
-            );
-          }
+          await ScreenOrientation.lockAsync(
+            lock as unknown as ScreenOrientation.OrientationLock,
+          );
         } catch {
           // Same: best effort, and never a reason to block closing.
         }

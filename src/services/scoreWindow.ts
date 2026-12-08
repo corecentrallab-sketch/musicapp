@@ -45,12 +45,33 @@ import { READER_MIN_SCALE, WRAP_DEFAULT_SCALE } from './abcHtml';
  */
 export const SCORE_WINDOW_ORIENTATION_LOCK = 'ALL_BUT_UPSIDE_DOWN';
 
+/**
+ * WHAT THE READER RESTORES WHEN IT CLOSES (vc69, E — owner 12-04, vc68 step 2).
+ *
+ * `unlockAsync()` is NOT a restore. It hands the orientation decision back to the
+ * DEVICE's auto-rotate switch, which is OFF on a handset that has been locked
+ * upright — and `App.tsx` locks every handset to PORTRAIT_UP at startup. On the
+ * owner's phone (auto-rotate OFF) "unlock" meant "leave it where it is", so the
+ * reader followed the OS instead of driving the rotation itself. That is the
+ * failure he reported twice: works with auto-rotate ON, fails with it OFF.
+ *
+ * The reader restores an EXPLICIT lock. When the previous lock could not be read
+ * there is still a real lock to take — the app's own startup lock, which is the
+ * state the user was in before the reader opened.
+ */
+export const SCORE_WINDOW_RESTORE_LOCK = 'PORTRAIT_UP';
+
 /** What the window asks the orientation service for, opening and closing. */
 export interface ScoreWindowOrientationPlan {
   /** The lock to take while the window is open (always a real lock, never an unlock). */
   open: string;
-  /** The lock that was in force before, or null when there was none to restore. */
-  close: string | null;
+  /**
+   * The lock to take again when the window closes — ALWAYS a real lock (vc69 E).
+   * There is no "unlock" outcome: an unreadable previous lock restores
+   * `SCORE_WINDOW_RESTORE_LOCK`, so the reader never hands the decision back to
+   * the device's auto-rotate setting.
+   */
+  close: string;
 }
 
 /**
@@ -66,7 +87,7 @@ export interface ScoreWindowOrientationPlan {
  */
 export function scoreWindowOrientationPlan(priorLock: unknown): ScoreWindowOrientationPlan {
   const prior = typeof priorLock === 'string' && priorLock.length > 0 ? priorLock : null;
-  return { open: SCORE_WINDOW_ORIENTATION_LOCK, close: prior };
+  return { open: SCORE_WINDOW_ORIENTATION_LOCK, close: prior ?? SCORE_WINDOW_RESTORE_LOCK };
 }
 
 /** Which document the renderer must draw inside the window. */

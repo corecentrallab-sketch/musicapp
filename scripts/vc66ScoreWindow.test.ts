@@ -29,6 +29,7 @@ import {
   SCORE_WINDOW_ORIENTATION_LOCK,
   scoreWindowDocument,
   scoreWindowOrientationPlan,
+  SCORE_WINDOW_RESTORE_LOCK,
   scoreWindowWrapScale,
 } from '../src/services/scoreWindow';
 import {
@@ -185,7 +186,11 @@ ok(
 );
 ok(
   'an unreadable prior lock restores as "nothing claimed"',
-  scoreWindowOrientationPlan(null).close === null && scoreWindowOrientationPlan({}).close === null,
+  // vc69 E: an unreadable prior lock restores an EXPLICIT lock (the app's own
+  // startup lock), never null/unlock — an unlock defers to auto-rotate, which is
+  // OFF on the owner's handset.
+  scoreWindowOrientationPlan(null).close === SCORE_WINDOW_RESTORE_LOCK &&
+    scoreWindowOrientationPlan({}).close === SCORE_WINDOW_RESTORE_LOCK,
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -215,7 +220,8 @@ ok(
 const unlockCalls = windowSrc.split('await ScreenOrientation.unlockAsync();').length - 1;
 ok(
   'the unlock survives only as the "nothing was readable" restore path',
-  unlockCalls === 1,
+  // vc69 E: ZERO unlocks on the window path. The restore takes an explicit lock.
+  unlockCalls === 0,
   `found ${unlockCalls} unlock calls (the open path must take the lock instead)`,
 );
 // MUTATION: restore `const wrapped = wrapSystems === true || autoWrap;` — this fails.
