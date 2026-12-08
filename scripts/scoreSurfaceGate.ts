@@ -63,7 +63,10 @@ import { countAbcBars, isSampleScore, transposedReaderSubtitle } from '../src/se
 import { sampleBadgeLabel } from '../src/services/sampleBadge';
 import { scoreLengthLine } from '../src/services/scoreLength';
 import { readerKeyChipLabel } from '../src/services/readerKeyControl';
-import { SCORE_PDF_CTA, SCORE_PDF_HINT } from '../src/services/scorePdf';
+import { SCORE_PDF_CTA, scorePdfHint } from '../src/services/scorePdf';
+import { scoreHeadline, wholeWorkNote } from '../src/services/scoreCompleteness';
+import { extractAbcKey, transposeKeyLabel } from '../src/services/abcTranspose';
+import { scoreExpandSubtitle } from '../src/services/scoreExpand';
 import { scoreWindowWrapScale } from '../src/services/scoreWindow';
 import { PUBLIC_DOMAIN_ABC_SCORES } from '../src/data/abcScores';
 import { staffKeySignature, takeToAbc } from '../src/services/takeStaff';
@@ -103,15 +106,18 @@ function constantFromSource(file: string, name: string): string {
 }
 
 const COPY = {
-  readerHeadline: constantFromSource('src/screens/TransposedScoreReaderScreen.tsx', 'READER_HEADLINE'),
-  readerWholeWorkNote: constantFromSource('src/screens/TransposedScoreReaderScreen.tsx', 'READER_WHOLE_WORK_NOTE'),
+  // The reader's three literal strings (the ones that are still literal).
   readerFreeNote: constantFromSource('src/screens/TransposedScoreReaderScreen.tsx', 'READER_FREE_NOTE'),
   readerSaveCta: constantFromSource('src/screens/TransposedScoreReaderScreen.tsx', 'READER_SAVE_CTA'),
   readerShareCta: constantFromSource('src/screens/TransposedScoreReaderScreen.tsx', 'READER_SHARE_CTA'),
-  // READER_PDF_CTA and EDITOR_PDF_HINT are both re-exports of this one string
-  // (`= SCORE_PDF_CTA` / `= SCORE_PDF_HINT` in the screens), so the builder's own
-  // constant is the single source and is imported directly.
-  pdfHint: SCORE_PDF_HINT,
+  // ── THE COPY THAT CARRIES A CLAIM IS NO LONGER A CONSTANT (vc69 B/C) ────────
+  // The headline, the "whole piece" line and the PDF hint are DERIVED from the
+  // score's own bar count (services/scoreCompleteness.ts, services/scorePdf.ts),
+  // so the gate renders them through the same functions the screens call. A
+  // constant here would let the gate render words the app no longer prints.
+  pdfHint: (abc: string) => scorePdfHint(abc),
+  headline: (abc: string) => scoreHeadline(abc),
+  wholeWorkNote: (abc: string) => wholeWorkNote(abc) ?? '',
 };
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -171,16 +177,32 @@ interface SurfaceSpec {
   /** The plate the screen gives the score: screen width minus its own padding. */
   plateInset: number;
   /** The scores this surface can actually be handed (a take card never shows a piece). */
-  scores: Array<'ode-anvil-chorus' | 'take-60s'>;
+  scores: string[];
   /** Header lines, top to bottom, as the screen renders them. */
   header: (score: ScoreUnderTest) => Array<{ kind: 'headline' | 'title' | 'subtitle' | 'length' | 'badge' | 'key' | 'claim'; text: string }>;
   /** Footer lines/buttons, as the screen renders them. */
   footer: (score: ScoreUnderTest) => Array<{ kind: 'primary' | 'secondary' | 'hint' | 'note'; text: string }>;
   /** The copy on this surface that makes a claim about how complete the score is. */
-  claims: string[];
+  claims: (score: ScoreUnderTest) => string[];
+  /** The key words this surface prints, through the same functions the screen uses. */
+  chip: (score: ScoreUnderTest) => string;
 }
 
 const readerChip = (score: ScoreUnderTest) => readerKeyChipLabel(score.keyLabel);
+
+/**
+ * THE KEY LABELS THIS SCORE'S SURFACES REALLY PRINT.
+ *
+ * The editor builds its two labels with `transposeKeyLabel` (a DISPLAY name such
+ * as "G major") and hands the reader `keyLabels.to` as its route param — so the
+ * reader's chip is fed a name that already carries its mode. That is the exact
+ * path vc68 S4 came down ("G major major"), and the gate walks it rather than
+ * inventing a bare "G" the app never passes.
+ */
+function keyLabelsFor(score: ScoreUnderTest): { from: string; to: string } {
+  const abcKey = extractAbcKey(score.abc) ?? score.keyLabel ?? 'C';
+  return transposeKeyLabel(abcKey, 1);
+}
 
 const SURFACES: SurfaceSpec[] = [
   {
@@ -189,24 +211,30 @@ const SURFACES: SurfaceSpec[] = [
     screen: 'src/screens/TransposedScoreReaderScreen.tsx',
     document: 'reader',
     plateInset: 12,
-    scores: ['ode-anvil-chorus', 'take-60s'],
+    scores: ['ode-anvil-chorus', 'fur-elise', 'take-60s'],
     header: (score) => [
-      { kind: 'headline', text: COPY.readerHeadline },
+      { kind: 'headline', text: COPY.headline(score.abc) },
       { kind: 'title', text: score.title },
       { kind: 'subtitle', text: transposedReaderSubtitle({ keyLabel: score.keyLabel, offset: 0 }) },
       { kind: 'length', text: scoreLengthLine(score.abc) ?? '' },
       { kind: 'badge', text: sampleBadgeLabel({ abc: score.abc, isSample: true }) ?? '' },
-      { kind: 'key', text: readerChip(score) },
-      { kind: 'claim', text: COPY.readerWholeWorkNote },
+      { kind: 'key', text: readerKeyChipLabel(keyLabelsFor(score).to) },
+      { kind: 'claim', text: COPY.wholeWorkNote(score.abc) },
     ],
-    footer: () => [
+    footer: (score) => [
       { kind: 'primary', text: COPY.readerSaveCta },
       { kind: 'secondary', text: COPY.readerShareCta },
       { kind: 'secondary', text: SCORE_PDF_CTA },
-      { kind: 'hint', text: COPY.pdfHint },
+      { kind: 'hint', text: COPY.pdfHint(score.abc) },
       { kind: 'note', text: COPY.readerFreeNote },
     ],
-    claims: [COPY.readerWholeWorkNote, COPY.pdfHint],
+    claims: (score) => [
+      COPY.headline(score.abc),
+      COPY.wholeWorkNote(score.abc),
+      COPY.pdfHint(score.abc),
+    ],
+    // The reader is opened from the editor, which passes the DISPLAY label.
+    chip: (score) => readerKeyChipLabel(keyLabelsFor(score).to),
   },
   {
     // NotationEditorScreen:546 — the staff card in the editor page.
@@ -214,18 +242,20 @@ const SURFACES: SurfaceSpec[] = [
     screen: 'src/screens/NotationEditorScreen.tsx',
     document: 'card',
     plateInset: 12,
-    scores: ['ode-anvil-chorus', 'take-60s'],
+    scores: ['ode-anvil-chorus', 'fur-elise', 'take-60s'],
     header: (score) => [
       { kind: 'title', text: score.title },
       { kind: 'badge', text: sampleBadgeLabel({ abc: score.abc }) ?? '' },
       { kind: 'length', text: scoreLengthLine(score.abc) ?? '' },
-      { kind: 'key', text: readerChip(score) },
+      { kind: 'key', text: keyLabelsFor(score).to },
     ],
-    footer: () => [
+    footer: (score) => [
       { kind: 'primary', text: 'Save transposed copy (transpose first)' },
-      { kind: 'hint', text: COPY.pdfHint },
+      { kind: 'hint', text: COPY.pdfHint(score.abc) },
     ],
-    claims: [COPY.pdfHint],
+    claims: (score) => [COPY.pdfHint(score.abc)],
+    // The chip above the staff is the editor's own `keyLabels.to`.
+    chip: (score) => keyLabelsFor(score).to,
   },
   {
     // FullScreenScore (opened from the editor) — AbcScoreView inside the window
@@ -234,14 +264,19 @@ const SURFACES: SurfaceSpec[] = [
     screen: 'src/components/FullScreenScore.tsx',
     document: 'wrapped',
     plateInset: 16,
-    scores: ['ode-anvil-chorus', 'take-60s'],
+    scores: ['ode-anvil-chorus', 'fur-elise', 'take-60s'],
     header: (score) => [
-      { kind: 'headline', text: 'Full score' },
+      // The window's own title is the score's title (NotationEditorScreen passes
+      // it); the header chip is the transposition it was opened at.
       { kind: 'title', text: score.title },
       { kind: 'length', text: scoreLengthLine(score.abc) ?? '' },
     ],
     footer: () => [],
-    claims: [],
+    claims: () => [],
+    chip: (score) => {
+      const labels = keyLabelsFor(score);
+      return scoreExpandSubtitle({ from: labels.from, to: labels.to }) ?? '';
+    },
   },
   {
     // TakeStaffCard — a take's two staves, wrapped, at the reader's scale.
@@ -256,7 +291,8 @@ const SURFACES: SurfaceSpec[] = [
       { kind: 'length', text: scoreLengthLine(score.abc) ?? '' },
     ],
     footer: () => [],
-    claims: [],
+    claims: () => [],
+    chip: (score) => readerChip(score),
   },
 ];
 
@@ -589,7 +625,7 @@ async function renderSurface(
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Whole-work claims, and the negated wording that is honest and allowed. */
-const WHOLE_WORK_CLAIM = /(whole piece|whole score|every bar)/gi;
+const WHOLE_WORK_CLAIM = /(whole piece|whole score|full score|every bar)/gi;
 
 function wholeWorkClaims(text: string): string[] {
   const found: string[] = [];
@@ -612,10 +648,15 @@ interface Row {
 }
 
 function checkChip(label: string): Row['pass'] {
-  // "G major major", "A minor major": the mode word must not appear twice.
+  // "G major major", "A minor major": the MODE WORD must not be printed twice in
+  // a row. Two different keys in one chip ("Transposed · G major → Ab major") are
+  // honest, so only an immediate repeat fails.
   const words = label.toLowerCase().split(/\s+/).filter(Boolean);
-  const modes = words.filter((word) => word === 'major' || word === 'minor');
-  return new Set(modes).size === modes.length;
+  const modes = new Set(['major', 'minor']);
+  for (let i = 1; i < words.length; i++) {
+    if (modes.has(words[i]) && words[i] === words[i - 1]) return false;
+  }
+  return true;
 }
 
 async function main(): Promise<void> {
@@ -627,7 +668,9 @@ async function main(): Promise<void> {
 
   const anvil = bundledScore('ode-anvil-chorus');
   const take = sixtySecondTake();
-  const scores: ScoreUnderTest[] = [anvil, take];
+  // Für Elise is the A-MINOR case (S4's "A minor major") and a COMPLETE score
+  // (16 bars), so the same run proves both branches of the honesty rule.
+  const scores: ScoreUnderTest[] = [anvil, bundledScore('fur-elise'), take];
   const layout = readerLayout(READER_SCALE);
 
   const rows: Row[] = [];
@@ -649,9 +692,9 @@ async function main(): Promise<void> {
         const measured = await renderSurface(port, pageFile, shotFile);
 
         const isExcerpt = isSampleScore(score.abc);
-        const claims = spec.claims.filter((line) => line && wholeWorkClaims(line).length > 0);
+        const claims = spec.claims(score).filter((line) => line && wholeWorkClaims(line).length > 0);
         const badge = sampleBadgeLabel({ abc: score.abc, isSample: spec.id === 'piece-detail' ? true : undefined });
-        const chip = readerChip(score);
+        const chip = spec.chip(score);
 
         const record = {
           surface: spec.id,

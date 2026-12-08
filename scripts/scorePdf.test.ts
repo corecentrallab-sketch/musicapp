@@ -233,7 +233,7 @@ assertEq(readerExportsTheWholeScore(cappedReader), false, '…and the full-score
 
 const noButton = readerSource
   .replace(/onPress={handleExportPdf}/g, '')
-  .replace(/\{READER_PDF_HINT\}/g, '');
+  .replace(/\{pdfHint\}/g, '');
 assertEq(noButton !== readerSource, true, 'mutation probe B applied (the export control is stripped)');
 assertEq(readerHasPrintPdfControl(noButton), false, '…and the control guard FAILS on it (a dead surface is caught)');
 

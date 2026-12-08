@@ -51,6 +51,7 @@ import {
   writePdf,
   type TakePdfStructureReport,
 } from './takeNotationPdf';
+import { scoreCompleteness } from './scoreCompleteness';
 
 // ─── The words the surfaces render ───────────────────────────────
 
@@ -61,6 +62,36 @@ export const SCORE_PDF_BUSY_LINE = 'Building the PDF…';
 /** What the control does, said once, honestly (the owner's own words). */
 export const SCORE_PDF_HINT =
   'The whole score — every bar — in the key you are reading, as a PDF you can print or send.';
+
+/**
+ * THE SAME HINT FOR A SCORE THAT IS NOT THE WHOLE WORK (vc69 C1, S1/S7).
+ *
+ * The line above is a claim about the work, so it may appear only where the
+ * score's own bar count supports it (services/scoreCompleteness.ts). The PDF is
+ * still every bar of the score ON SCREEN — which, for a bundled three-bar
+ * excerpt, is an excerpt of the piece, and saying "the whole score" over it is
+ * exactly what the owner photographed.
+ */
+export const SCORE_PDF_EXCERPT_HINT =
+  'This excerpt — not the whole piece — in the key you are reading, as a PDF you can print or send.';
+/** …and for a score with nothing readable to measure: no claim either way. */
+export const SCORE_PDF_UNKNOWN_HINT =
+  'In the key you are reading, as a PDF you can print or send.';
+
+/**
+ * THE HINT, DERIVED FROM THE SCORE. Every surface that prints it calls this with
+ * the ABC it is showing, so the words and the score cannot disagree.
+ */
+export function scorePdfHint(abc: unknown): string {
+  switch (scoreCompleteness(abc)) {
+    case 'complete':
+      return SCORE_PDF_HINT;
+    case 'excerpt':
+      return SCORE_PDF_EXCERPT_HINT;
+    default:
+      return SCORE_PDF_UNKNOWN_HINT;
+  }
+}
 
 /** THE HONEST FOOTER, printed at the foot of every page. */
 export const SCORE_PDF_FOOTER =

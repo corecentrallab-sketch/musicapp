@@ -190,8 +190,9 @@ const noLabel = editorSource.replace(/accessibilityLabel={EDITOR_PDF_CTA}/g, '')
 assertEq(noLabel !== editorSource, true, 'probe D applied (the accessibility label is dropped)');
 assertEq(editorHasPrintPdfControl(noLabel), false, '…the control guard FAILS');
 
-// E. No honest explanation under the control.
-const noHint = editorSource.replace(/\{EDITOR_PDF_HINT\}/g, '');
+// E. No honest explanation under the control. (vc69: the line is derived from the
+// score, so the mutation strips the derived hint's render, not a constant.)
+const noHint = editorSource.replace(/\{pdfHint\}/g, '');
 assertEq(noHint !== editorSource, true, 'probe E applied (the hint is dropped)');
 assertEq(editorHasPrintPdfControl(noHint), false, '…the control guard FAILS');
 
