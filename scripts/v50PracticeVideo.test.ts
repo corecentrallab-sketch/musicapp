@@ -312,9 +312,13 @@ function testMutations(): void {
   // NO BILLING SURFACE — vc51 inverted this guard after Play refused the release.
   // The permission alone, with no library behind it, is what Play reads as the
   // legacy AIDL client and blocks; so its RETURN is now the defect, not its absence.
+  // vc69: the anchor no longer assumes MODIFY_AUDIO_SETTINGS is the LAST
+  // permission — the device-connectivity permissions were added after it, and a
+  // mutation whose setup silently does nothing proves nothing. The permission
+  // name is the anchor; the comma it may or may not already have stays intact.
   const withPermission = appJson.replace(
-    '"android.permission.MODIFY_AUDIO_SETTINGS"\n',
-    '"android.permission.MODIFY_AUDIO_SETTINGS",\n        "com.android.vending.BILLING"\n',
+    '"android.permission.MODIFY_AUDIO_SETTINGS"',
+    '"android.permission.MODIFY_AUDIO_SETTINGS",\n        "com.android.vending.BILLING"',
   );
   assert(withPermission.indexOf('com.android.vending.BILLING') >= 0,
     'MUTATION 7a setup: the permission really was put back');

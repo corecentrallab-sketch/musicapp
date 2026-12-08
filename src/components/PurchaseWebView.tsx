@@ -55,12 +55,19 @@
  * the internet being down, and the shell cannot pretend to know that they are.
  *
  * So the copy is now DECIDED, not defaulted: `errorSurfaces.retailerNotice()`
- * prints the locked offline sentence only when the app's own reachability check
- * (services/startupConnectivity — any answer counts as online, a check that
- * cannot run fails OPEN) got no answer at all. Everything else prints this
- * surface's own line, and the panel keeps a real route to a buyer: a real retry,
- * and the OTHER retailer's search for the same piece (`searchQuery`), built by
- * the two builders the app already probes and opened in this same shell.
+ * prints the locked offline sentence only when the DEVICE has no network
+ * (`services/deviceConnectivity` — a strict `isConnected === false` from the
+ * platform's own connectivity API; a signal that cannot be read fails OPEN).
+ * Everything else prints this surface's own line, and the panel keeps a real
+ * route to a buyer: a real retry, and the OTHER retailer's search for the same
+ * piece (`searchQuery`), built by the two builders the app already probes and
+ * opened in this same shell.
+ *
+ * vc69 FOLLOW-UP (owner 2026-12-08): the signal is the DEVICE's, not our
+ * server's. The first cut asked `startupConnectivity` — a request to our own API
+ * — so an API outage while the phone was online still printed the locked
+ * sentence. Device connectivity and API reachability are different questions,
+ * and only the first one may answer "you are offline".
  *
  * There is deliberately NO "open in the browser" escape: the whole point of this
  * shell is that a purchase route never leaves NoteSnap, and that promise is
@@ -70,10 +77,10 @@ import { useThemedStyles } from '../services/themeStore';
 import React from 'react';
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import NetInfo from '@react-native-community/netinfo';
 import { DisconnectedNotice } from './DisconnectedNotice';
 import { alternateRetailerUrl, retailerNotice } from '../services/errorSurfaces';
-import { probeStartupReachability } from '../services/startupConnectivity';
-import { getApiBaseUrl } from '../services/api';
+import { probeDeviceOffline } from '../services/deviceConnectivity';
 import { AFFILIATE_DISCLOSURE } from '../services/v471bMoneyCta';
 
 /**
@@ -127,8 +134,8 @@ interface PurchaseWebViewProps {
   searchQuery?: string;
   /**
    * THE CONNECTIVITY SIGNAL, injected so the gate can drive it: resolves true
-   * only when the device is genuinely offline. Defaults to the app's own
-   * reachability check, which counts ANY answer as online and fails OPEN.
+   * only when the DEVICE is genuinely offline. Defaults to the platform's own
+   * device connectivity (NetInfo), never to our API's reachability.
    */
   probeOffline?: () => Promise<boolean>;
   onClose: () => void;
@@ -147,7 +154,7 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
   const [attempt, setAttempt] = React.useState(0);
   // The technical line behind the notice's reveal; null = the page is fine.
   const [failure, setFailure] = React.useState<string | null>(null);
-  // vc69 fix A: TRUE only when a reachability check got no answer at all.
+  // vc69: TRUE only when the DEVICE itself reports no network.
   const [offline, setOffline] = React.useState(false);
   // The second door, once the user taps it — opened in this same shell.
   const [alternate, setAlternate] = React.useState<string | null>(null);
@@ -167,20 +174,20 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
   const activeUrl = alternate ?? url;
 
   /**
-   * ASK, DO NOT ASSUME. Any answer from the check (200, 404, even a 500) means
-   * the phone reached something and the answer is "not offline"; only a request
-   * that threw counts. A check that cannot run at all fails OPEN, so a missing
-   * signal can never manufacture a disconnection claim.
+   * ASK THE DEVICE, DO NOT ASSUME. The locked offline sentence is printed only
+   * when the device itself reports no network (`deviceConnectivity.deviceIsOffline`
+   * — a strict `isConnected === false`). Our own API being unreachable is NOT a
+   * disconnection: that is what made a connected phone read "NoteSnap is
+   * disconnected from the internet" (owner, vc68 steps 7 / 9 / 15-NB), and the
+   * device signal is the only one that can answer the question honestly. A reader
+   * that is missing or throws fails OPEN, so no signal can manufacture the claim.
    */
   const askOffline = React.useCallback(async (): Promise<boolean> => {
     try {
       if (typeof probeOffline === 'function') {
         return (await probeOffline()) === true;
       }
-      const probe = await probeStartupReachability(getApiBaseUrl(), (u, init) =>
-        fetch(u, init),
-      );
-      return probe.online === false;
+      return await probeDeviceOffline(() => NetInfo.fetch());
     } catch {
       return false;
     }
@@ -235,8 +242,9 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
   );
 
   // THE ONE DECISION for both branches. `offline` is only ever true when the
-  // check got no answer, so the locked sentence can no longer appear for a load
-  // failure, a timeout, or an address we could not build.
+  // DEVICE reported no network, so the locked sentence can no longer appear for
+  // a load failure, a timeout, an address we could not build, or our own API
+  // being unreachable on a connected phone.
   const notice = retailerNotice(hasPage ? 'load-failed' : 'no-address', {
     offline,
     detail: hasPage ? failure : NO_RETAILER_PAGE_DETAIL,
