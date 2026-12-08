@@ -9,7 +9,7 @@
  * are about the SHAPE of the two documents and about which call sites ask for
  * the reader, because that is where D27 actually lives.
  */
-import { generateAbcHtml, generateAbcReaderHtml, readerLayout, READER_MIN_SCALE, READER_SCALE } from '../src/services/abcHtml';
+import { generateAbcHtml, generateAbcReaderHtml, readerLayout, READER_MIN_SCALE, READER_SCALE, WRAP_MIN_BAR_WIDTH_PX, wrapLayout } from '../src/services/abcHtml';
 
 // The tier1 tsconfig compiles with `types: []`, so there are no Node typings —
 // same convention as the repo's other source-scan suites.
@@ -69,9 +69,19 @@ ok(
 );
 ok('reader document has NO responsive resize (it would discard scale)', !readerOptions.includes("responsive: 'resize'"));
 ok('reader document lifts the width cap', reader.includes('max-width: none'));
-ok('reader document fixes a staffwidth (bars per system)', /staffwidth:\s*\d+/.test(readerOptions));
-ok('reader document caps measures per line at four', /preferredMeasuresPerLine:\s*4/.test(readerOptions));
+// vc69 C: the reader lays the tune out at a staffwidth MEASURED from its own
+// plate (paper width / scale), so the drawing fits instead of overflowing the
+// phone. MUTATION: pass a fixed staffwidth again and the plate overflows.
+ok(
+  'reader document lays out at a measured staffwidth (bars per system)',
+  /staffwidth:\s*staffwidth/.test(readerOptions) && /paper\.clientWidth/.test(reader),
+);
+ok('reader document caps measures per line at four', /preferredMeasuresPerLine:\s*bars/.test(readerOptions));
 ok('reader document still renders from the bundled renderer (no CDN)', !/src=["']https?:/.test(reader) && reader.length > 10000);
+// vc69 C/S2: the drawing is fitted to the paper, and any text wider than the
+// paper (the score's own title) is shrunk to fit before it is stretched.
+ok('reader document fits the drawing to its paper width', /svg\.style\.transform = "scale\("/.test(reader));
+ok('reader document keeps the title inside the plate', /getBBox\(\)/.test(reader) && /font-size/.test(reader));
 
 // ── 2. THE CARD IS UNCHANGED. ───────────────────────────────────────────────
 ok('card document still reflows to fit', cardOptions.includes("responsive: 'resize'"));
@@ -82,7 +92,21 @@ ok('card document passes NO staffwidth', !/staffwidth:/.test(cardOptions));
 // ── 3. THE SCALE → WIDTH MATH. ──────────────────────────────────────────────
 const layout = readerLayout(READER_SCALE);
 ok('four bars per system', layout.barsPerSystem === 4);
-ok('a reader system is wider than a 360 dp phone (something to pan to)', layout.systemWidthPx > 360, `saw ${layout.systemWidthPx}`);
+// vc69 C: the reader's system is FITTED to the plate, not wider than it. On the
+// owner's 393 dp phone the plate is 369 px, and at the reader scale that is two
+// bars per system — never a system that runs off the edge. MUTATION: lay the
+// score out wider than the plate again and this fails.
+const phonePlatePx = 369;
+const phoneLayout = wrapLayout(phonePlatePx, READER_SCALE);
+ok(
+  'a reader system fits the plate it is drawn in (no sideways pan)',
+  phoneLayout.systemWidthPx <= phonePlatePx,
+  `saw ${phoneLayout.systemWidthPx}px for a ${phonePlatePx}px plate`,
+);
+ok(
+  'a bar still keeps its legible room at the reader scale',
+  phoneLayout.layoutWidthPx / phoneLayout.barsPerSystem >= WRAP_MIN_BAR_WIDTH_PX,
+);
 ok('a scale below the floor is refused', readerLayout(0.5).scale >= READER_MIN_SCALE);
 ok('the staffwidth is the layout width abcjs needs', layout.staffwidth === Math.round((4 * 80) / 1.33));
 

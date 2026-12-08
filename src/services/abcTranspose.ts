@@ -190,14 +190,34 @@ export function keyToLabel(key: ParsedKey): string {
   return key.mode === 'minor' ? `${base}m` : base;
 }
 
-/** Human label e.g. "C major", "D minor", "F# minor". */
+/**
+ * Human label e.g. "C major", "D minor", "F# minor".
+ *
+ * ── vc69 S4: THE MODE WORD APPEARS ONCE ──────────────────────────────────────
+ * The owner's screenshots showed "G major major" and "A minor major" on the
+ * score surfaces. The cause was this function assuming its input was a BARE
+ * tonic: the editor labels its keys through `transposeKeyLabel` (which returns
+ * "G major"), hands that display name to the reader as `keyLabel`, and the
+ * reader's chip ran it back through here — so a name that already carried its
+ * mode got a second one appended. "A minor" became "A minor major" because the
+ * old test was `/m$/` on the whole string.
+ *
+ * So the label is now PARSED, not appended to: a tonic (letter + optional
+ * accidental) and an optional mode suffix, in every spelling the app produces
+ * (`G`, `Gm`, `G major`, `G minor`, `Gmaj`, `Gmin`, `F#`, `Bbm`). A label this
+ * cannot parse is returned unchanged — the honest answer is to print what we were
+ * given, never to invent a mode. Calling it twice is a no-op.
+ */
 export function keyDisplayName(
   keyLabel: string
 ): string {
-  const trimmed = keyLabel.trim();
-  const minor = /m$/i.test(trimmed);
-  const name = minor ? trimmed.replace(/m$/i, '') : trimmed;
-  return minor ? `${name} minor` : `${name} major`;
+  const trimmed = typeof keyLabel === 'string' ? keyLabel.trim() : '';
+  const match = trimmed.match(/^([A-Ga-g](?:#|b|\u266f|\u266d)?)\s*(m|min|minor|maj|major)?$/i);
+  if (!match) return trimmed;
+  const tonic = match[1];
+  const suffix = (match[2] ?? '').toLowerCase();
+  const minor = suffix === 'm' || suffix === 'min' || suffix === 'minor';
+  return `${tonic} ${minor ? 'minor' : 'major'}`;
 }
 
 /** Choose the conventional key name for a tonic pitch class + mode. */

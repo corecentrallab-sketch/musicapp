@@ -50,8 +50,11 @@ export function editorHasPrintPdfControl(source: string): boolean {
   if (src.indexOf('accessibilityLabel={EDITOR_PDF_CTA}') < 0) return false;
   // It cannot be pressed twice while a file is being built and proved.
   if (src.indexOf('disabled={exportingPdf}') < 0) return false;
-  // …and the honest explanation of what the control does rides with it.
-  return src.indexOf('{EDITOR_PDF_HINT}') >= 0;
+  // …and the honest explanation of what the control does rides with it. Since
+  // vc69 the words are DERIVED from the score on the staff (`scorePdfHint`), so
+  // an excerpt is never captioned "the whole score" — the guard checks the
+  // rendered line, whichever way it is computed.
+  return src.indexOf('{pdfHint}') >= 0;
 }
 
 /**

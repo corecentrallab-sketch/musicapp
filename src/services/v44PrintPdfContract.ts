@@ -39,8 +39,11 @@ export function readerHasPrintPdfControl(source: string): boolean {
   if (src.indexOf('onPress={handleExportPdf}') < 0) return false;
   if (src.indexOf('shareScorePdf(') < 0) return false;
   if (src.indexOf('accessibilityLabel={READER_PDF_CTA}') < 0) return false;
-  // …and the honest explanation of what the control does rides with it.
-  return src.indexOf('{READER_PDF_HINT}') >= 0;
+  // …and the honest explanation of what the control does rides with it. Since
+  // vc69 the words are DERIVED from the score on screen (`scorePdfHint(abc)`),
+  // because "the whole score" is a claim a three-bar excerpt cannot make — the
+  // guard checks the rendered line, whichever way it is computed.
+  return src.indexOf('{pdfHint}') >= 0;
 }
 
 /**

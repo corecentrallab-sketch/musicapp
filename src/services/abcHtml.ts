@@ -177,12 +177,27 @@ export function generateAbcHtml(
 }
 
 /**
- * THE READER DOCUMENT — bigger notes, sideways scroll (D27 option A).
+ * THE READER DOCUMENT — the same score, drawn big, FITTED TO ITS PLATE (vc69 C).
  *
- * `responsive` is deliberately ABSENT: abcjs drops `scale` when it is set, and
- * a fixed `staffwidth` is what keeps the system to `READER_BARS_PER_SYSTEM`
- * bars. The `max-width: 100%` cap is lifted for the same reason — a cap is what
- * stopped the score ever being drawn bigger than the box.
+ * ── WHY THIS IS NO LONGER THE "PAN SIDEWAYS" DOCUMENT ────────────────────────
+ * D27 drew the reader wider than the phone ON PURPOSE and let the WebView pan to
+ * the rest. The owner's vc68 screenshots are what that looks like on a real
+ * phone: "content 543px in a 369px plate", the score's own title cut on BOTH
+ * sides ("horus (Il Trovator"), and the first beat off the left edge — on the
+ * piece page, the editor and the full-screen window. A drawing the plate cannot
+ * hold is not a bigger score; it is a clipped one.
+ *
+ * So the reader now uses the SAME rule as every other wrapped surface (D40): it
+ * measures its own paper, lays the tune out at `paperWidth / scale` (so the marks
+ * are still `scale` times their natural size), lets a bar keep its legible floor
+ * (fewer bars per system, never a squeezed bar), and then fits the finished
+ * drawing to exactly the paper's width. Nothing is off the edge, the first beat
+ * is inside the plate, and the rest of the music continues DOWN the page where
+ * the reader's scroller can reach it.
+ *
+ * The public constants (`READER_SCALE`, `readerLayout`, …) stay: the scale is
+ * still what makes the notes big, and `readerLayout` is still the arithmetic a
+ * call site can reason about.
  */
 export function generateAbcReaderHtml(
   abc: string,
@@ -191,37 +206,7 @@ export function generateAbcReaderHtml(
   rendererScript: string = ABCJS_BASIC_MIN_JS,
   scale: number = READER_SCALE,
 ): string {
-  const layout = readerLayout(scale);
-  return documentShell(
-    abc,
-    ink,
-    background,
-    rendererScript,
-    `  /* THE READER PANS SIDEWAYS (D27). No max-width cap, no centring: the
-     drawing is as wide as the music needs and the WebView scrolls it. */
-  #paper { display: block; }
-  #paper svg { max-width: none !important; height: auto !important; }
-  /* ── D37: THE DOCUMENT IS AS WIDE AS THE DRAWING, NOT AS WIDE AS THE PHONE ──
-     The shell pins html/body to 'width: 100%', which is right for the CARD (the
-     drawing is capped to the card) and wrong for the reader: a drawing wider
-     than the viewport overflowed a body whose width was already fixed, so the
-     right-hand end of every system — the last bar, and any text drawn over it —
-     could not be reached by panning at all, however far the user dragged. The
-     body is now its own content width (never narrower than the screen), so the
-     WebView's scroll width IS the drawing's width and the last pixel is
-     reachable. The card document does not carry these rules. */
-  html { width: max-content; }
-  body { width: max-content; min-width: 100vw; }`,
-    `window.ABCJS.renderAbc('paper', abc, {
-          scale: ${layout.scale},
-          staffwidth: ${layout.staffwidth},
-          wrap: { preferredMeasuresPerLine: ${layout.barsPerSystem} },
-          paddingtop: 0,
-          paddingbottom: 0,
-          add_classes: true,
-          foregroundColor: ink
-        });`,
-  );
+  return generateAbcWrappedHtml(abc, ink, background, rendererScript, scale);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -379,6 +364,24 @@ function wrapRenderCall(scale: number): string {
     // height so the height probe — and the box the app grows for it — is right.
     '  var svg = paper.querySelector("svg");',
     '  if (!svg) return;',
+    // ── vc69 C/S2: THE SCORE'S OWN TITLE IS PART OF THE DRAWING ───────────────
+    // abcjs draws the title (and the composer) at a fixed type size and never
+    // wraps it, so on a phone a long title ("Anvil Chorus (Il Trovatore)") was
+    // already wider than the layout width and came out cut on BOTH sides — the
+    // owner's "horus (Il Trovator". Any text wider than the paper is shrunk to
+    // fit BEFORE the drawing is stretched, so the title always sits inside the
+    // plate it is printed in.
+    '  var texts = svg.querySelectorAll("text");',
+    '  for (var t = 0; t < texts.length; t++) {',
+    '    var node = texts[t];',
+    '    var box = null;',
+    '    try { box = node.getBBox(); } catch (e) { box = null; }',
+    '    if (!box || !box.width || box.width <= layoutWidth * 0.85) continue;',
+    '    var size = parseFloat(node.getAttribute("font-size") || "");',
+    '    if (!size) { try { size = parseFloat(window.getComputedStyle(node).fontSize); } catch (e) { size = 0; } }',
+    '    if (!size) continue;',
+    '    node.setAttribute("font-size", Math.max(6, size * ((layoutWidth * 0.85) / box.width)) + "px");',
+    '  }',
     '  var drawn = svg.getBoundingClientRect().width;',
     '  if (!drawn) return;',
     '  var factor = width / drawn;',

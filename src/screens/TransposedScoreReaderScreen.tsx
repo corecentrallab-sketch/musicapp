@@ -70,7 +70,16 @@ import {
   SCORE_PDF_HINT,
   SCORE_PDF_UNAVAILABLE_MESSAGE,
   scorePdfHandedOverMessage,
+  scorePdfHint,
 } from '../services/scorePdf';
+import {
+  SCORE_HEADLINE_COMPLETE,
+  SCORE_HEADLINE_EXCERPT,
+  WHOLE_WORK_NOTE_COMPLETE,
+  WHOLE_WORK_NOTE_EXCERPT,
+  scoreHeadline,
+  wholeWorkNote,
+} from '../services/scoreCompleteness';
 import { shareScorePdf } from '../services/scorePdfDevice';
 import {
   READER_KEY_CHIP_LABEL,
@@ -90,11 +99,24 @@ import {
 
 type Props = NativeStackScreenProps<RootStackParamList, 'TransposedScoreReader'>;
 
-/** The screen's headline — the same words the stack header carries. */
-export const READER_HEADLINE = 'Full score';
-/** What the reader promises, in the words the owner used. */
-export const READER_WHOLE_WORK_NOTE =
-  'The whole piece, every bar — scroll to the end.';
+/**
+ * The screen's headline — the same words the stack header carries, FOR A SCORE
+ * THAT REALLY IS THE WHOLE WORK. vc69 S8: a "Full score" header over three bars
+ * was the app claiming something the file denies, so the header now comes from
+ * `scoreHeadline(abc)` (services/scoreCompleteness.ts) and this constant is only
+ * the complete-score wording of it.
+ */
+export const READER_HEADLINE = SCORE_HEADLINE_COMPLETE;
+/** The headline a score its own bar count calls an excerpt gets instead. */
+export const READER_EXCERPT_HEADLINE = SCORE_HEADLINE_EXCERPT;
+/**
+ * What the reader promises, in the words the owner used — FOR A COMPLETE SCORE.
+ * The line the screen actually prints is `wholeWorkNote(abc)`: the same words
+ * for a whole work, an honest excerpt line otherwise (vc69 S1).
+ */
+export const READER_WHOLE_WORK_NOTE = WHOLE_WORK_NOTE_COMPLETE;
+/** The line an excerpt gets — it never calls itself the whole piece. */
+export const READER_EXCERPT_NOTE = WHOLE_WORK_NOTE_EXCERPT;
 /** The honest state of the money path: this surface is free through launch. */
 export const READER_FREE_NOTE =
   'Reading, transposing, saving and sharing are free through launch.';
@@ -159,8 +181,28 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
   const subtitle = transposedReaderSubtitle({ keyLabel, offset });
   const chipLabel = readerKeyChipLabel(keyLabel);
   const keyPlan = readerKeyPlan({ abc, keyLabel, offset, delta: 0 });
+  /**
+   * THE WORDS THAT DESCRIBE THIS SCORE, DERIVED FROM THE SCORE (vc69 S1/S8).
+   * The header title and the line under the key control used to be fixed
+   * strings, so a three-bar excerpt was captioned "Full score" and "The whole
+   * piece, every bar" beside a badge that said the opposite. Both now come from
+   * the score's own bar count (services/scoreCompleteness.ts).
+   */
+  const headline = scoreHeadline(abc);
+  const scoreNote = wholeWorkNote(abc);
+  /** What the PDF control really exports, for the score on screen. */
+  const pdfHint = scorePdfHint(abc);
   /** True while the reader holds a key change that is not in the Library. */
   const dirty = readerIsDirty({ offset, initialOffset: openedOffset, savedOffset });
+
+  /**
+   * THE STACK HEADER SAYS WHAT IS ON SCREEN. "Full score" is a claim about the
+   * work, so it is set from the score's own data and re-set when the reader
+   * re-keys; an excerpt gets an excerpt header (vc69 S8).
+   */
+  useEffect(() => {
+    navigation.setOptions({ title: headline });
+  }, [navigation, headline]);
 
   const pulseKeyChip = useCallback(() => {
     chipPulse.setValue(1);
@@ -409,7 +451,11 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
         {(keyPlan.atFloor || keyPlan.atCeiling) && (
           <Text style={styles.keyLimitNote}>{READER_KEY_LIMIT_LINE}</Text>
         )}
-        <Text style={styles.wholeWorkNote}>{READER_WHOLE_WORK_NOTE}</Text>
+        {/* THE HONEST LINE ABOUT WHAT IS ON SCREEN (vc69 S1). Derived from the
+            score's own bar count: "The whole piece, every bar" for a complete
+            score, "A short excerpt — not the whole piece" for a sample, and
+            nothing at all when the score holds no readable music. */}
+        {scoreNote ? <Text style={styles.wholeWorkNote}>{scoreNote}</Text> : null}
       </View>
 
       {/* THE SCORE ITSELF — the entire piece. `wholeWork` is what makes every bar
@@ -493,7 +539,10 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
             {exportingPdf ? SCORE_PDF_BUSY_LINE : READER_PDF_CTA}
           </Text>
         </Pressable>
-        <Text style={styles.pdfHint}>{READER_PDF_HINT}</Text>
+        {/* THE HINT IS DERIVED FROM THE SCORE (vc69 C1): the PDF holds every bar
+            of the score on screen, which is "the whole score" only when the
+            score's own bar count says so. */}
+        <Text style={styles.pdfHint}>{pdfHint}</Text>
 
         <Text style={styles.freeNote}>{READER_FREE_NOTE}</Text>
       </View>

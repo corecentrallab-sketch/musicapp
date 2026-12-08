@@ -66,6 +66,7 @@ import {
   SCORE_PDF_HINT,
   SCORE_PDF_UNAVAILABLE_MESSAGE,
   scorePdfHandedOverMessage,
+  scorePdfHint,
 } from '../services/scorePdf';
 import { shareScorePdf } from '../services/scorePdfDevice';
 
@@ -208,6 +209,15 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
       : 'C';
     return transposeKeyLabel(source, offset);
   }, [selected, offset]);
+
+  /**
+   * THE HINT UNDER THE PDF CONTROL, DERIVED FROM THE SCORE ON THE STAFF (vc69
+   * C1/S7). "The whole score — every bar" is a claim about the work, and this
+   * card often holds a bundled excerpt; the words now come from the score's own
+   * bar count, so the caption and the badge above it cannot contradict each
+   * other.
+   */
+  const pdfHint = scorePdfHint(transposedAbc);
 
   const step = useCallback(
     (delta: number) => {
@@ -588,7 +598,7 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
             {exportingPdf ? SCORE_PDF_BUSY_LINE : EDITOR_PDF_CTA}
           </Text>
         </Pressable>
-        <Text style={styles.pdfHint}>{EDITOR_PDF_HINT}</Text>
+        <Text style={styles.pdfHint}>{pdfHint}</Text>
       </View>
 
       {/* Save transposed copy */}
