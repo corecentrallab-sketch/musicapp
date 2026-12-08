@@ -256,8 +256,9 @@ assert(
   'PurchaseWebView hands the notice the MODEL sentence',
 );
 assert(
-  SHELL_SRC.indexOf('probeStartupReachability(') >= 0,
-  'the offline question is asked of the app\'s own reachability check (never assumed)',
+  SHELL_SRC.indexOf('NetInfo.fetch()') >= 0 &&
+    SHELL_SRC.indexOf('probeStartupReachability(') < 0,
+  'the offline question is asked of the DEVICE\'s own connectivity (never our API, never assumed)',
 );
 assert(
   SHELL_SRC.indexOf('secondaryLabel={secondDoor ? secondDoor.label : undefined}') >= 0 &&
