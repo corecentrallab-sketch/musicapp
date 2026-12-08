@@ -224,6 +224,10 @@ import {
 import { noteFullScreenTap } from '../services/videoFullScreenOpen';
 import { Ionicons } from '@expo/vector-icons';
 import { ScrubBar } from '../components/ScrubBar';
+// vc69 D: this screen's root IS the shared frame, so the take's trim hint, the
+// notes score and the trim controls are laid out above the system navigation
+// bar's band at every scroll position instead of under it.
+import { ScreenFrame } from '../components/ScreenFrame';
 import { scrubSeekTargetMs } from '../services/videoScrub';
 import { OVERLAY_EMPTY_LINE, OVERLAY_LANE_LABEL } from '../services/videoOverlayLayout';
 // vc60: the one place a read's verdict becomes a sentence (spec §2).
@@ -2110,7 +2114,7 @@ export const PracticeVideoScreen: React.FC<PracticeVideoScreenProps> = ({
           ? VIDEO_NOTHING_TO_WATCH_LINE
           : VIDEO_NOTHING_AT_ALL_LINE;
     return (
-      <View style={styles.container}>
+      <ScreenFrame style={styles.container}>
         {/* vc53, item 2: the page reserves the device's bottom inset, so the last
             control on the watch surface is reachable on a handset with a
             three-button navigation bar. */}
@@ -2545,14 +2549,14 @@ export const PracticeVideoScreen: React.FC<PracticeVideoScreenProps> = ({
             />
           </ScrollView>
         </FullScreenScore>
-      </View>
+      </ScreenFrame>
     );
   }
 
   // ── RECORD MODE ────────────────────────────────────────────────────────────
   if (!permission || (!permission.granted && phase === 'permissions')) {
     return (
-      <View style={styles.container}>
+      <ScreenFrame style={styles.container}>
         <View style={styles.body}>
           <Text style={styles.title}>{PRACTICE_VIDEO_SCREEN_TITLE}</Text>
           <Text style={styles.honest}>{PRACTICE_VIDEO_PERMISSION_LINE}</Text>
@@ -2576,7 +2580,7 @@ export const PracticeVideoScreen: React.FC<PracticeVideoScreenProps> = ({
             </TouchableOpacity>
           ) : null}
         </View>
-      </View>
+      </ScreenFrame>
     );
   }
 
@@ -2593,7 +2597,7 @@ export const PracticeVideoScreen: React.FC<PracticeVideoScreenProps> = ({
   const cameraUp = phase !== 'review' && phase !== 'notes_only';
 
   return (
-    <View style={styles.container}>
+    <ScreenFrame style={styles.container}>
       {/* vc53, item 2: the record/review page reserves the device's bottom inset,
           so "Send to…" and the trim's last control are never under the bar. */}
       <ScrollView
@@ -3219,7 +3223,7 @@ export const PracticeVideoScreen: React.FC<PracticeVideoScreenProps> = ({
         title={PRACTICE_VIDEO_ROW_TITLE}
         onClose={() => setVideoFullOpen(false)}
       />
-    </View>
+    </ScreenFrame>
   );
 };
 

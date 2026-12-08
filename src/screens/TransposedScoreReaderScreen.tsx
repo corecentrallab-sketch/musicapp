@@ -54,6 +54,10 @@ import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../types';
 import { AbcScoreView } from '../components/AbcScoreView';
+// vc69 D: the reader's root IS the shared frame, so its sticky footer (and the
+// "free through launch" line at the bottom of it) is laid out above the system
+// navigation bar's band instead of under it.
+import { ScreenFrame } from '../components/ScreenFrame';
 import { READER_SCALE } from '../services/abcHtml';
 import { SampleBadge } from '../components/SampleBadge';
 import { ScoreLengthLine } from '../components/ScoreLengthLine';
@@ -374,7 +378,7 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
   }, [leaveReader]);
 
   return (
-    <View style={styles.container}>
+    <ScreenFrame style={styles.container}>
       {/* THE STICKY HEADER — it is a sibling of the scroller, so the key control
           and the honest lines can never scroll away from the score. */}
       <View style={styles.headerCard}>
@@ -577,7 +581,7 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
           </View>
         </View>
       )}
-    </View>
+    </ScreenFrame>
   );
 };
 
