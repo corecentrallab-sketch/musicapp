@@ -61,11 +61,26 @@ const readerOptions = renderOptions(reader);
 console.log('D27 — reader scale and card invariance');
 
 // ── 1. THE READER DOCUMENT IS DRAWN BIGGER, AND NOT RESPONSIVE. ─────────────
+// vc69 C: abcjs applies `scale` as a CSS transform on the <svg> — measured, not
+// assumed: at `scale: 1.8` a 32-bar take drew 679 px wide inside a 377 px paper
+// and the document reported a height 1.8× too small. So the wrapped reader
+// document renders at `scale: 1` and does the D27 enlargement the honest way: it
+// lays the music out at `paperWidth / SCALE` and then stretches the finished
+// drawing to the paper. THE FLOOR LIVES ON `SCALE` — the factor the marks are
+// really engraved at — not on the abcjs option, which is deliberately 1. Both
+// halves are guarded, so neither can be dropped without this going red.
+const readerEngraving = Number((reader.match(/var SCALE = ([\d.]+)/) || [])[1]);
 ok('reader document passes a scale', /scale:\s*[\d.]+/.test(readerOptions));
 ok(
   'reader scale is at least the floor that failed vc61',
-  Number((readerOptions.match(/scale:\s*([\d.]+)/) || [])[1]) >= READER_MIN_SCALE,
-  `saw ${(readerOptions.match(/scale:\s*([\d.]+)/) || [])[1]}`,
+  readerEngraving >= READER_MIN_SCALE,
+  `saw ${readerEngraving}`,
+);
+ok(
+  'and it is the scale the document really engraves at (not an option abcjs discards)',
+  Number((readerOptions.match(/scale:\s*([\d.]+)/) || [])[1]) === 1 &&
+    /svg\.style\.transform = "scale\("/.test(reader),
+  'the fit-to-width stretch is what makes SCALE reach the reader',
 );
 ok('reader document has NO responsive resize (it would discard scale)', !readerOptions.includes("responsive: 'resize'"));
 ok('reader document lifts the width cap', reader.includes('max-width: none'));

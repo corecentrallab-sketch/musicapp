@@ -109,11 +109,23 @@ ok(
 );
 ok('the WebView is scrollable while a reader is open', VIEW.includes('scrollEnabled={viewerInteractive}'));
 
-// SOMETHING TO PAN TO. A drawing wider than a body pinned to `width: 100%` is
-// clipped at the right edge and no amount of dragging reaches it — the owner's
-// "text cut off". MUTATION: remove the two rules below and both assertions fail.
-ok('the reader document is as wide as its drawing', /html\s*\{\s*width:\s*max-content;/.test(reader));
-ok('the reader body is never narrower than the screen', /body\s*\{[^}]*min-width:\s*100vw/.test(reader));
+// SOMETHING TO PAN TO → NOTHING LEFT OFF THE EDGE. vc69 C changed the answer to
+// the owner's "text cut off": the reader no longer pans sideways at all. It
+// measures its own plate, lays the tune out at `paperWidth / SCALE`, and stretches
+// the finished drawing to exactly that width — so there is no wider-than-body
+// drawing to clip, and the `html { width: max-content }` / `body { min-width:
+// 100vw }` rules that existed to make a sideways pan reachable are gone WITH the
+// overflow they were there for. What must hold now is the fit itself, and that no
+// width cap shrinks the drawing back down. MUTATION: drop the stretch, or put a
+// max-width cap back on the paper's svg, and this goes red.
+ok(
+  'the reader document is as wide as its drawing (the drawing is fitted to it)',
+  /svg\.style\.transform = "scale\("/.test(reader) && reader.includes('#paper svg { max-width: none; }'),
+);
+ok(
+  'the reader body is never narrower than the screen (the plate is the measured screen width)',
+  /html, body \{ width: 100%/.test(reader) && /paper\.clientWidth/.test(reader),
+);
 
 // ─────────────────────────────────────────────────────────────────────────────
 console.log('\nD37 (2/4) — landscape actually renders the score');

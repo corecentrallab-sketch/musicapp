@@ -120,12 +120,10 @@ const readerHtml = generateAbcReaderHtml(longAbc, '#0b1220', '#ffffff', undefine
 
 // EVERY DOCUMENT INLINES THE WHOLE abcjs LIBRARY, so a bare word like
 // `responsive` or `preferredMeasuresPerLine` matches the library's own source and a
-// guard built on it is green whatever the app does. These four assertions match the
+// guard built on it is green whatever the app does. These assertions match the
 // WRAP SCRIPT the document itself emits instead — `var staffwidth = ` (measured from
 // the paper's real width at draw time), `preferredMeasuresPerLine: bars` (the wrapped
-// form, not a fixed bar count) and the resize handler — and the reader's own fixed
-// `staffwidth: <number>,` render call. Only the wrapped document has the first three;
-// only the reader has the last.
+// form, not a fixed bar count) and the resize handler.
 const WRAP_MEASURES_ITSELF = 'var staffwidth = ';
 const WRAP_SYSTEMS = 'wrap: { preferredMeasuresPerLine: bars }';
 const WRAP_REDRAWS =
@@ -141,19 +139,27 @@ ok(
   'the window document wraps into systems instead of one fixed-width line',
   wrappedHtml.indexOf(WRAP_SYSTEMS) >= 0,
 );
-// The measured-once failure itself: the reader document carries a FIXED staffwidth,
-// which is exactly what makes it the same drawing in every box.
+// vc69 C INVERTED THIS PAIR. The reader USED to be the fixed-width document —
+// the very reason it could not fill the owner's window (F1/F3). It is now the
+// same measuring, wrapping document as the window: it lays the tune out at its
+// own plate's width and re-draws when that width changes, which is what stops a
+// rotated phone keeping a stale layout. So the property worth guarding is no
+// longer "the two differ" but "NEITHER is a fixed drawing" — a fixed one cannot
+// fill a plate and keeps the width it was built at. MUTATION: give the reader a
+// fixed `staffwidth: <number>,` render call again (the old document) and both
+// assertions go red.
 ok(
-  'the reader document is the fixed-width one (why it could not fill a window)',
-  /staffwidth: \d+,/.test(readerHtml) && readerHtml.indexOf(WRAP_MEASURES_ITSELF) < 0,
-  'the reader document no longer carries a fixed staffwidth — re-check F1/F3',
+  'the reader document is no longer the fixed-width one (it fills the plate it is given)',
+  readerHtml.indexOf(WRAP_MEASURES_ITSELF) >= 0 && !/staffwidth: \d+,/.test(readerHtml),
+  'the reader document carries a fixed staffwidth again — F1/F3 return',
 );
 ok(
-  'the window document is NOT the reader document',
-  wrappedHtml !== readerHtml &&
+  'neither document is a fixed drawing: the reader and the window both measure their own box',
+  readerHtml.indexOf(WRAP_MEASURES_ITSELF) >= 0 &&
     wrappedHtml.indexOf(WRAP_MEASURES_ITSELF) >= 0 &&
-    readerHtml.indexOf(WRAP_MEASURES_ITSELF) < 0,
-  'the window document does not measure its own width — it is a fixed drawing',
+    readerHtml.indexOf(WRAP_REDRAWS) >= 0 &&
+    readerHtml.indexOf(WRAP_SYSTEMS) >= 0,
+  'a document that does not measure its own width is a fixed drawing',
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
