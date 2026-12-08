@@ -80,8 +80,10 @@ function readerTakesWindowLock(source: string): boolean {
     src.indexOf('plan.open') >= 0 &&
     src.indexOf('lockAsync(') >= 0 &&
     src.indexOf('priorLock.current = plan.close') >= 0 &&
-    src.indexOf('if (lock === null) await ScreenOrientation.unlockAsync();') >= 0 &&
-    unlocks === 1
+    // vc69 E: ZERO unlocks on the reader path. The restore takes an explicit lock
+    // (`plan.close` is always a real lock), because an unlock defers to the
+    // device's auto-rotate switch and that is OFF on the owner's handset.
+    unlocks === 0
   );
 }
 

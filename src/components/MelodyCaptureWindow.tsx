@@ -53,6 +53,9 @@
  */
 import { useThemedStyles } from '../services/themeStore';
 import { ExpandScoreButton } from './ExpandScoreButton';
+// vc69 D: the hum screen's root IS the shared frame, so the last staff of the
+// score can never be drawn inside the system navigation bar's band.
+import { ScreenFrame } from './ScreenFrame';
 import React from 'react';
 import {
   ActivityIndicator,
@@ -184,7 +187,7 @@ export const MelodyCaptureWindow: React.FC<MelodyCaptureWindowProps> = ({
   const recording = phase === 'recording';
 
   return (
-    <View style={styles.container}>
+    <ScreenFrame style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={onClose} activeOpacity={0.7}>
           <Text style={styles.backText}>{recording ? '✕ Cancel' : '← Back'}</Text>
@@ -470,7 +473,7 @@ export const MelodyCaptureWindow: React.FC<MelodyCaptureWindowProps> = ({
           {children}
         </ScrollView>
       )}
-    </View>
+    </ScreenFrame>
   );
 };
 

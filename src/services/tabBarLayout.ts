@@ -53,3 +53,34 @@ export function sheetBottomPadding(insetsBottom: number, base = 32): number {
   const inset = Number.isFinite(insetsBottom) && insetsBottom > 0 ? insetsBottom : 0;
   return base + inset;
 }
+
+/**
+ * ── THE FOOTER BAND (vc69, D — owner 12-04, vc68 step 5) ──────────────────────
+ *
+ * The strip the SYSTEM NAVIGATION BAR draws over the app. Android 16
+ * (targetSdk 36) is edge-to-edge: the window extends underneath the
+ * gesture/navigation bar, so the OS paints its buttons ON TOP of whatever the
+ * app draws at the bottom of the window.
+ *
+ * THE OWNER'S THREE FAILURES ARE ONE OMISSION. On vc68, live text sat inside
+ * that band on three surfaces:
+ *
+ *   • the take screen — the "e.g. bars 12–16, the run at the end" placeholder
+ *     (PracticeVideoScreen);
+ *   • the reader — "Reading, transposing, saving and sharing are free through
+ *     launch", the last line of its sticky footer (TransposedScoreReaderScreen);
+ *   • the hum screen — the last staff of the hum score (MelodyCaptureWindow).
+ *
+ * Every one of them reserved the band as CONTENT padding. Content padding only
+ * helps once a scroller is at its very end; mid-scroll, and for anything pinned
+ * to the bottom of the screen, the content is still drawn under the bar. That is
+ * why the same complaint came back three times after three padding tweaks.
+ *
+ * THE FIX IS THE FRAME, NOT THE PADDING. `components/ScreenFrame` insets the
+ * VIEWPORT by this number, so nothing a screen scrolls — and nothing it docks —
+ * can be drawn inside the band. Pure function, so the tier1 gate can assert it.
+ */
+export function screenFrameBottomInset(insetsBottom: number): number {
+  const inset = Number.isFinite(insetsBottom) && insetsBottom > 0 ? insetsBottom : 0;
+  return inset;
+}
