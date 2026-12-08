@@ -55,7 +55,7 @@ const tokens = code(read('src/theme/tokens.ts'));
 function renderItemBody(source: string): string {
   const start = source.indexOf('const renderItem = useCallback(');
   if (start < 0) return '';
-  const end = source.indexOf('[abcTexts, openItem, showItemMenu]', start);
+  const end = source.indexOf('[abcTexts, openItem, openItemMenu]', start);
   return end < 0 ? source.slice(start) : source.slice(start, end);
 }
 const row = renderItemBody(screen);
@@ -69,7 +69,7 @@ ok('the row renderer is found in the screen', row.length > 0);
 // state the owner tested) and every guard in this block fails.
 ok(
   'the row renders its own menu Pressable',
-  row.includes('onPress={() => showItemMenu(item)}'),
+  row.includes('onPress={() => openItemMenu(item)}'),
 );
 ok(
   'that trigger carries a glyph a user can see (not an empty target)',
@@ -81,7 +81,7 @@ ok(
 );
 ok(
   'the trigger is a sibling of the row content, not buried in the open handler',
-  row.lastIndexOf('showItemMenu(item)') > row.indexOf('styles.rowBody'),
+  row.lastIndexOf('openItemMenu(item)') > row.indexOf('styles.rowBody'),
 );
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -126,23 +126,30 @@ console.log('RowMenu (3/4) — the long-press and the delete confirm are untouch
 // ─────────────────────────────────────────────────────────────────────────────
 
 // MUTATION: move the menu to onPress-only (dropping onLongPress) and this fails.
-ok('the long-press still opens the same menu', row.includes('onLongPress={() => showItemMenu(item)}'));
+ok('the long-press still opens the same menu', row.includes('onLongPress={() => openItemMenu(item)}'));
 ok('the row tap still opens the item', row.includes('onPress={() => openItem(item)}'));
-const menu = screen.slice(
-  screen.indexOf('const showItemMenu = useCallback('),
-  screen.indexOf('const confirmRename'),
-);
+// vc69 F moved the menu's CONTENTS out of an Alert (Android dropped Delete from
+// five buttons) and into `services/libraryRowMenu`, rendered by the screen. The
+// menu's shape is pinned there; what must survive here is that every option the
+// Alert used to carry is still on offer, and that Delete still asks first.
+const menuService = code(read('src/services/libraryRowMenu.ts'));
 // MUTATION: remove the Delete entry (or its confirm) and this fails.
-ok('the menu still offers Delete', menu.includes("text: 'Delete'"));
+ok(
+  'the menu still offers Delete',
+  /label: 'Delete'/.test(menuService) && /action: 'delete'/.test(menuService),
+);
 ok('the menu still offers Rename, Share and Send to cloud',
-  menu.includes("text: 'Rename'") && menu.includes("text: 'Share'") &&
-    menu.includes("text: 'Send to cloud'"));
+  /label: 'Rename'/.test(menuService) && /label: 'Share'/.test(menuService) &&
+    /label: 'Send to cloud'/.test(menuService));
+const confirmBlock = screen.slice(
+  screen.indexOf('const confirmDeleteItem = useCallback('),
+  screen.indexOf('const menuHandlers = useMemo'),
+);
 ok(
   'delete still asks before it removes anything',
-  menu.includes("Alert.alert(\n              'Delete item'") ||
-    /Alert\.alert\(\s*'Delete item'/.test(menu),
+  confirmBlock.includes("'Delete item'") && /Alert\.alert\(\s*'Delete item'/.test(confirmBlock),
 );
-ok('delete still removes through the library store', menu.includes('removeLibraryItem(item.id)'));
+ok('delete still removes through the library store', /^\s*removeLibraryItem,\s*$/m.test(screen));
 
 // ─────────────────────────────────────────────────────────────────────────────
 console.log('RowMenu (4/4) — one menu, two ways in (never two menus)');
@@ -150,8 +157,8 @@ console.log('RowMenu (4/4) — one menu, two ways in (never two menus)');
 
 // Both affordances must call the SAME callback: a second inline Alert would let
 // the two drift, and a new option added to one would be missing from the other.
-const menuCalls = (row.match(/showItemMenu\(item\)/g) || []).length;
-ok('both affordances open the one showItemMenu', menuCalls === 2, `${menuCalls} call(s)`);
+const menuCalls = (row.match(/openItemMenu\(item\)/g) || []).length;
+ok('both affordances open the one row menu', menuCalls === 2, `${menuCalls} call(s)`);
 ok(
   'the row renderer declares no Alert of its own',
   !/Alert\.alert\(/.test(row),

@@ -35,6 +35,15 @@ import {
   sendItemToCloud,
   shareLibraryItem,
 } from '../services/cloudSync';
+import {
+  LIBRARY_ROW_MENU,
+  LIBRARY_ROW_MENU_TITLE,
+  runLibraryRowMenuAction,
+} from '../services/libraryRowMenu';
+import type {
+  LibraryRowMenuAction,
+  LibraryRowMenuHandlers,
+} from '../services/libraryRowMenu';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -84,6 +93,13 @@ export const LibraryScreen: React.FC = () => {
   // Rename modal state
   const [renameTarget, setRenameTarget] = useState<LibraryItem | null>(null);
   const [renameValue, setRenameValue] = useState('');
+  /**
+   * THE ROW MENU'S TARGET (vc69 F). Which item the rendered menu is open on, or
+   * null when it is closed. The menu used to be one `Alert.alert` with five
+   * buttons; Android draws at most three and silently dropped Delete, so the
+   * menu is now a Modal this screen draws itself — see services/libraryRowMenu.
+   */
+  const [menuTarget, setMenuTarget] = useState<LibraryItem | null>(null);
   /**
    * THE SCORE TEXT of every saved ABC item, by id (UX round 1 step 1, owner 10-18
    * item 5). A row can only say "Sample · 4-bar excerpt" if it has read the score
@@ -228,72 +244,92 @@ export const LibraryScreen: React.FC = () => {
     [navigation]
   );
 
-  const showItemMenu = useCallback(
-    (item: LibraryItem) => {
-      Alert.alert(item.title, 'Library item options', [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Rename',
-          onPress: () => {
-            setRenameValue(item.title);
-            setRenameTarget(item);
-          },
-        },
-        {
-          text: 'Send to cloud',
-          onPress: async () => {
-            try {
-              const queued = await sendItemToCloud(item.id);
-              if (!queued) {
-                Alert.alert(
-                  'No cloud service connected',
-                  'Connect Dropbox or Google Drive first — tap the cloud icon at the top of the Library to open Cloud Sync.'
-                );
-                return;
-              }
-              Alert.alert(
-                'Queued for upload',
-                `"${item.title}" will upload on the next Sync Now (open Cloud Sync from the cloud icon above).`
-              );
-            } catch (e) {
-              Alert.alert('Could not queue item', friendlyCloudError(e));
-            }
-          },
-        },
-        {
-          text: 'Share',
-          onPress: async () => {
-            try {
-              await shareLibraryItem(item);
-            } catch (e) {
-              Alert.alert('Share failed', friendlyCloudError(e));
-            }
-          },
-        },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => {
+  /**
+   * OPEN / CLOSE the rendered row menu. Both the visible "…" trigger and the
+   * row's long-press call `openItemMenu`, so the two ways in cannot drift apart.
+   */
+  const openItemMenu = useCallback(
+    (item: LibraryItem) => setMenuTarget(item),
+    []
+  );
+  const closeItemMenu = useCallback(() => setMenuTarget(null), []);
+
+  /**
+   * DELETE STILL ASKS FIRST (vc69 F). Two buttons, which every platform draws in
+   * full — and a dismissed dialog resolves false, so a back-press cannot delete
+   * anything either.
+   */
+  const confirmDeleteItem = useCallback(
+    (item: LibraryItem) =>
+      new Promise<boolean>((resolve) => {
+        Alert.alert(
+          'Delete item',
+          `Remove "${item.title}" from your library?`,
+          [
+            { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+            {
+              text: 'Delete',
+              style: 'destructive',
+              onPress: () => resolve(true),
+            },
+          ],
+          { cancelable: true, onDismiss: () => resolve(false) }
+        );
+      }),
+    []
+  );
+
+  /** What the four menu actions are allowed to touch. */
+  const menuHandlers = useMemo<LibraryRowMenuHandlers>(
+    () => ({
+      beginRename: (item: LibraryItem) => {
+        setRenameValue(item.title);
+        setRenameTarget(item);
+      },
+      sendToCloud: async (item: LibraryItem) => {
+        try {
+          const queued = await sendItemToCloud(item.id);
+          if (!queued) {
             Alert.alert(
-              'Delete item',
-              `Remove "${item.title}" from your library?`,
-              [
-                { text: 'Cancel', style: 'cancel' },
-                {
-                  text: 'Delete',
-                  style: 'destructive',
-                  onPress: async () => {
-                    await removeLibraryItem(item.id);
-                    await reload();
-                  },
-                },
-              ]
+              'No cloud service connected',
+              'Connect Dropbox or Google Drive first — tap the cloud icon at the top of the Library to open Cloud Sync.'
             );
-          },
-        },
-      ]);
+            return;
+          }
+          Alert.alert(
+            'Queued for upload',
+            `"${item.title}" will upload on the next Sync Now (open Cloud Sync from the cloud icon above).`
+          );
+        } catch (e) {
+          Alert.alert('Could not queue item', friendlyCloudError(e));
+        }
+      },
+      share: async (item: LibraryItem) => {
+        try {
+          await shareLibraryItem(item);
+        } catch (e) {
+          Alert.alert('Share failed', friendlyCloudError(e));
+        }
+      },
+      confirmDelete: confirmDeleteItem,
+      removeLibraryItem,
+      reload,
+    }),
+    [confirmDeleteItem, reload]
+  );
+
+  /**
+   * ONE DISPATCH POINT for every row of the menu. The sheet closes before the
+   * action runs, so the confirm dialog is never drawn behind an open Modal.
+   */
+  const runMenuAction = useCallback(
+    async (action: LibraryRowMenuAction) => {
+      const item = menuTarget;
+      setMenuTarget(null);
+      if (!item) return;
+      await runLibraryRowMenuAction(action, item, menuHandlers);
     },
-    [reload]
+    [menuTarget, menuHandlers]
   );
 
   const confirmRename = useCallback(async () => {
@@ -310,7 +346,7 @@ export const LibraryScreen: React.FC = () => {
       <Pressable
         style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
         onPress={() => openItem(item)}
-        onLongPress={() => showItemMenu(item)}
+        onLongPress={() => openItemMenu(item)}
         accessibilityRole="button"
         accessibilityLabel={
           isOpenableKind(item.kind)
@@ -357,12 +393,12 @@ export const LibraryScreen: React.FC = () => {
         {/* THE VISIBLE ROW MENU. The same menu has always been on this row via
             onLongPress, which nothing on screen announced — the owner tested vc67
             and reported delete missing. This trailing trigger opens the very same
-            showItemMenu (Rename / Send to cloud / Share / Delete), so the menu is
+            row menu (Rename / Send to cloud / Share / Delete), so the menu is
             discoverable by tap; the long-press stays as the second way in. It is
             a 44 pt target, drawn in the spec's control token (#6F7A92). */}
         <Pressable
           style={({ pressed }) => [styles.rowMenu, pressed && styles.rowMenuPressed]}
-          onPress={() => showItemMenu(item)}
+          onPress={() => openItemMenu(item)}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={`Options for ${item.title}: rename, share or delete`}
@@ -375,7 +411,7 @@ export const LibraryScreen: React.FC = () => {
         </Pressable>
       </Pressable>
     ),
-    [abcTexts, openItem, showItemMenu]
+    [abcTexts, openItem, openItemMenu]
   );
 
   // Row 3's destination: the EXISTING catalog search, in place (its browse state is
@@ -413,6 +449,67 @@ export const LibraryScreen: React.FC = () => {
           contentContainerStyle={styles.listContent}
         />
       )}
+
+      {/* THE ROW MENU, DRAWN BY US (vc69 F). An Alert with five buttons is a
+          menu Android quietly truncates to three — it is how Delete went missing
+          on vc68. This Modal draws every entry in LIBRARY_ROW_MENU, so the number
+          of options is our own source's fact, not the platform's limit. The
+          backdrop tap and Cancel both close it; nothing else does. */}
+      <Modal
+        visible={menuTarget !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={closeItemMenu}
+      >
+        <Pressable
+          style={styles.menuBackdrop}
+          onPress={closeItemMenu}
+          accessibilityRole="button"
+          accessibilityLabel="Close the menu"
+        >
+          <View
+            style={styles.menuSheet}
+            onStartShouldSetResponder={() => true}
+          >
+            <Text style={styles.menuTitle} numberOfLines={2}>
+              {menuTarget?.title ?? ''}
+            </Text>
+            <Text style={styles.menuSubtitle}>{LIBRARY_ROW_MENU_TITLE}</Text>
+            {LIBRARY_ROW_MENU.map((entry) => (
+              <Pressable
+                key={entry.action}
+                style={({ pressed }) => [
+                  styles.menuRow,
+                  pressed && styles.menuRowPressed,
+                ]}
+                onPress={() => runMenuAction(entry.action)}
+                accessibilityRole="button"
+                accessibilityLabel={entry.label}
+              >
+                <Ionicons
+                  name={entry.icon as keyof typeof Ionicons.glyphMap}
+                  size={20}
+                  color={
+                    entry.destructive ? colors.accent.primary : colors.border.control
+                  }
+                />
+                <Text style={styles.menuRowLabel}>{entry.label}</Text>
+              </Pressable>
+            ))}
+            <Pressable
+              style={({ pressed }) => [
+                styles.menuRow,
+                pressed && styles.menuRowPressed,
+              ]}
+              onPress={closeItemMenu}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
+            >
+              <Text style={styles.menuRowCancel}>Cancel</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
 
       {/* Rename modal (cross-platform, since Alert.prompt is iOS-only) */}
       <Modal
@@ -576,6 +673,56 @@ const baseStyles = StyleSheet.create({
     color: colors.text.secondary,
     textAlign: 'center',
     lineHeight: 22,
+  },
+  /* THE RENDERED ROW MENU (vc69 F). Same shape language as the rename modal —
+     a dimmed backdrop and one surface card — but the rows are the menu itself,
+     each a 44 pt target with its label on the left of a control-token glyph. */
+  menuBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.s24,
+  },
+  menuSheet: {
+    width: '100%',
+    maxWidth: 400,
+    backgroundColor: colors.bg.surface,
+    borderRadius: radius.modal,
+    paddingVertical: spacing.s8,
+  },
+  menuTitle: {
+    color: colors.text.primary,
+    fontSize: 16,
+    fontWeight: '700',
+    paddingHorizontal: spacing.s16,
+    paddingTop: spacing.s8,
+  },
+  menuSubtitle: {
+    color: colors.text.secondary,
+    fontSize: 13,
+    paddingHorizontal: spacing.s16,
+    paddingBottom: spacing.s8,
+  },
+  menuRow: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.s12,
+    paddingHorizontal: spacing.s16,
+  },
+  menuRowPressed: {
+    backgroundColor: colors.bg.surfaceTinted,
+  },
+  menuRowLabel: {
+    color: colors.text.primary,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  menuRowCancel: {
+    color: colors.text.secondary,
+    fontSize: 15,
+    fontWeight: '600',
   },
   modalBackdrop: {
     flex: 1,

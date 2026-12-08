@@ -320,6 +320,8 @@
     "src/services/landscapeLayout.ts",
     "scripts/r24Orientation.test.ts",
     "scripts/scoreReaderOrientation.test.ts",
+    "src/services/libraryRowMenu.ts",
+    "scripts/libraryRowMenuModal.test.ts",
     "scripts/libraryRowMenuTrigger.test.ts",
     "src/services/tabBarLayout.ts",
     "scripts/vc69FooterBand.test.ts"
