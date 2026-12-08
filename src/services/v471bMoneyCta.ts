@@ -341,6 +341,10 @@ export const AFFILIATE_CTA_SURFACES: Readonly<
     via: '<ModernSongInterstitial',
     note: 'hosts the modern interstitial',
   },
+  'src/components/PurchaseWebView.tsx': {
+    mode: 'direct',
+    note: 'the shared retailer shell — the second-door VSM search line and its disclosure (F2)',
+  },
 };
 
 /**
