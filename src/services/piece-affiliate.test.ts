@@ -18,6 +18,7 @@ import {
   pieceAffiliateQuery,
   pieceAffiliateTitleQuery,
   pieceAffiliateUrl,
+  isSmdArtistPageQuery,
 } from "./piece-affiliate";
 import {
   MUSICNOTES_SEARCH_ORIGIN,
@@ -102,6 +103,38 @@ describe("pieceAffiliateLink (Sheet Music Direct primary)", () => {
     // No composer -> there is no second attempt to offer.
     expect(pieceAffiliateLink("Greensleeves", "")!.altUrl).toBeUndefined();
     expect(pieceAffiliateAltUrl("Greensleeves", "   ")).toBeNull();
+  });
+
+  test("a title that redirects to an SMD artist page is NEVER the primary", () => {
+    // LIVE DEFECT 2026-12-09 (Rondo alla Turca): `query=Rondo alla Turca` answers
+    // 302 -> /artist/rondo-alla-turca, which DROPS tid + affiliateId and shows 2
+    // results. The composer-qualified form keeps the tag and shows 349.
+    const link = pieceAffiliateLink("Rondo alla Turca", "Wolfgang Amadeus Mozart");
+    expect(link).not.toBeNull();
+    expect(link!.usedFallback).toBe(false);
+    expect(link!.url).toContain(
+      `query=${encodeURIComponent("Rondo alla Turca Wolfgang Amadeus Mozart")}`,
+    );
+    expect(link!.url).toContain(`tid=${SMD_AFFILIATE_ID}`);
+    expect(link!.url).toContain(`affiliateId=${SMD_AFFILIATE_ID}`);
+    expect(auditSmdAffiliateUrl(link!.url).ok).toBe(true);
+    // The title-only form must appear NOWHERE in what we emit — it is the form
+    // that loses the tag, so it cannot survive as the second attempt either.
+    expect(link!.url).not.toContain(
+      `query=${encodeURIComponent("Rondo alla Turca")}&`,
+    );
+    expect(link!.altUrl).toBeUndefined();
+    // Case/whitespace variants of the same title are the same deny-list entry, so
+    // they get the composer-qualified primary too (the emitted text keeps the
+    // caller's own casing — the lookup is what is normalised).
+    expect(isSmdArtistPageQuery("  rondo   ALLA turca ")).toBe(true);
+    expect(isSmdArtistPageQuery("Rondo alla Turca ")).toBe(true);
+    expect(isSmdArtistPageQuery("Fur Elise")).toBe(false);
+    expect(
+      pieceAffiliateLink("  rondo   ALLA turca ", "Wolfgang Amadeus Mozart")!.query,
+    ).toContain("Wolfgang Amadeus Mozart");
+    // A composerless piece on the list keeps the title-only query: all there is.
+    expect(pieceAffiliateLink("Rondo alla Turca", "")!.query).toBe("Rondo alla Turca");
   });
 
   test("title-only piece (no composer) still builds an SMD link", () => {
