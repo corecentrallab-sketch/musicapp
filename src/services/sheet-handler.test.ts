@@ -98,6 +98,29 @@ describe("HEAD /api/sheets/<id>.pdf", () => {
     expect(get.headers.get("content-type")).toBe("application/pdf");
     expect(await get.text()).toBe(PDF_BYTES);
   });
+
+  test("Cache-Control is short and revalidating — never immutable / one-year", async () => {
+    // Defect (2026-12-09): `public, max-age=31536000, immutable` kept a pulled
+    // PDF on the Vercel edge for a year (28 pulled CC-BY-SA sheets still 200,
+    // x-vercel-cache: HIT). The route must not promise a year again.
+    for (const method of ["GET", "HEAD"]) {
+      const res = await handleSheetServe(req(method));
+      expect(res.status).toBe(200);
+      const cc = res.headers.get("cache-control") ?? "";
+      const lower = cc.toLowerCase();
+      expect(lower).not.toContain("immutable");
+      expect(lower).not.toContain("31536000");
+      expect(lower).not.toContain("max-age=31536000");
+      // edge copy lives at most a minute, browser revalidates
+      const sMaxAge = /s-maxage=(\d+)/.exec(lower);
+      expect(sMaxAge).not.toBeNull();
+      expect(Number(sMaxAge![1])).toBeLessThanOrEqual(60);
+      expect(/max-age=0(\D|$)/.test(lower)).toBe(true);
+      expect(lower).toContain("must-revalidate");
+      // CORS stays open for the app's PDF viewer
+      expect(res.headers.get("access-control-allow-origin")).toBe("*");
+    }
+  });
 });
 
 describe("failure paths are identical for GET and HEAD", () => {

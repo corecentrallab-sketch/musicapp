@@ -103,6 +103,18 @@ async function fetchSheetObjectFromR2(
   }
 }
 
+/**
+ * Cache-Control for a served sheet — SHORT and revalidating, never `immutable`.
+ *
+ * 2026-12-09 (post CC-BY-SA pull): this route used to send
+ * `public, max-age=31536000, immutable`, so a sheet pulled from R2 kept being
+ * served from the Vercel edge for a year — 28 pulled PDFs still answered 200
+ * with `x-vercel-cache: HIT` after the objects were deleted. A pulled or
+ * replaced score must stop being downloadable within about a minute, so the
+ * edge copy may live at most 60s and the browser must revalidate every time.
+ */
+export const SHEET_CACHE_CONTROL = "public, max-age=0, s-maxage=60, must-revalidate";
+
 let fetchObject: SheetObjectFetcher = fetchSheetObjectFromR2;
 
 /**
@@ -145,7 +157,7 @@ export async function handleSheetServe(req: Request): Promise<Response> {
     ...CORS_HEADERS,
     "Content-Type": "application/pdf",
     "Content-Disposition": `inline; filename="${pieceId}.pdf"`,
-    "Cache-Control": "public, max-age=31536000, immutable",
+    "Cache-Control": SHEET_CACHE_CONTROL,
     "Access-Control-Allow-Origin": "*",
   };
   if (result.contentLength != null) {
