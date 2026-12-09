@@ -91,13 +91,179 @@ function cleanPart(part: string): string {
   return part.replace(/\s+/g, " ").trim();
 }
 
+/** Collapse whitespace and pull punctuation back onto the token it follows. */
+function collapsePunctuation(text: string): string {
+  return text.replace(/\s+/g, " ").replace(/\s+([.,;:])/g, "$1").trim();
+}
+
+/**
+ * ---------------------------------------------------------------------------
+ * OUR OWN TITLE DECORATION (2026-12-09)
+ * ---------------------------------------------------------------------------
+ * A large share of the 163 catalog rows whose Sheet Music Direct page came back
+ * EMPTY (595-link sweep, `sweep-595-postdeploy-2026-12-09.csv`) are poisoned by
+ * annotations WE put on the title, not by SMD's catalogue. SMD's matcher scores
+ * every extra token, so `Prelude and Fugue in C Major (WTC Book 1)` returns
+ * nothing while `Prelude and Fugue in C Major` returns a full page.
+ *
+ * Measured across all 595 titles, our decoration is exactly these families:
+ *   - a parenthetical annotation we append — `(piano arrangement)` 35 rows,
+ *     `(WTC Book 1)` 48, `(WTC Book 2)` 17, `(organ/piano)` 1,
+ *     `(Anna Magdalena Notebook)` 5;
+ *   - movement numbering — `Nº. 8. Russian Air.` / `No. 3` — leading, or trailing
+ *     after a separator (`Twelve Monferrine: No. 3` → `Twelve Monferrine`);
+ *   - trailing punctuation (`... Krakoviak.`) and a space before a full stop.
+ * Genuine nicknames inside brackets (`(Moonlight)`, `(Für Elise)`, `(Emperor)`)
+ * are NOT decoration and are left alone: they are part of how the piece is known.
+ */
+const TITLE_DECORATION_PAREN =
+  /\([^()]*(?:arrangement|organ\/piano|piano\/guitar|\bWTC\b|notebook)[^()]*\)/gi;
+/** `Nº. 8.` / `No. 3` / `Number 12` at the START — always a movement number. */
+const LEADING_MOVEMENT_NUMBER =
+  /^\s*(?:N[º°o]\.?|No\.?|Number)\s*(?:[0-9]{1,3}|[IVXLC]{1,6})\.?\s+(?=\S)/i;
+/**
+ * `: No. 3` / `, No. 4` / `— No. 2` after a separator. The separator is
+ * REQUIRED so a real title keeps its number: `Symphony No. 5 in C Minor` and
+ * `Scherzo No. 3 in C-sharp Minor` are untouched, because dropping that number
+ * would search for a different work.
+ */
+const TRAILING_MOVEMENT_NUMBER =
+  /\s*[:,.–—-]\s*(?:N[º°o]\.?|No\.?)\s*(?:[0-9]{1,3}|[IVXLC]{1,6})\.?(?=\s|$)/gi;
+
+/** Strip the title decoration we added, leaving the words a musician would type. */
+export function stripTitleDecoration(title: string): string {
+  const stripped = title
+    .replace(TITLE_DECORATION_PAREN, " ")
+    .replace(LEADING_MOVEMENT_NUMBER, "")
+    .replace(TRAILING_MOVEMENT_NUMBER, " ");
+  return collapsePunctuation(stripped).replace(/[\s.,;:]+$/, "");
+}
+
 /**
  * The PRIMARY search text for a catalog piece: the TITLE ALONE (round-4 audit
- * F2). A composer token pushes SMD's matcher to zero results on a large share of
- * the catalog, so it never goes in the first query.
+ * F2), with our own decoration stripped (see above). A composer token pushes
+ * SMD's matcher to zero results on a large share of the catalog, so it never
+ * goes in the first query.
  */
 export function pieceAffiliateTitleQuery(title: string): string {
-  return cleanPart(title);
+  return stripTitleDecoration(title);
+}
+
+/**
+ * The WORK-LEVEL search text: the piece's parent work, with the movement dropped.
+ *
+ * Measured on the sweep's empty rows, the movement half is what SMD's matcher
+ * chokes on — `Lute Suite BWV 997: 2. Fuga` returns nothing while the work
+ * `Lute Suite BWV 997` returns 68 results, and `Songs Without Words — Spinning
+ * Song` returns nothing while `Songs Without Words` returns a full page. So the
+ * work is the em-dash/colon prefix, or the decorated title with every bracket
+ * dropped. Returns undefined when there is nothing to fall back to (no
+ * separator, no bracket — i.e. the work IS the title).
+ */
+export function pieceAffiliateWorkQuery(title: string): string | undefined {
+  const specific = stripTitleDecoration(title);
+  if (specific === "") return undefined;
+  const dash = specific.indexOf("—");
+  const colon = specific.indexOf(":");
+  let work: string;
+  if (dash !== -1) work = specific.slice(0, dash);
+  else if (colon !== -1) work = specific.slice(0, colon);
+  else work = specific.replace(/\s*\([^()]*\)/g, " ");
+  work = collapsePunctuation(work).replace(/^[\s.,;:—]+/, "").replace(/[\s.,;:—]+$/, "");
+  return work !== "" && work !== specific ? work : undefined;
+}
+
+/**
+ * SMD EMPTY-QUERY LIST (2026-12-09, live-probed end to end).
+ *
+ * The title query is only replaced when the CLEANED title query is KNOWN to
+ * come back empty on Sheet Music Direct. Guessing would break the rows that
+ * already work, so this list is measured, not inferred: every entry is a query
+ * the generator emits, re-probed against SMD, which answered with an empty page
+ * (HTTP 404 carrying SMD's own "No Results" page). 59 distinct queries across 61
+ * of the 595 catalog rows.
+ *
+ * What happens to a listed query, in order:
+ *   1. the WORK-LEVEL query is used when the title has one (38 rows; 33 of them
+ *      then return results);
+ *   2. otherwise the title is left exactly as the catalogue spells it — the form
+ *      that was already being emitted. That second rung is measured too:
+ *      `The Blue Danube` returns nothing, while the decorated
+ *      `The Blue Danube (piano arrangement)` returns 12 results, so stripping
+ *      the decoration there would have traded a working page for an empty one.
+ *
+ * Keys are the normalised query (case-folded, whitespace-collapsed).
+ *
+ * Evidence: `audit/sweep-595-postdeploy-2026-12-09.csv` (before, 432 PASS /
+ * 163 ZERO-RESULTS) and `audit/sweep-595-after-queryfix-2026-12-09.csv` (after,
+ * 568 PASS / 27 ZERO-RESULTS, no PASS row regressed), both in the team's shared
+ * evidence directory.
+ */
+export const SMD_EMPTY_QUERIES: readonly string[] = [
+  "a musical snuffbox",
+  "air from the ballet of nina",
+  "album for the young — fröhlicher landmann",
+  "album for the young — melodie",
+  "album for the young — soldatenmarsch",
+  "art of finger dexterity — study in c major",
+  "ballade in d minor (edward)",
+  "children's album — march of the wooden soldiers",
+  "claro de luna (beethoven's moonlight sonata)",
+  "danish air",
+  "echo fantasia in c major",
+  "fantasiestücke — warum?",
+  "impromptu in e-flat minor",
+  "keyboard suite no. 5 in e major (the harmonious blacksmith)",
+  "la candeur (candor)",
+  "le petit tambour",
+  "lute suite bwv 997: 2. fuga",
+  "lute suite bwv 997: 3. sarabande",
+  "lute suite bwv 997: 4. gigue",
+  "lute suite bwv 997: 5. double",
+  "lyric pieces — berceuse",
+  "nocturne in e minor (posth.)",
+  "old saxon air",
+  "pavana lachrymae",
+  "pavana no. 2",
+  "piano concerto no. 1 — opening theme",
+  "piano sonata in f-sharp minor — adagio",
+  "polish air. krakoviak",
+  "polish national air",
+  "practical method for beginners — study in c major",
+  "preludes in progressive keys (méthode complète)",
+  "preludes in progressive keys from méthode complète pour guitare",
+  "préludes book 1 — la cathédrale engloutie",
+  "préludes book 1 — les sons et les parfums tournent dans l'air du soir",
+  "préludes book 2 — feux d'artifice",
+  "pyrenese melody",
+  "rondo capriccioso in e major",
+  "scherzo no. 3 in c-sharp minor",
+  "school of velocity — study in c major",
+  "sonata in d minor (toccata)",
+  "sonata in e major (cortège)",
+  "songs without words — duetto",
+  "songs without words — spinning song",
+  "songs without words — venetian boat song no. 1",
+  "stabat mater — opening",
+  "suite española — cataluña",
+  "symphony no. 5 in c minor (fate)",
+  "symphony no. 9 in d minor (choral) — ode to joy",
+  "the blue danube",
+  "the king's hunting jig",
+  "the lord of salisbury's pavane",
+  "thirty new studies — study in c major",
+  "thirty-six original dances (waltzes)",
+  "tombeau sur la mort de m. blancrocher",
+  "variations on a theme by duport",
+  "venetian air. “la biondina”",
+  "vive henri quatre",
+  "étude in e minor (the avalanche)",
+  "étude transcendante no. 3 (paysage)",
+];
+
+/** True when a TITLE query is known to return an empty SMD page. */
+export function isSmdEmptyQuery(query: string): boolean {
+  return SMD_EMPTY_QUERIES.includes(normaliseSmdQuery(query));
 }
 
 /**
@@ -173,11 +339,22 @@ export function pieceAffiliateLink(
   composer: string,
   builders: PieceAffiliateBuilders = DEFAULT_BUILDERS,
 ): PieceAffiliateLink | null {
-  const titleQuery = pieceAffiliateTitleQuery(title);
-  if (titleQuery === "") return null;
+  const specificQuery = pieceAffiliateTitleQuery(title);
+  if (specificQuery === "") return null;
+
+  // A title query measured EMPTY on Sheet Music Direct is replaced (see
+  // SMD_EMPTY_QUERIES): first by the work-level query — `Songs Without Words —
+  // Spinning Song` finds nothing, `Songs Without Words` finds a full page — and,
+  // when the title has no work to fall back to, by the title exactly as the
+  // catalogue spells it, which is the form that was already working. Every other
+  // row keeps its cleaned title query untouched.
+  const workQuery = pieceAffiliateWorkQuery(title);
+  const titleQuery = !isSmdEmptyQuery(specificQuery)
+    ? specificQuery
+    : (workQuery ?? cleanPart(title));
 
   // The second attempt only exists when the composer actually adds a token.
-  const fullQuery = pieceAffiliateQuery(title, composer);
+  const fullQuery = pieceAffiliateQuery(titleQuery, composer);
   const composerAddsToken = fullQuery !== "" && fullQuery !== titleQuery;
 
   // A title-only query that SMD redirects to its own artist page loses `tid` and
