@@ -137,6 +137,35 @@ describe("pieceAffiliateLink (Sheet Music Direct primary)", () => {
     expect(pieceAffiliateLink("Rondo alla Turca", "")!.query).toBe("Rondo alla Turca");
   });
 
+  test("The Entertainer keeps the tag: composer-qualified primary, never the artist page", () => {
+    // LIVE DEFECT 2026-12-09 (The Entertainer, piece
+    // b66840d5-0fd4-4e60-b8c4-3009362bfc85): `query=The Entertainer` answers
+    // 302 -> /artist/the-entertainer, which DROPS tid + affiliateId.
+    // `query=The Entertainer Scott Joplin` answers 200 with tid=67650 intact.
+    const link = pieceAffiliateLink("The Entertainer", "Scott Joplin");
+    expect(link).not.toBeNull();
+    expect(link!.usedFallback).toBe(false);
+    expect(link!.retailer).toBe(SMD_RETAILER_NAME);
+    expect(link!.query).toBe("The Entertainer Scott Joplin");
+    expect(link!.url).toContain(
+      `query=${encodeURIComponent("The Entertainer Scott Joplin")}`,
+    );
+    expect(link!.url).toContain(`tid=${SMD_AFFILIATE_ID}`);
+    expect(link!.url).toContain(`affiliateId=${SMD_AFFILIATE_ID}`);
+    expect(auditSmdAffiliateUrl(link!.url).ok).toBe(true);
+    // The title-only form must appear NOWHERE in what we emit — it is the form
+    // that loses the tag, so it cannot survive as the second attempt either.
+    expect(link!.url).not.toContain(
+      `query=${encodeURIComponent("The Entertainer")}&`,
+    );
+    expect(link!.altUrl).toBeUndefined();
+    // Case/whitespace variants are the same deny-list entry.
+    expect(isSmdArtistPageQuery("  the   ENTERTAINER ")).toBe(true);
+    expect(
+      pieceAffiliateLink("  the   ENTERTAINER ", "Scott Joplin")!.query,
+    ).toContain("Scott Joplin");
+  });
+
   test("title-only piece (no composer) still builds an SMD link", () => {
     const link = pieceAffiliateLink("Greensleeves", "");
     expect(link!.usedFallback).toBe(false);

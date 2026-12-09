@@ -119,7 +119,13 @@ export function pieceAffiliateTitleQuery(title: string): string {
  * (case-folded, whitespace-collapsed). Entries are MEASURED — each was fetched
  * with redirects followed and the final URL read back — never guessed.
  */
-export const SMD_ARTIST_PAGE_QUERIES: readonly string[] = ["rondo alla turca"];
+export const SMD_ARTIST_PAGE_QUERIES: readonly string[] = [
+  "rondo alla turca",
+  // The Entertainer (Scott Joplin, piece b66840d5-0fd4-4e60-b8c4-3009362bfc85):
+  // `query=The Entertainer` answers 302 -> /artist/the-entertainer with tid gone;
+  // `query=The Entertainer Scott Joplin` answers 200 with tid=67650 intact.
+  "the entertainer",
+];
 
 /** Normalise a query for the artist-page deny list (case-folded, collapsed). */
 export function normaliseSmdQuery(query: string): string {
