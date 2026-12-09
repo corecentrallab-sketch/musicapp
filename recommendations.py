@@ -200,7 +200,7 @@ def cmd_checklist(args):
         out.append("%d. **%s**  %s" % (n, it["id"], it["title"]))
         if it["status"] == "FIXED_UNPROVEN":
             out.append(
-                "   - claimed fixed in %s — not yet seen on a phone, so re-test it"
+                "   - ships in %s — not yet seen on a phone, so test it"
                 % (it.get("last_tested_build") or "an earlier build")
             )
         # Prefer what the user should see NOW. `owner_words` is the historic
@@ -210,6 +210,11 @@ def cmd_checklist(args):
         # would reproduce the very failure the fix removes.
         expected = it.get("shouldSee") or it["owner_words"]
         out.append("   - SHOULD SEE: \"%s\"" % " ".join(expected.split()))
+        # What a fail looks like, in the same words the step is judged by: the
+        # owner replies "Fail" and a screenshot, so the step has to say which
+        # picture counts as the fail before he takes it.
+        if it.get("failure"):
+            out.append("   - FAILURE LOOKS LIKE: %s" % " ".join(it["failure"].split()))
         out.append("   - from: %s" % it["source"])
         if it.get("notes"):
             out.append("   - note: %s" % " ".join(it["notes"].split()))

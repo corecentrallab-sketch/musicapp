@@ -6,7 +6,8 @@
     "source": "v65 #2",
     "status": "OPEN",
     "last_tested_build": "v65",
-    "notes": "Never fixed. vc67 did not touch this surface."
+    "notes": "Never fixed. vc67 did not touch this surface.",
+    "failure": "The header and footer hide but the page still does not fill the screen (white margins, or a fixed-height box around the page)."
   },
   {
     "id": "R2",
@@ -24,8 +25,10 @@
     "owner_words": "a score in the Library eg: fur Elise still is cut off... when clicked full score - the score is cut off and it is not displaying the full score either (this problem keeps recurring)",
     "source": "v65 #4, v66 A4a",
     "status": "FIXED_UNPROVEN",
-    "last_tested_build": "v67",
-    "notes": "v67 #3 was ambiguous - 'Stays in portrait as Auto rotate is still off on the phone' then 'Pass.' later - so this CANNOT be marked PASS on that evidence, and the lead will not guess. v68 settles it with one unambiguous step: open a Library score (Fur Elise), tap full screen, then TURN THE PHONE SIDEWAYS. Report whether the page rotates and fills the screen. Auto-rotate stays OFF - the app itself must rotate the page. If it does not rotate, this is still broken.\n\nAMBIGUITY RESOLVED 12-01: the owner confirms the vc67 PHONE test ran with auto-rotate OFF, and vc67 pins phones to PORTRAIT_UP in App.tsx - so the Library reader COULD NOT rotate on that test. 'Stays in portrait as Auto rotate is still off' was therefore expected behaviour, not a failure, and the 'Pass' referred to the cut-off fix. Rotation was never testable on vc67. The v68 step now genuinely tests it, because the new lock forces rotation with auto-rotate off."
+    "last_tested_build": "vc69",
+    "notes": "v67 #3 was ambiguous - 'Stays in portrait as Auto rotate is still off on the phone' then 'Pass.' later - so this CANNOT be marked PASS on that evidence, and the lead will not guess. v68 settles it with one unambiguous step: open a Library score (Fur Elise), tap full screen, then TURN THE PHONE SIDEWAYS. Report whether the page rotates and fills the screen. Auto-rotate stays OFF - the app itself must rotate the page. If it does not rotate, this is still broken.\n\nAMBIGUITY RESOLVED 12-01: the owner confirms the vc67 PHONE test ran with auto-rotate OFF, and vc67 pins phones to PORTRAIT_UP in App.tsx - so the Library reader COULD NOT rotate on that test. 'Stays in portrait as Auto rotate is still off' was therefore expected behaviour, not a failure, and the 'Pass' referred to the cut-off fix. Rotation was never testable on vc67. The v68 step now genuinely tests it, because the new lock forces rotation with auto-rotate off.",
+    "shouldSee": "Open a Library score (Fur Elise). Tap full screen, then TURN THE PHONE SIDEWAYS with auto-rotate OFF. The page rotates and fills the screen, and the score is not cut off.",
+    "failure": "It stays upright when the phone is turned, or the score is still cut off, or the old fixed strip is still visible."
   },
   {
     "id": "R4",
@@ -33,35 +36,43 @@
     "owner_words": "The vc65 'cut-off library page' and 'empty full screen' are the same bug — both must be gone. REPORT IF: the library score still shows the old fixed strip.",
     "source": "v67",
     "status": "FIXED_UNPROVEN",
-    "last_tested_build": "v67",
-    "notes": "Same ambiguity as R3, same single test: Library score -> full screen -> turn the phone sideways. Also report whether the old fixed strip is still visible. If either is wrong, both are still broken - they are one bug.\n\nAMBIGUITY RESOLVED 12-01: the owner confirms the vc67 PHONE test ran with auto-rotate OFF, and vc67 pins phones to PORTRAIT_UP in App.tsx - so the Library reader COULD NOT rotate on that test. 'Stays in portrait as Auto rotate is still off' was therefore expected behaviour, not a failure, and the 'Pass' referred to the cut-off fix. Rotation was never testable on vc67. The v68 step now genuinely tests it, because the new lock forces rotation with auto-rotate off."
+    "last_tested_build": "vc69",
+    "notes": "Same ambiguity as R3, same single test: Library score -> full screen -> turn the phone sideways. Also report whether the old fixed strip is still visible. If either is wrong, both are still broken - they are one bug.\n\nAMBIGUITY RESOLVED 12-01: the owner confirms the vc67 PHONE test ran with auto-rotate OFF, and vc67 pins phones to PORTRAIT_UP in App.tsx - so the Library reader COULD NOT rotate on that test. 'Stays in portrait as Auto rotate is still off' was therefore expected behaviour, not a failure, and the 'Pass' referred to the cut-off fix. Rotation was never testable on vc67. The v68 step now genuinely tests it, because the new lock forces rotation with auto-rotate off.",
+    "shouldSee": "Same test as R3: Library score -> full screen -> turn the phone sideways. The page fills the screen and the old fixed strip is gone.",
+    "failure": "The old fixed strip is still there, or the full screen comes up empty."
   },
   {
     "id": "R5",
     "title": "Notation editor score renders only partially",
     "owner_words": "Notation Editor - sheet music full screen but sheet music renders only partially again as a dead end as it cannot be read. It is obscured.",
     "source": "v67",
-    "status": "OPEN",
-    "last_tested_build": "v67",
-    "notes": "The third reader — untouched by vc67."
+    "status": "FIXED_UNPROVEN",
+    "last_tested_build": "vc69",
+    "notes": "The third reader. vc69 fix B+C: plate fit and data-derived copy were fixed at the plate, so the editor gets both. Unproven on a phone.",
+    "shouldSee": "Open the notation editor on Anvil Chorus, then on Fur Elise. The heading is whole (not clipped at either end), the caption matches the bar count actually in the file (not 'the whole score - every bar' over a 16-bar opening theme), and the score scrolls to its last staff without a dead end.",
+    "failure": "The heading is still clipped, the caption still claims the whole score over an excerpt, or the score still cannot be read to the end."
   },
   {
     "id": "R6",
     "title": "Footer obscures page text, app-wide",
     "owner_words": "the page text again is obscured again by the footer in this fix. Repair this throughout the app for all pages to resolve properly for the user to read all pages so as they are not obscured.",
     "source": "v66 A4b + A5 NB, repeated v67",
-    "status": "OPEN",
-    "last_tested_build": "v67",
-    "notes": "The most repeated request in the three emails."
+    "status": "FIXED_UNPROVEN",
+    "last_tested_build": "vc69",
+    "notes": "vc69 fix D: one screen frame with the bottom inset, not three patched screens. Unproven on a phone.",
+    "shouldSee": "On the take screen look at 'e.g. bars 12-16, the run at the end'; in the reader look at 'Reading, transposing, saving and sharing are free through launch'; on the hum screen scroll the score to its last staff. All three sit fully ABOVE the system navigation bar at every scroll position, not only at the end. Then switch to three-button navigation if you can: the reserve follows the bar you actually use (bigger for three buttons, smaller for gestures).",
+    "failure": "Any of those lines sits under the navigation band, or is only clear once you reach the end of the scroll, or the reserve does not change with the navigation style."
   },
   {
     "id": "R7",
     "title": "A 3-minute take reads only ~30 bars and does not say so",
     "owner_words": "the 3 minute take only shows 30 bars... If only it is one minute - then it plainly needs to say so for the user. It reads very confusingly.",
     "source": "v65 #3 NB",
-    "status": "OPEN",
+    "status": "DEFERRED",
     "last_tested_build": "v65",
-    "notes": "The coverage line must state what was actually read."
+    "notes": "The coverage line must state what was actually read.",
+    "deferred_reason": "The full 3-minute read is the biggest remaining item and is not in this build (vc69 handoff: out of scope). Expect the same short bar count; report it as a known open item, not a new fail.",
+    "failure": "A 3:00 take still reads far fewer bars than the take contains."
   },
   {
     "id": "R8",
@@ -99,7 +110,8 @@
     "owner_words": "Make this page a sales page for the user to click through and buy as it's not making them click through to make a sale. Too many distractions/options on the page.",
     "source": "v66 C1 (Fail)",
     "status": "OPEN",
-    "last_tested_build": "v66"
+    "last_tested_build": "v66",
+    "failure": "The result page still reads as an information page: no obvious buy route above the fold, or the retailer block out of sight."
   },
   {
     "id": "R12",
@@ -107,7 +119,8 @@
     "owner_words": "too much unnecessary text under the Get official sheet music button. The other retailers are at the bottom of the page almost out of the users sight. This sales page needs position fixing so the user will click through and buy.",
     "source": "v66 C3/C4 NB",
     "status": "OPEN",
-    "last_tested_build": "v66"
+    "last_tested_build": "v66",
+    "failure": "The retailer block is below the fold, or almost out of sight, when the result page opens."
   },
   {
     "id": "R13",
@@ -116,7 +129,8 @@
     "source": "v66 C5 (Fail)",
     "status": "OPEN",
     "last_tested_build": "v66",
-    "notes": "Scanner rework merged (#258), not in a build yet."
+    "notes": "Scanner rework merged (#258), not in a build yet.",
+    "failure": "The scan panel for a piece we do not hold offers no retailer route and no search - a dead end."
   },
   {
     "id": "R14",
@@ -126,7 +140,8 @@
     "status": "FIXED_UNPROVEN",
     "last_tested_build": "v67",
     "notes": "DECIDED 12-01 (owner asked for the lead's recommendation and accepted it): WORDING ONLY, no gif. The offline screen is a dead end - the user needs what happened and what to do next, and motion does not help. R15 means every error surface gets the same treatment, so a gif would mean an animated asset on all of them at every density, on the launch-critical path where the tab engine is the real dependency. A gif can be revisited AFTER launch, on the offline screen only.\nCOPY (locked): [existing NoteSnap icon mark, static, small] / 'NoteSnap is disconnected from the internet' / 'To get the best from NoteSnap, connect to the internet.' / a small 'Error details' reveal at the bottom.\nThe bottom reveal is ONE shared component with R15 and R23 - build all three as one piece of work.\n\nBUILT 12-03, merged as 458de17 (PR #261, squash) - src/components/DisconnectedNotice.tsx, locked copy verbatim, no gif. Wired into PurchaseWebView (the one shell behind the family page, piece page, History and Find-a-Piece) with onHttpError added and a ~12 s onLoadStart/onLoadEnd timer for the load that never errors; PieceDetailScreen no longer returns silently on an empty URL. Lead re-ran the full test:tier1 chain: EXIT=0, last suite RowMenu passed. COVERED SINCE PR #262 (round-4 audit D1): ModernSongInterstitial.tsx imports and mounts PurchaseWebView and references DisconnectedNotice, so the modern-song retailer tap goes through the one shell and gets the same error surface. It is the primary money path, so it is in scope for the v68 airplane-mode tap. STILL UNPROVEN ON A DEVICE: the airplane-mode tap on each surface. v68 step must ask for it.",
-    "shouldSee": "Turn airplane mode ON. Open any piece and tap the retailer button (or 'Get the official sheet music'). Do NOT wait long: within about 12 seconds the dark page is replaced by a light panel with the NoteSnap mark, 'NoteSnap is disconnected from the internet', 'To get the best from NoteSnap, connect to the internet.', and a small 'Error details' at the bottom. Tap 'Error details' - one technical line appears. No gif. Same on the family page, History and Find-a-Piece. Then the modern-song surface: recognize a modern song, open its retailer and tap it with airplane mode ON - that is the primary money path and it now uses the same shell, so the same panel must appear."
+    "shouldSee": "Turn airplane mode ON. Open any piece and tap the retailer button (or 'Get the official sheet music'). Do NOT wait long: within about 12 seconds the dark page is replaced by a light panel with the NoteSnap mark, 'NoteSnap is disconnected from the internet', 'To get the best from NoteSnap, connect to the internet.', and a small 'Error details' at the bottom. Tap 'Error details' - one technical line appears. No gif. Same on the family page, History and Find-a-Piece. Then the modern-song surface: recognize a modern song, open its retailer and tap it with airplane mode ON - that is the primary money path and it now uses the same shell, so the same panel must appear.",
+    "failure": "With airplane mode ON the tap shows no NoteSnap panel at all (blank page or a spinner that never stops), or the panel has no 'Error details'."
   },
   {
     "id": "R15",
@@ -136,7 +151,8 @@
     "status": "FIXED_UNPROVEN",
     "last_tested_build": "v68",
     "notes": "DONE IN BUILD v68 (merge 32c663c, PR #266). One component, no per-screen wording: DisconnectedNotice now takes title/body/retryLabel/secondaryLabel, the owner-locked offline copy stays byte-identical AND stays the default, and every other surface's sentence lives in src/services/errorSurfaces.ts. Converted: score PDF won't open, score won't draw (AbcScoreView had no failure callback at all - a broken score was a silent blank box), full-screen score window with no score, Library PDF reader (its Alert is gone), tuner mic/decode failure, cloud sync failed pass (a real state with a retry, not a dismissable Alert), recognition error phase, and the app's own offline start. Guard: scripts/r15ErrorSurfaces.test.ts, 68 assertions, 6 mutation probes, and every non-offline line is asserted NOT to mention the internet, the network or being offline - a mic failure must never claim the app is disconnected. DELIBERATELY NOT CONVERTED: the hum and modern-search error modals (their copy is pinned by the modernRetailerInterstitial/frontDoor guards - a separate guard change), inline chips and cards, and per-button Alerts in the cloud import/connect paths. NOT PROVEN ON A PHONE YET.",
-    "shouldSee": "Airplane mode ON, then close NoteSnap completely and open it again. The launch screen shows the NoteSnap mark, 'NoteSnap is disconnected from the internet', 'To get the best from NoteSnap, connect to the internet.', a 'Try again' pill and 'Continue offline'. Tap 'Continue offline' - the app opens normally and your Library still reads offline. Tap 'Error details' - one technical line appears. THEN THE OTHER SURFACES: in the tuner, start a take with the microphone blocked (another app holding it, or microphone permission off) - the page must say 'NoteSnap could not take a reading' in its own words, NOT the internet sentence, with its own Error details and a Try again that re-runs the take. With airplane mode ON, run a cloud sync - the provider card shows 'NoteSnap could not finish that sync' with a retry, not a pop-up."
+    "shouldSee": "Airplane mode ON, then close NoteSnap completely and open it again. The launch screen shows the NoteSnap mark, 'NoteSnap is disconnected from the internet', 'To get the best from NoteSnap, connect to the internet.', a 'Try again' pill and 'Continue offline'. Tap 'Continue offline' - the app opens normally and your Library still reads offline. Tap 'Error details' - one technical line appears. THEN THE OTHER SURFACES: in the tuner, start a take with the microphone blocked (another app holding it, or microphone permission off) - the page must say 'NoteSnap could not take a reading' in its own words, NOT the internet sentence, with its own Error details and a Try again that re-runs the take. With airplane mode ON, run a cloud sync - the provider card shows 'NoteSnap could not finish that sync' with a retry, not a pop-up.",
+    "failure": "A microphone, score or cloud failure shows the internet sentence, or shows no message at all."
   },
   {
     "id": "R16",
@@ -145,7 +161,8 @@
     "source": "v67 #4",
     "status": "OPEN",
     "last_tested_build": "v67",
-    "notes": "Silence floor moved -40 to -50 dBFS, still fires."
+    "notes": "Silence floor moved -40 to -50 dBFS, still fires.",
+    "failure": "The 'Move closer' prompt appears while music is plainly audible."
   },
   {
     "id": "R17",
@@ -153,7 +170,8 @@
     "owner_words": "improve sensitivity of sampling for the next build to avoid this error again",
     "source": "v67 NB",
     "status": "OPEN",
-    "last_tested_build": "v67"
+    "last_tested_build": "v67",
+    "failure": "A quiet or distant source is still not picked up at the distance the owner reported."
   },
   {
     "id": "R18",
@@ -161,7 +179,8 @@
     "owner_words": "Error text is poorly spaced apart and crammed into the page. Fix this for next build.",
     "source": "v67 NB",
     "status": "OPEN",
-    "last_tested_build": "v67"
+    "last_tested_build": "v67",
+    "failure": "Error text is still crammed against the page edge or the lines run together."
   },
   {
     "id": "R19",
@@ -170,7 +189,8 @@
     "source": "v66 A1 NB",
     "status": "OPEN",
     "last_tested_build": "v66",
-    "notes": "The 'View Sheet music' button is hard to read."
+    "notes": "The 'View Sheet music' button is hard to read.",
+    "failure": "The 'View Sheet music' button is still there, and still hard to read."
   },
   {
     "id": "R20",
@@ -178,9 +198,10 @@
     "owner_words": "in Library there needs to be a delete button — Suggest press and hold file to delete function",
     "source": "v66 B1 NB, v67",
     "status": "FIXED_UNPROVEN",
-    "last_tested_build": "v67",
-    "notes": "OWNER EMAIL 12-01 11:42: 'Make sure that you add the delete option in library ... into next build.' He cites the v65 on-device email as the source.\n\nFINDING - THE FEATURE ALREADY EXISTS AND ALREADY SHIPPED IN vc67. It is NOT missing. Verified in source:\n  src/screens/LibraryScreen.tsx renderItem() is the SINGLE row renderer for every Library item kind\n  (pdf / scanned / abc), and line 313 gives every row onLongPress={() => showItemMenu(item)}.\n  showItemMenu() (:233) is an Alert titled 'Library item options' containing Rename, Share, Queue and\n  'Delete' (:274) -> confirm 'Remove \"<title>\" from your library?' (:277-279) -> removeLibraryItem (:286).\n  git show c922dc6:src/screens/LibraryScreen.tsx confirms all of it is inside the vc67 build.\n  It was added in f224d3e (Phase 4a, file import + local library) - long before vc65.\n\nSO THIS IS A DISCOVERABILITY DEFECT, NOT A MISSING FEATURE. The owner's own original words were\n'Suggest press and hold file to delete function' - we built exactly that, and he still could not find it\non vc67. Press-and-hold has NO visible affordance: no icon, no hint, no chevron; the accessibilityLabel\ndoes not mention it either. A hidden gesture the owner himself proposed is still invisible in practice.\n\nNOTE ON PROVENANCE: the v65 on-device email the owner cites does NOT contain a delete item - its seven\nsteps are version stamp, full screen, long take, library score, the read, server read, tuner. So the\nrequest did not come from that email; it does not change what we do about it.\n\nTHE FIX (for the next build): make the existing menu VISIBLE. A trailing affordance on every row that\nopens the same showItemMenu, long-press kept as a shortcut, the existing confirm Alert kept (a\ndestructive action must stay confirmed), 44pt target, #6F7A92 around the tappable per the design system,\nno new literal hex. This also surfaces Rename / Share / Queue, which are hidden for the same reason.\n\nBUILT 12-03, merged as d8a1fd6 (PR #260, squash). Every Library row now ends in a visible 44pt ellipsis trigger (colors.border.control #6F7A92, no new hex) opening the same showItemMenu; onLongPress, the row tap and the delete confirm Alert untouched. Guard scripts/libraryRowMenuTrigger.test.ts is LAST in the test:tier1 chain and passes: 'the long-press still opens the same menu', 'the menu still offers Delete', 'delete still asks before it removes anything', 'both affordances open the one showItemMenu'. Lead re-ran the whole chain: EXIT=0. Engineer proved the guard bites by no-op'ing the trigger onPress (3 failures), then restoring.\nSTILL UNPROVEN ON A DEVICE: does the owner SEE it and find Delete in two taps? That is the whole point of the fix - v68 checklist step 16 must ask him to tap the ellipsis on a Library row, not to long-press.",
-    "shouldSee": "Every Library row now ends in a visible ... (three dots) button. TAP IT - do not press and hold. A menu opens with Rename, Send to cloud, Share and Delete. Tap Delete; it asks 'Remove \"<title>\" from your library?' - confirm, and the row disappears. Long-press still opens the same menu as a shortcut."
+    "last_tested_build": "vc69",
+    "notes": "The vc67 long-press menu existed but the vc68 row menu dropped Delete. vc69 fix F renders the row menu so Delete is reachable. Unproven on a phone.",
+    "shouldSee": "In Library, TAP the '...' at the end of a row - do not press and hold. The menu shows Rename / Send to cloud / Share / Delete, all four, with Delete last in red. Tap Delete and confirm: the row is gone and stays gone after leaving and returning to Library. Tap Delete and dismiss the confirm with the back button: nothing is deleted.",
+    "failure": "Delete is missing from the menu, the row comes back after you leave Library, or dismissing the confirm still deletes it."
   },
   {
     "id": "R21",
@@ -197,7 +218,8 @@
     "owner_words": "the open page for scanning is difficult to close as it keeps looping back to take a photo. Cannot close page. Even when pressing the top back button. Repair this next build.",
     "source": "v66 B6",
     "status": "OPEN",
-    "last_tested_build": "v66"
+    "last_tested_build": "v66",
+    "failure": "The back button returns you to the camera instead of leaving the scan page."
   },
   {
     "id": "K1",
@@ -216,7 +238,8 @@
     "status": "FIXED_UNPROVEN",
     "last_tested_build": "v68",
     "notes": "DONE IN BUILD v68 (merge 2e66a49, PR #265). The whole technical body - stage timings, the server line, the probe explanation and the 'Run the 3-minute decoder test' button - sits behind ONE 'Error details' reveal that starts closed, reusing the R14 reveal wording rather than inventing a second one. The card moved below the Done pill, which is where the owner asked for it. The decoder's armed branch sits OUTSIDE the reveal, so closing the panel cannot kill a running decode. Guard: theProbeIsBehindOneReveal in vc60Contract.ts plus four mutations in vc60DecoderProbe.test.ts. NOT PROVEN ON A PHONE YET.",
-    "shouldSee": "Open Record your practice and finish a take, then scroll to the bottom of the review page. The timings block (total/upload/unpack/pitch/build/draw), the server line, the decoder-probe explanation and the 'Run the 3-minute decoder test' button are NOT visible any more. There is one small 'Error details' line at the bottom - tap it and the timings appear, tap again and they hide. The Done pill sits above it, not below."
+    "shouldSee": "Open Record your practice and finish a take, then scroll to the bottom of the review page. The timings block (total/upload/unpack/pitch/build/draw), the server line, the decoder-probe explanation and the 'Run the 3-minute decoder test' button are NOT visible any more. There is one small 'Error details' line at the bottom - tap it and the timings appear, tap again and they hide. The Done pill sits above it, not below.",
+    "failure": "Raw timings are still dumped at the user in the diagnostics panel."
   },
   {
     "id": "R24",
@@ -225,7 +248,9 @@
     "source": "owner messages 2026-12-01 (two)",
     "status": "FIXED_UNPROVEN",
     "last_tested_build": "v67",
-    "notes": "SCOPE (owner 12-01, two messages): both orientations, every device, and it should just work.\nDONE AND VERIFIED 12-01 (968fe5b): App.tsx has ONE lock for every device - lockAsync(APP_ORIENTATION_LOCK) = ALL_BUT_UPSIDE_DOWN. The tablet/phone branch is gone; unlockAsync and PORTRAIT_UP are never called. New src/services/landscapeLayout.ts (screenChrome / mediaHeightFor) is the one rule for a short box. Wired into 5 surfaces: FullScreenScore, AbcScoreView, ScannedViewerScreen, PdfViewerScreen, PracticeVideoScreen. Guard: scripts/r24Orientation.test.ts, position 123 of 124 in the test:tier1 chain, and it BITES - the old tablet branch and a fixed 220dp video frame both fail it. The lead re-ran the full chain himself; green.\nTHE GAP THAT IS STILL OPEN: 21 screens exist, only 4 read the landscape rule. Because the lock is now app-wide, the other 17 ROTATE INTO A PORTRAIT LAYOUT. Before this change phones never rotated, so nothing could look broken sideways; now they can. This is the difference between 'it rotates' and 'it works easily', and the owner asked for the second.\nHELD AT 83% COMPUTE (owner 12-01) - the remaining-screen pass is NOT started. Cheapest path when compute frees: one build, one device pass in landscape, fix only the screens the owner actually finds broken - rather than adapting 17 blind. Needs a device in both orientations to prove.\n\nOWNER DEVICE OBSERVATION 12-01: 'Confirming that NoteSnap works well flipping from Portrait to Landscape mode on Vc67.' IMPORTANT - this is evidence about LAYOUT, not about the lock. vc67 is c922dc6, which still has the OLD code (phones PORTRAIT_UP, tablets unlockAsync), so it cannot prove the fix. It proves something narrower and valuable: on whatever device the owner used, landscape rendering survived. If that was a TABLET with auto-rotate on, then unlockAsync did rotate it and ALL 21 screens were exercised sideways and looked right - which would mean the 17-screen worry is overstated and the remaining pass is much smaller than feared. If it was a PHONE, vc67 pins to portrait and the only surface that can flip is the full-screen score window. DEVICE STILL UNKNOWN - asked the owner 12-01.\n\nRESOLVED BY THE OWNER 12-01: 'I checked it on my tablet... Portrait to Landscape works well on tablet.' On vc67 the phone test had auto-rotate turned OFF (our own instruction for the device pass), which is exactly why the phone never rotated. The tablet had auto-rotate ON, so unlockAsync did work there and ALL screens were exercised sideways - and they looked right.\nWHAT THAT MEANS: the layout worry is largely overstated. The screens do survive landscape. The remaining risk is narrower and specific - a TABLET in landscape is 1280x800 (plenty of height) but a PHONE in landscape is about 800x360, which is the genuinely tight box and has never been seen. So the big 17-screen pass is probably NOT needed; a phone-in-landscape pass is.\nNEXT CHEAPEST STEP: one build with the fix, then the owner tests the PHONE in landscape with auto-rotate OFF - because the new lock forces rotation regardless of that switch. That single test either closes R24 or names the handful of screens that actually break.\n\nDEVICE RESULT 12-01 (vc67, auto-rotate now ON): PHONE LANDSCAPE = FAIL - only portrait works. TABLET landscape<->portrait = PASS.\nTHIS FAIL IS EXPECTED ON vc67 AND CONFIRMS THE DIAGNOSIS. vc67's App.tsx calls lockAsync(PORTRAIT_UP) for every phone. That is an APP-LEVEL lock and it OVERRIDES the phone's auto-rotate switch - so turning auto-rotate on cannot possibly help. The owner just proved the lock is the cause, not the system setting.\nIT CANNOT JUDGE THE FIX. The fix is 968fe5b (one ALL_BUT_UPSIDE_DOWN lock for every device, phone branch deleted) and NO BUILD CONTAINING IT HAS SHIPPED. vc67 predates it. So this FAIL is the before-picture, not evidence against the after.\nWHAT IS STILL UNPROVEN: whether a phone at roughly 800x360 - much tighter than a tablet's 1280x800 - renders properly sideways. The tablet PASS says the layouts hold when there is room; the phone is the tight case nobody has seen. Next: build 968fe5b, retest the phone in landscape with auto-rotate ON (and again with it OFF - the fix must work either way)."
+    "notes": "SCOPE (owner 12-01, two messages): both orientations, every device, and it should just work.\nDONE AND VERIFIED 12-01 (968fe5b): App.tsx has ONE lock for every device - lockAsync(APP_ORIENTATION_LOCK) = ALL_BUT_UPSIDE_DOWN. The tablet/phone branch is gone; unlockAsync and PORTRAIT_UP are never called. New src/services/landscapeLayout.ts (screenChrome / mediaHeightFor) is the one rule for a short box. Wired into 5 surfaces: FullScreenScore, AbcScoreView, ScannedViewerScreen, PdfViewerScreen, PracticeVideoScreen. Guard: scripts/r24Orientation.test.ts, position 123 of 124 in the test:tier1 chain, and it BITES - the old tablet branch and a fixed 220dp video frame both fail it. The lead re-ran the full chain himself; green.\nTHE GAP THAT IS STILL OPEN: 21 screens exist, only 4 read the landscape rule. Because the lock is now app-wide, the other 17 ROTATE INTO A PORTRAIT LAYOUT. Before this change phones never rotated, so nothing could look broken sideways; now they can. This is the difference between 'it rotates' and 'it works easily', and the owner asked for the second.\nHELD AT 83% COMPUTE (owner 12-01) - the remaining-screen pass is NOT started. Cheapest path when compute frees: one build, one device pass in landscape, fix only the screens the owner actually finds broken - rather than adapting 17 blind. Needs a device in both orientations to prove.\n\nOWNER DEVICE OBSERVATION 12-01: 'Confirming that NoteSnap works well flipping from Portrait to Landscape mode on Vc67.' IMPORTANT - this is evidence about LAYOUT, not about the lock. vc67 is c922dc6, which still has the OLD code (phones PORTRAIT_UP, tablets unlockAsync), so it cannot prove the fix. It proves something narrower and valuable: on whatever device the owner used, landscape rendering survived. If that was a TABLET with auto-rotate on, then unlockAsync did rotate it and ALL 21 screens were exercised sideways and looked right - which would mean the 17-screen worry is overstated and the remaining pass is much smaller than feared. If it was a PHONE, vc67 pins to portrait and the only surface that can flip is the full-screen score window. DEVICE STILL UNKNOWN - asked the owner 12-01.\n\nRESOLVED BY THE OWNER 12-01: 'I checked it on my tablet... Portrait to Landscape works well on tablet.' On vc67 the phone test had auto-rotate turned OFF (our own instruction for the device pass), which is exactly why the phone never rotated. The tablet had auto-rotate ON, so unlockAsync did work there and ALL screens were exercised sideways - and they looked right.\nWHAT THAT MEANS: the layout worry is largely overstated. The screens do survive landscape. The remaining risk is narrower and specific - a TABLET in landscape is 1280x800 (plenty of height) but a PHONE in landscape is about 800x360, which is the genuinely tight box and has never been seen. So the big 17-screen pass is probably NOT needed; a phone-in-landscape pass is.\nNEXT CHEAPEST STEP: one build with the fix, then the owner tests the PHONE in landscape with auto-rotate OFF - because the new lock forces rotation regardless of that switch. That single test either closes R24 or names the handful of screens that actually break.\n\nDEVICE RESULT 12-01 (vc67, auto-rotate now ON): PHONE LANDSCAPE = FAIL - only portrait works. TABLET landscape<->portrait = PASS.\nTHIS FAIL IS EXPECTED ON vc67 AND CONFIRMS THE DIAGNOSIS. vc67's App.tsx calls lockAsync(PORTRAIT_UP) for every phone. That is an APP-LEVEL lock and it OVERRIDES the phone's auto-rotate switch - so turning auto-rotate on cannot possibly help. The owner just proved the lock is the cause, not the system setting.\nIT CANNOT JUDGE THE FIX. The fix is 968fe5b (one ALL_BUT_UPSIDE_DOWN lock for every device, phone branch deleted) and NO BUILD CONTAINING IT HAS SHIPPED. vc67 predates it. So this FAIL is the before-picture, not evidence against the after.\nWHAT IS STILL UNPROVEN: whether a phone at roughly 800x360 - much tighter than a tablet's 1280x800 - renders properly sideways. The tablet PASS says the layouts hold when there is room; the phone is the tight case nobody has seen. Next: build 968fe5b, retest the phone in landscape with auto-rotate ON (and again with it OFF - the fix must work either way).",
+    "failure": "Any screen rotates into a portrait layout sideways, or a score will not fill a phone held in landscape.",
+    "shouldSee": "With auto-rotate OFF, turn the phone sideways inside a score: it follows the phone. Then turn auto-rotate ON, turn the phone, then turn it OFF again mid-read: it follows both ways. Close the reader while the phone is held sideways: the app comes back upright and stays there."
   },
   {
     "id": "R25",
@@ -236,5 +261,100 @@
     "last_tested_build": "v67",
     "notes": "THE DEAD END: recognition fails on a modern song and the only options are Try Again and Hum. No retailer, no way to name the piece. That is the highest-intent moment in the app - someone is holding a phone up to music they want to play - answered with nothing.\nTHE RULE THAT MUST HOLD: the retailer route appears ONLY on the results of the user's own search, never on the failed recognition. No 'Get the sheet music for this' button, no CTA implying the app identified the song. Recognition failed; the app does not know what it is and must not imply otherwise. That is the C5 rule the owner killed 11-28, and it does not get a new hat here.\nSHAPE: 'We couldn't identify that.' -> [ Search by name ] [ Hum it ]. The search is the one the scanner already has (scanFindView / scanFind.ts, type-a-name); reuse it, do not build a second. Retailer CTA on the results, so affiliate_cta_viewed / affiliate_cta_clicked keep measuring it.\nSAME COMPONENT as the N8 no-match card - build once.",
     "deferred_reason": "NOT BUILT as of vc68 (round-4 audit F7). The recognition no-match card (ModernSongInterstitial.tsx:361-378) still offers only [Hum, whistle or sing] and [Try Again] - no route to the buyer. Do not send it to the device as a fix to verify; it will read as a fail. Build it first, reusing the N8 / scanFind no-match card, and it goes on the next checklist."
+  },
+  {
+    "id": "R26",
+    "status": "FIXED_UNPROVEN",
+    "last_tested_build": "vc69",
+    "title": "The score page calls a 3-bar excerpt 'the whole piece, every bar'",
+    "owner_words": "Anvil Chorus shows 'Bars 1-3 of 3' and a '3-bar excerpt - not the whole piece' badge, then 'The whole piece, every bar - scroll to the end.' The same false line on Happy Birthday, Greensleeves and Fur Elise.",
+    "source": "v68 owner screenshots 12-04 (S1, S8); vc69 fix B",
+    "shouldSee": "Open Anvil Chorus (3 bars): the page says excerpt, the badge and the bar count agree with each other, and nothing calls it the whole piece or a full score. Then Fur Elise (16 bars, opening theme): it says excerpt too, and the wording matches the bar count on the page. Then the editor on Fur Elise: its caption matches the 16 bars in the file.",
+    "failure": "Any surface still prints 'the whole piece', 'every bar' or 'Full score' over a 3-bar or 16-bar file, or the badge and the sentence disagree on the same page.",
+    "notes": "vc69 fix B: copy derived from the file's own data. Owner 12-09: two states - complete where measured, silent otherwise. No hosted PDF carries a full/excerpt label yet, so the app must not claim one it cannot show."
+  },
+  {
+    "id": "R27",
+    "status": "FIXED_UNPROVEN",
+    "last_tested_build": "vc69",
+    "title": "Score titles are clipped at both ends and the plate is wider than the screen",
+    "owner_words": "'y Birthday to You', 'horus (Il Trovator', 'ur Elise (opening theme)', 'Chorus (Il Trova...' - the title is cut at both edges and the first beat runs off the left.",
+    "source": "v68 owner screenshots 12-04 (S2, S7); vc69 fix C",
+    "shouldSee": "Open Anvil Chorus, Fur Elise, Greensleeves and Happy Birthday. On the piece page, in the full-screen reader and in the notation editor the whole title is readable at both ends ('Anvil Chorus (Il Trovatore)', 'Fur Elise') and the first beat sits fully on screen.",
+    "failure": "A title clipped at either end, or the first note or barline off the left edge, on any one of those screens."
+  },
+  {
+    "id": "R28",
+    "status": "FIXED_UNPROVEN",
+    "last_tested_build": "vc69",
+    "title": "The score panel clips the music mid-staff and the last system cannot be reached",
+    "owner_words": "Greensleeves: a partial staff cut off at the bottom edge of the panel, with the buttons immediately below, and the rest unreachable.",
+    "source": "v68 owner screenshots 12-04 (S3); vc69 fix C",
+    "shouldSee": "Open Greensleeves and scroll the score panel all the way to the bottom. The last system is whole - no staff cut in half at the panel edge - and the footer clears it.",
+    "failure": "A staff sliced by a fixed-height box, or the bottom of the score impossible to scroll to."
+  },
+  {
+    "id": "R29",
+    "status": "FIXED_UNPROVEN",
+    "last_tested_build": "vc69",
+    "title": "The key chip prints the word twice - 'G major major'",
+    "owner_words": "'G major major' and 'A minor major' on the score pages.",
+    "source": "v68 owner screenshots 12-04 (S4); vc69 fix H",
+    "shouldSee": "On three score surfaces (piece page, reader, editor) the key chip reads 'G major' and 'A minor' - the mode word appears once.",
+    "failure": "A doubled word, or a missing mode, on any score surface."
+  },
+  {
+    "id": "R30",
+    "status": "FIXED_UNPROVEN",
+    "last_tested_build": "vc69",
+    "title": "Tap every money door with the phone ONLINE - the 'disconnected from the internet' panel must never appear",
+    "owner_words": "With the phone online, all of these showed the offline panel: the result page's 'Get the Official Sheet Music', both retailer links on a scan no-match card, and all five Home family cards' 'official sheet music'.",
+    "source": "v68 device results 12-04 (steps 7, 9, 15-NB); vc69 fix A",
+    "shouldSee": "Phone ONLINE. (1) Search a song we hold no score for, open the result, tap 'Get the Official Sheet Music' - the retailer page opens in the app. (2) Scan a page of something we do not hold, then tap both retailer routes on the panel - both open. (3) Home -> each of the five family cards -> 'official sheet music' - each reaches a retailer page. Nowhere on these paths does 'NoteSnap is disconnected from the internet' appear. If a store address cannot be built, the app says so in its own words ('could not open that store page') and keeps a search route.",
+    "failure": "The disconnected sentence anywhere while the phone is online, or a tap that goes nowhere or shows a blank panel. That is the exact vc68 failure returning.",
+    "notes": "vc69 fix A. The sentence is reserved for a device with no network; an empty or missing URL gets its own state plus a search route (owner 12-08). Audit G: tid=67650 and affiliateId=67650 survive on 595/595 rows, so a store page that opens should carry the tag."
+  },
+  {
+    "id": "R31",
+    "status": "FIXED_UNPROVEN",
+    "last_tested_build": "vc69",
+    "title": "Second retailer door on piece detail - \"Can't find it? Search Virtual Sheet Music\"",
+    "owner_words": "n/a - audit G C2/A21: the VSM second door cannot be probed from our infrastructure, so its first proof is a device tap.",
+    "source": "ROUND4-AUDIT-G.md C2/A21 (2026-12-09)",
+    "shouldSee": "Open a piece page and look under the money block. A quiet line - 'Can't find it? Search Virtual Sheet Music' - sits under the 'Get the official sheet music' block, with one disclosure line between the two taps. It is a full-width row, comfortably tappable (about as tall as the primary button's target, ~44 pt). Tap it: the Virtual Sheet Music search page opens in the same in-app browser, the address carries ?af=notesnap, and the page shows a search for that piece's title rather than an error page.",
+    "failure": "The line is missing, is a tiny target, sits inside the primary button's tap area, opens an external browser, or the VSM page arrives without af=notesnap in the address (a sale would then earn nothing).",
+    "notes": "Same PurchaseWebView shell as the primary door. af=notesnap is validated before render (https + VSM host + the param), so a broken URL should render nothing rather than a dead tap - if the line is absent entirely, report that too."
+  },
+  {
+    "id": "R32",
+    "status": "FIXED_UNPROVEN",
+    "last_tested_build": "vc69",
+    "title": "Play billing is still OFF - nothing is for sale in the app",
+    "owner_words": "n/a - the plan: the closed test ships with no purchase surface; billing returns only with Play Billing Library >= 8.0.0 AND the permission in one change.",
+    "source": "ROUND4-AUDIT-G.md C4/A43 (2026-12-09)",
+    "shouldSee": "Open Settings: no Pro row, no plan cards, no prices, no 'upgrade' wording anywhere. Spend the free recognitions and open the limit card: one card, one OK, no 'View Pro options' and no price. Nothing anywhere in the app offers a purchase.",
+    "failure": "Any price, plan card, upgrade CTA or checkout attempt. That would mean billing came back without the permission - the release was refused for exactly that at vc50."
+  },
+  {
+    "id": "R33",
+    "status": "FIXED_UNPROVEN",
+    "last_tested_build": "vc69",
+    "title": "Page-turn presets in the score reader - the row appears, changes the scroll, and is remembered per piece",
+    "owner_words": "n/a - v47 D1: the auto-scroll preset row must reach both readers and keep the per-piece choice.",
+    "source": "v47 D1 (a7a2b54); ROUND4-AUDIT-G.md A24 (2026-12-09)",
+    "shouldSee": "Open a hosted score in the reader (e.g. Minute Waltz, piano). A page-turn / auto-scroll preset row is visible with more than one speed. Pick a faster preset: the score scrolls at the new speed. Close the reader and reopen the SAME piece: your preset is still selected and still scrolls at that speed. Open a DIFFERENT piece: it keeps its own choice.",
+    "failure": "No preset row in the reader, a tap that changes nothing, the choice resetting when you reopen the piece, or one piece's choice overwriting another's.",
+    "notes": "v47 D1: usePageTurnSpeed -> speedProfiles is wired into both readers (PDF and score). The row is free - no paywall, no Pro prompt."
+  },
+  {
+    "id": "R34",
+    "status": "FIXED_UNPROVEN",
+    "last_tested_build": "vc69",
+    "title": "A piece with no hosted score still carries its money CTA",
+    "owner_words": "n/a - every page carries a sale point (owner 11-06), and 532 of the 595 catalogue rows have no hosted score, so this is the common case.",
+    "source": "ROUND4-AUDIT-G.md A12/A20; plan 11-06",
+    "shouldSee": "Open a piece page that has NO hosted score: Library -> '+ Add music' -> 'Find a piece', search for a title we hold no score for, and open the result. The page shows no 'Free PDF' and no 'download the score as a PDF', and instead shows the official-editions block ('Get the official sheet music') as the primary full-width control, with the disclosure line under it and outside the tap target. Tap it: a retailer page opens in the app carrying tid=67650, with the VSM second door line under it.",
+    "failure": "A piece page with no way to buy, a 'Free PDF' promise on a page with no PDF, or a money CTA that opens nothing.",
+    "notes": "The site copy fix (efbf005) is live: the 532 scoreless pages no longer promise a PDF. In the app a PD result with no hosted score must reach piece detail and the CTA, not a dead end. Audit G measured 163 of 595 SMD searches landing on SMD's own 'No Results' page - that is a site/query fix and is NOT a device step."
   }
 ]
