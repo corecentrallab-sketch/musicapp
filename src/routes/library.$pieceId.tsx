@@ -49,6 +49,11 @@ import {
   pieceAffiliateQuery,
 } from "~/services/piece-affiliate";
 import { SITE_URL } from "~/services/seo";
+import {
+  pieceMetaDescription,
+  pieceMetaTitle,
+  primarySheetUrl as piecePrimarySheetUrl,
+} from "~/services/sheet-copy";
 
 const PIECE_URL = (id: string) => `${SITE_URL}/library/${encodeURIComponent(id)}`;
 
@@ -148,17 +153,20 @@ export const Route = createFileRoute("/library/$pieceId")({
   },
   head: ({ loaderData }) => {
     // Dynamic per-piece SEO: title + description are built from the piece data
-    // the loader fetched server-side, so they render in the initial HTML.
+    // the loader fetched server-side, so they render in the initial HTML. Both
+    // are derived through `sheet-copy`, the same predicate the page body uses to
+    // decide "View sheet music" vs "Score coming soon" — so the title can never
+    // promise a free PDF on a page that has none (S14, 2026-12-09).
     const initial = loaderData?.initial;
     const piece = initial?.success ? initial.piece : null;
     const pieceId = piece?.id ?? "";
     const composer = piece?.composer?.trim() ?? "";
     const title = piece
-      ? `${piece.title} Sheet Music — Free PDF${composer ? ` | ${composer}` : ""} | NoteSnap`
+      ? pieceMetaTitle(piece)
       : "Sheet Music | NoteSnap";
     const description = piece
-      ? `Free ${piece.title} sheet music${composer ? ` by ${composer}` : ""} — download the score as a PDF, check the difficulty rating, and practice with NoteSnap's built-in tools.`
-      : "Browse this piece's sheet music on NoteSnap — free public-domain scores with practice tools.";
+      ? pieceMetaDescription(piece)
+      : "Browse this piece's sheet music on NoteSnap — public-domain works with practice tools.";
     const ogImage =
       piece?.album_art_url && /^https?:\/\//.test(piece.album_art_url)
         ? piece.album_art_url
@@ -359,10 +367,9 @@ function PieceDetailPage() {
 
   const piece = initial.piece;
 
-  const primarySheetUrl =
-    piece.sheet_music_available && piece.sheet_music_url
-      ? piece.sheet_music_url
-      : null;
+  // The page body's own verdict on "has a score of ours" — the same predicate
+  // the SEO title/description are built from, so body and head cannot disagree.
+  const primarySheetUrl = piecePrimarySheetUrl(piece);
   const viewableSources = piece.sheet_music_sources.filter(
     (source) => source.source_url !== "",
   );

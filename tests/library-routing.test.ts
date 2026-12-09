@@ -119,7 +119,15 @@ describe("library route structure", () => {
     // The route loader (SSR first page) and head (SEO/OG/ canonical) moved with
     // the page, not out of it.
     expect(index.source).toContain("loader: async () =>");
-    expect(index.source).toContain("Sheet Music Library");
+    // The SEO copy itself now lives in src/services/sheet-copy (S14/S16/S18,
+    // 2026-12-09): the head must render the shared constant rather than type its
+    // own literal, and that constant must still carry the page title.
+    expect(index.source).toContain("LIBRARY_INDEX_META");
+    const copy = readFileSync(
+      join(HERE, "..", "src", "services", "sheet-copy.ts"),
+      "utf8",
+    );
+    expect(copy).toContain("Sheet Music Library");
     expect(index.source).toContain('rel: "canonical"');
     expect(index.source).toContain("/library");
     // The WAVE 1a/1b engagement blocks still sit on /library exactly as before.
