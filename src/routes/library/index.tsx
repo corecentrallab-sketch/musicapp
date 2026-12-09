@@ -31,6 +31,7 @@ import {
   fetchCatalogList,
   type CatalogPiece,
 } from "~/lib/catalog-client";
+import { LIBRARY_INDEX_INTRO, LIBRARY_INDEX_META } from "~/services/sheet-copy";
 
 const PAGE_SIZE = 20;
 
@@ -69,24 +70,10 @@ export const Route = createFileRoute("/library/")({
   },
   head: () => ({
     meta: [
-      {
-        title:
-          "Sheet Music Library — 500+ Free Public-Domain Classical Scores | NoteSnap",
-      },
-      {
-        name: "description",
-        content:
-          "Browse NoteSnap's free sheet music library: 500+ public-domain classical scores for piano and guitar, ready to play with difficulty ratings. Download free PDFs of works by Bach, Beethoven, Mozart, Debussy, Chopin and more.",
-      },
-      {
-        property: "og:title",
-        content: "Sheet Music Library — Free Public-Domain Classical Scores | NoteSnap",
-      },
-      {
-        property: "og:description",
-        content:
-          "500+ free public-domain classical scores for piano and guitar. Browse by composer, see difficulty ratings, and open any score instantly.",
-      },
+      { title: LIBRARY_INDEX_META.title },
+      { name: "description", content: LIBRARY_INDEX_META.description },
+      { property: "og:title", content: LIBRARY_INDEX_META.ogTitle },
+      { property: "og:description", content: LIBRARY_INDEX_META.ogDescription },
       { property: "og:url", content: "https://site-notesnap.vercel.app/library" },
     ],
     links: [{ rel: "canonical", href: "https://site-notesnap.vercel.app/library" }],
@@ -180,9 +167,7 @@ function LibraryPage() {
           Browse the library
         </h1>
         <p className="mt-3 max-w-2xl text-stone-600 leading-relaxed">
-          Public-domain classical works with typeset, quality-checked scores.
-          Search by title or composer — every score is hosted by NoteSnap and
-          free to view.
+          {LIBRARY_INDEX_INTRO}
         </p>
 
         {/* Piece of the Day — one concrete piece to practise before searching */}
