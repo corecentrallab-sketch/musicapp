@@ -20,6 +20,14 @@
  * when the title-only page comes back empty. Nothing else about the SMD link
  * changed: same route, same `tid`/`affiliateId` 67650.
  *
+ * ARTIST-PAGE EXCEPTION (2026-12-09, live-probed): title-only is the DEFAULT, not
+ * a law. Some titles make SMD answer `Search.aspx?query=<title>` with a 302 to
+ * its own `/artist/<slug>` page, and that redirect DROPS `tid` AND
+ * `affiliateId` — the click earns nothing and the page shows a handful of
+ * results instead of the catalogue. For those titles the composer-qualified
+ * query is promoted to primary, because it is the form that keeps the tag. See
+ * `SMD_ARTIST_PAGE_QUERIES` below for the measured list.
+ *
  * FALLBACK RETAILER — VIRTUAL SHEET MUSIC (round-4 audit F1, owner 11-27): the
  * signed second affiliate (`?af=notesnap`, 30% own / 20% Hal Leonard, Alfred,
  * Schott, 90-day cookie) was emitted NOWHERE. It is now the fallback retailer:
@@ -93,10 +101,45 @@ export function pieceAffiliateTitleQuery(title: string): string {
 }
 
 /**
+ * SMD ARTIST-PAGE DENY LIST (2026-12-09, live-probed end to end).
+ *
+ * A TITLE-ONLY query can land on Sheet Music Direct's own ARTIST page:
+ * `Search.aspx?query=<title>&tid=67650&affiliateId=67650` answers 302 →
+ * `/artist/<slug>`, and that redirect drops BOTH `tid` and `affiliateId`. What
+ * finally renders is not a search — it is the handful of titles SMD files under
+ * that "artist" (2 for *Rondo alla Turca*) — and the click earns nothing, since
+ * the tag is gone before the retailer sees it. Measured on the live redirect:
+ * the title-only form loses the tag, the composer-qualified form keeps it (349
+ * results). Evidence: the 595-row sweep `smd-redirect-sweep-2026-12-09.tsv` in
+ * the team's shared evidence directory.
+ *
+ * So a title on this list may never be the primary query: the
+ * composer-qualified query is promoted to primary for it, and the primary is
+ * always the tag-preserving form. Keys are the normalised title-only query
+ * (case-folded, whitespace-collapsed). Entries are MEASURED — each was fetched
+ * with redirects followed and the final URL read back — never guessed.
+ */
+export const SMD_ARTIST_PAGE_QUERIES: readonly string[] = ["rondo alla turca"];
+
+/** Normalise a query for the artist-page deny list (case-folded, collapsed). */
+export function normaliseSmdQuery(query: string): string {
+  return cleanPart(query).toLowerCase();
+}
+
+/**
+ * True when a TITLE-ONLY query is known to redirect to an SMD artist page and
+ * lose the affiliate tag there.
+ */
+export function isSmdArtistPageQuery(query: string): boolean {
+  return SMD_ARTIST_PAGE_QUERIES.includes(normaliseSmdQuery(query));
+}
+
+/**
  * The SECOND-ATTEMPT search text: title plus composer, whitespace-collapsed,
  * skipping whichever part is missing. Returns "" when there is nothing to search
  * for. Identical to the pre-F2 primary query, kept so the composer-qualified
- * search is still available when the title-only page finds nothing.
+ * search is still available when the title-only page finds nothing — and
+ * promoted to PRIMARY for a title on the artist-page deny list.
  */
 export function pieceAffiliateQuery(title: string, composer: string): string {
   return [title, composer]
@@ -112,10 +155,12 @@ export function pieceAffiliateQuery(title: string, composer: string): string {
  * meaningless (and noisy) query, so a piece without a title renders no CTA at
  * all rather than a dead link.
  *
- * Order: Sheet Music Direct built from the TITLE (primary), then Virtual Sheet
- * Music with `af=notesnap` (the signed second affiliate) if the SMD builder
- * returns nothing, then Musicnotes (UX-only, no affiliate programme) as the last
- * resort. Never returns a URL without an affiliate ID or `af` code.
+ * Order: Sheet Music Direct built from the TITLE (primary — or from title plus
+ * composer when the title alone is on the artist-page deny list, because that
+ * redirect strips the tag), then Virtual Sheet Music with `af=notesnap` (the
+ * signed second affiliate) if the SMD builder returns nothing, then Musicnotes
+ * (UX-only, no affiliate programme) as the last resort. Never returns a URL
+ * without an affiliate ID or `af` code.
  */
 export function pieceAffiliateLink(
   title: string,
@@ -127,14 +172,23 @@ export function pieceAffiliateLink(
 
   // The second attempt only exists when the composer actually adds a token.
   const fullQuery = pieceAffiliateQuery(title, composer);
-  const altQuery = fullQuery !== "" && fullQuery !== titleQuery ? fullQuery : undefined;
+  const composerAddsToken = fullQuery !== "" && fullQuery !== titleQuery;
+
+  // A title-only query that SMD redirects to its own artist page loses `tid` and
+  // `affiliateId` on the way, so it may never be the primary: the
+  // composer-qualified form (which keeps the tag) is promoted to primary instead.
+  // A piece with no composer keeps the title-only query — it is all there is.
+  const primaryQuery =
+    isSmdArtistPageQuery(titleQuery) && composerAddsToken ? fullQuery : titleQuery;
+
+  const altQuery = composerAddsToken && fullQuery !== primaryQuery ? fullQuery : undefined;
   const altUrl = altQuery ? builders.sheetMusicDirect(altQuery) : undefined;
   const vsm = (builders.vsm ?? vsmSearchUrl)(titleQuery);
 
-  const smd = builders.sheetMusicDirect(titleQuery);
+  const smd = builders.sheetMusicDirect(primaryQuery);
   if (smd) {
     return {
-      query: titleQuery,
+      query: primaryQuery,
       url: smd,
       retailer: SMD_RETAILER_NAME,
       usedFallback: false,
