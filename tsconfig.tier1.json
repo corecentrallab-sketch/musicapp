@@ -201,6 +201,8 @@
     "src/services/heroSplit.ts",
     "scripts/heroSplit.test.ts",
     "src/services/scorePdf.ts",
+    "src/services/scoreCompleteness.ts",
+    "scripts/scoreHonesty.test.ts",
     "src/services/v44PrintPdfContract.ts",
     "scripts/scorePdf.test.ts",
     "src/services/genreFamilies.ts",

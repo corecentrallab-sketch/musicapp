@@ -59,37 +59,41 @@ import { scoreCompleteness } from './scoreCompleteness';
 export const SCORE_PDF_CTA = 'Print / share as PDF';
 /** The control while the file is being built and handed over. */
 export const SCORE_PDF_BUSY_LINE = 'Building the PDF…';
-/** What the control does, said once, honestly (the owner's own words). */
+/**
+ * What the control does, said once, honestly (the owner's own words) — for an
+ * edition a human has verified is the complete work, and nothing else.
+ */
 export const SCORE_PDF_HINT =
   'The whole score — every bar — in the key you are reading, as a PDF you can print or send.';
 
 /**
- * THE SAME HINT FOR A SCORE THAT IS NOT THE WHOLE WORK (vc69 C1, S1/S7).
+ * THE SAME HINT FOR A SCORE THAT IS PART OF A WORK (vc69 C1, S1/S7).
  *
- * The line above is a claim about the work, so it may appear only where the
- * score's own bar count supports it (services/scoreCompleteness.ts). The PDF is
- * still every bar of the score ON SCREEN — which, for a bundled three-bar
+ * The line above is a claim about the work, so it may appear only through
+ * `isVerifiedComplete` (services/scoreCompleteness.ts, owner rule 2026-12-11).
+ * The PDF is every bar of the score ON SCREEN — which, for a bundled three-bar
  * excerpt, is an excerpt of the piece, and saying "the whole score" over it is
  * exactly what the owner photographed.
  */
 export const SCORE_PDF_EXCERPT_HINT =
   'This excerpt — not the whole piece — in the key you are reading, as a PDF you can print or send.';
-/** …and for a score with nothing readable to measure: no claim either way. */
-export const SCORE_PDF_UNKNOWN_HINT =
+/** …and where nothing is verified: no claim either way. */
+export const SCORE_PDF_UNVERIFIED_HINT =
   'In the key you are reading, as a PDF you can print or send.';
 
 /**
  * THE HINT, DERIVED FROM THE SCORE. Every surface that prints it calls this with
- * the ABC it is showing, so the words and the score cannot disagree.
+ * the score it is showing, so the words and the score cannot disagree. No bar
+ * count is consulted: only the verified-complete statement.
  */
-export function scorePdfHint(abc: unknown): string {
-  switch (scoreCompleteness(abc)) {
+export function scorePdfHint(score: unknown): string {
+  switch (scoreCompleteness(score)) {
     case 'complete':
       return SCORE_PDF_HINT;
     case 'excerpt':
       return SCORE_PDF_EXCERPT_HINT;
     default:
-      return SCORE_PDF_UNKNOWN_HINT;
+      return SCORE_PDF_UNVERIFIED_HINT;
   }
 }
 
@@ -100,7 +104,7 @@ export const SCORE_PDF_FOOTER =
 export const SCORE_PDF_NOT_EDITION_LINE =
   'Rendered by NoteSnap from its own public-domain score data - not a published edition.';
 /** How the notation is drawn, said out loud (a single treble staff melody). */
-export const SCORE_PDF_ENGRAVING_LINE = 'Treble staff, melody line, every bar of the score.';
+export const SCORE_PDF_ENGRAVING_LINE = 'Treble staff, melody line — every bar of this file.';
 
 /** Said when the PDF we built does not parse — we never hand over a broken file. */
 export const SCORE_PDF_STRUCTURE_INVALID_MESSAGE =
@@ -1031,9 +1035,15 @@ function asciiOf(bytes: Uint8Array): string {
   return out;
 }
 
-/** The sentence the reader shows once the file is handed over. */
-export function scorePdfHandedOverMessage(bars: unknown): string {
+/**
+ * The sentence the reader shows once the file is handed over. It says "the whole
+ * score" only for an edition verified complete (owner rule 2026-12-11); every
+ * other score gets the neutral wording, which is true of the file either way.
+ */
+export function scorePdfHandedOverMessage(bars: unknown, score?: unknown): string {
   const raw = Number(bars);
   const count = Number.isFinite(raw) ? Math.max(0, Math.trunc(raw)) : 0;
-  return `Saved the whole score (${count} bar${count === 1 ? '' : 's'}) as a PDF and opened the share sheet.`;
+  const noun = `(${count} bar${count === 1 ? '' : 's'})`;
+  const what = scoreCompleteness(score) === 'complete' ? 'the whole score' : 'this score';
+  return `Saved ${what} ${noun} as a PDF and opened the share sheet.`;
 }
