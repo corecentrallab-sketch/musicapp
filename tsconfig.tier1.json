@@ -294,6 +294,8 @@
     "scripts/vc65ReadProgressFallback.test.ts",
     "scripts/vc64OnDeviceBand.test.ts",
     "src/services/abcHtml.ts",
+    "src/services/scoreHeaderFit.ts",
+    "scripts/scoreHeaderFit.test.ts",
     "src/services/scoreWindow.ts",
     "src/services/orientationLockNames.ts",
     "scripts/vc66ScoreWindow.test.ts",

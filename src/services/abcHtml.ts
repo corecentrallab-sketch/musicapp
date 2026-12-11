@@ -28,6 +28,7 @@
 import { ABCJS_BASIC_MIN_JS } from '../assets/abcjsBasic';
 import { abcHeightProbeScript } from './scoreHeight';
 import { countAbcBars } from './transposedScore';
+import { headerFitCallScript } from './scoreHeaderFit';
 
 /** The ink a score is drawn in when the caller names none (near-black on paper). */
 export const ABC_DEFAULT_INK = '#0b1220';
@@ -364,24 +365,17 @@ function wrapRenderCall(scale: number): string {
     // height so the height probe — and the box the app grows for it — is right.
     '  var svg = paper.querySelector("svg");',
     '  if (!svg) return;',
-    // ── vc69 C/S2: THE SCORE'S OWN TITLE IS PART OF THE DRAWING ───────────────
-    // abcjs draws the title (and the composer) at a fixed type size and never
-    // wraps it, so on a phone a long title ("Anvil Chorus (Il Trovatore)") was
-    // already wider than the layout width and came out cut on BOTH sides — the
-    // owner's "horus (Il Trovator". Any text wider than the paper is shrunk to
-    // fit BEFORE the drawing is stretched, so the title always sits inside the
-    // plate it is printed in.
-    '  var texts = svg.querySelectorAll("text");',
-    '  for (var t = 0; t < texts.length; t++) {',
-    '    var node = texts[t];',
-    '    var box = null;',
-    '    try { box = node.getBBox(); } catch (e) { box = null; }',
-    '    if (!box || !box.width || box.width <= layoutWidth * 0.85) continue;',
-    '    var size = parseFloat(node.getAttribute("font-size") || "");',
-    '    if (!size) { try { size = parseFloat(window.getComputedStyle(node).fontSize); } catch (e) { size = 0; } }',
-    '    if (!size) continue;',
-    '    node.setAttribute("font-size", Math.max(6, size * ((layoutWidth * 0.85) / box.width)) + "px");',
-    '  }',
+    // ── SLICE 4: THE HEADER TEXT IS FITTED TO THE DRAWING, NOT TO THE PAPER ───
+    // vc69 shrank any text wider than `layoutWidth * 0.85` — 85% of the PAPER's
+    // layout width, a box the text is not drawn in — and it ignored each text's
+    // own anchor. So the composer, which abcjs RIGHT-ALIGNS at x = 142, stayed
+    // wider than the room to its left and started at −1.25: the owner's "udwig
+    // van Beethoven". Five of the eight bundled melodies lost that first letter.
+    // The room a string has is now measured from its own anchor to the drawing's
+    // own edges (the SVG's `width`), and the box is clamped inside the drawing.
+    // `scoreHeaderFit` owns that arithmetic; the tier1 gate executes this emitted
+    // script against the measured boxes.
+    headerFitCallScript(),
     '  var drawn = svg.getBoundingClientRect().width;',
     '  if (!drawn) return;',
     '  var factor = width / drawn;',
