@@ -587,20 +587,27 @@ describe("money-path source guards", () => {
     expect(webhook).not.toMatch(/one-time payments don't create entitlements/);
   });
 
-  test("checkout creates a PAYMENT session with a live price, not a subscription", () => {
-    // Comments in the source legitimately MENTION the old mode (they explain the
-    // bug), so the scan runs on code lines only — otherwise the guard would trip
-    // over its own documentation.
+  test("the checkout endpoint is retired: 410 Gone, no Stripe call left", () => {
+    // G2 (owner-approved 2026-12-11). This guard used to pin the OLD contract —
+    // a live Stripe Checkout Session in `mode: "payment"` built from
+    // `LIVE_PRICE_IDS`. That endpoint was broken (every price answered "No such
+    // price") and reached a payment provider that cannot take money, so it was
+    // RETIRED rather than fixed: it now answers 410 and the Stripe call is
+    // deleted, not flagged off. `tests/checkout-gone.test.ts` posts to the
+    // handler and asserts the 410 + the absent SDK; this line keeps the
+    // money-path section honest about what the checkout route is today.
     const stripComments = (text: string) =>
       text
         .split("\n")
         .filter((line) => !line.trimStart().startsWith("//"))
         .join("\n");
     const checkout = stripComments(read("src/services/checkout-handler.ts"));
-    expect(checkout).toMatch(/mode: "payment"/);
+    expect(checkout).toMatch(/status:\s*410/);
+    expect(checkout).not.toMatch(/mode: "payment"/);
     expect(checkout).not.toMatch(/mode: "subscription"/);
-    expect(checkout).not.toMatch(/price_1U3SE/);
-    expect(checkout).toMatch(/LIVE_PRICE_IDS/);
+    expect(checkout).not.toMatch(/LIVE_PRICE_IDS/);
+    expect(checkout).not.toMatch(/from\s+["']stripe["']/);
+    expect(checkout).not.toMatch(/checkout\.sessions\.create/);
   });
 
   test("the free-recognition cap is lifted by a purchase, not only a subscription", () => {

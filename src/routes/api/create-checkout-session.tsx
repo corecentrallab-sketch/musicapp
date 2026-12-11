@@ -1,14 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { LIVE_ONE_TIME_PRICES } from "~/services/live-prices";
 
 /**
- * GET /api/create-checkout-session — API info
- * POST /api/create-checkout-session — handled by serve.ts (see checkout-handler.ts)
+ * GET /api/create-checkout-session — retired endpoint notice.
  *
- * The price list is RENDERED from `LIVE_ONE_TIME_PRICES` rather than typed here,
- * so this page cannot drift from the prices the endpoint actually accepts. It
- * used to hardcode three `price_1U3SE…` subscription ids from an older Stripe
- * account — the same stale set that made every upgrade tap fail.
+ * The POST handler answers **410 Gone** and never calls Stripe (G2, owner-approved
+ * 2026-12-11 — see `src/services/checkout-handler.ts`). This page used to document
+ * the live Stripe Checkout flow and render the three price ids it accepted; that
+ * flow does not exist any more, so the page says so instead of describing a
+ * response no caller will ever get.
  */
 export const Route = createFileRoute("/api/create-checkout-session")({
   component: ApiCheckoutInfo,
@@ -18,38 +17,20 @@ function ApiCheckoutInfo() {
   return (
     <div style={{ fontFamily: "monospace", padding: "2rem" }}>
       <h1>NoteSnap Checkout API</h1>
-      <h2>POST /api/create-checkout-session</h2>
+      <h2>POST /api/create-checkout-session — 410 Gone</h2>
       <p>
-        Creates a Stripe Checkout Session for a one-time purchase (AUD). The
-        session is created in <code>mode: "payment"</code>; the webhook records
-        the purchase once Stripe confirms the payment.
+        This endpoint is retired. It answers <code>410 Gone</code> to every
+        request and makes no call to any payment provider.
       </p>
-      <h3>Request body (JSON)</h3>
-      <pre>{`{
-  "priceId": "${LIVE_ONE_TIME_PRICES[0].priceId}",
-  "deviceId": "<app device uuid>",
-  "successUrl": "https://notesnap.app/subscription/success",
-  "cancelUrl": "https://notesnap.app/"
-}`}</pre>
-      <h3>Valid price IDs (live, one-time, AUD)</h3>
-      <ul>
-        {LIVE_ONE_TIME_PRICES.map((price) => (
-          <li key={price.priceId}>
-            <code>{price.priceId}</code> — {price.plan} ($
-            {(price.amountTotal / 100).toFixed(2)} {price.currency.toUpperCase()},
-            one-time)
-          </li>
-        ))}
-      </ul>
       <h3>Response</h3>
       <pre>{`{
-  "url": "https://checkout.stripe.com/c/pay/..."
+  "error": "This endpoint is gone.",
+  "detail": "NoteSnap does not create checkout sessions on the website. Purchases happen inside the Android app through Google Play."
 }`}</pre>
       <p>
-        <code>successUrl</code> and <code>cancelUrl</code> are optional — sensible
-        defaults are used if omitted. <code>deviceId</code> is optional but a
-        purchase without it cannot be tied to an install, so nothing is
-        unlocked.
+        Purchases are handled inside the Android app through Google Play. For
+        sheet music, the site links to licensed retailers — the money path on the
+        web is the affiliate link on each piece page.
       </p>
     </div>
   );

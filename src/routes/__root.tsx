@@ -7,6 +7,7 @@ import {
 import type { ReactNode } from "react";
 
 import appCss from "~/styles/app.css?url";
+import NotFoundPage from "~/components/NotFoundPage";
 import { SITE_URL } from "~/services/seo";
 
 export const Route = createRootRoute({
@@ -46,7 +47,10 @@ export const Route = createRootRoute({
     ],
     links: [{ rel: "stylesheet", href: appCss }],
   }),
-  notFoundComponent: () => <div>Page not found</div>,
+  // G1 (owner-approved 2026-12-11): the 404 used to be a bare "Page not found"
+  // paragraph — no nav, no home link, no search, no sale point. It is now a real
+  // page (`src/components/NotFoundPage.tsx`) rendered inside this document shell.
+  notFoundComponent: NotFoundPage,
   component: RootComponent,
 });
 

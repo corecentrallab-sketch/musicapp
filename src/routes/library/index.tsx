@@ -57,16 +57,30 @@ const getDailyPiece = createServerFn({ method: "GET" }).handler(async () => {
 });
 
 export const Route = createFileRoute("/library/")({
-  loader: async () => {
+  /**
+   * `?q=…` is the catalogue search's front door (G1, 2026-12-11). The site's own
+   * SearchAction JSON-LD has always advertised `/library?q={search_term_string}`,
+   * and the 404 page's search box is a plain GET form to it — but the list used to
+   * read its query from local state ONLY, so both landed on an unfiltered first
+   * page and the search silently did nothing. The query now comes in as a route
+   * search param and the server-side loader filters on it.
+   */
+  validateSearch: (search: Record<string, unknown>) => ({
+    q: typeof search.q === "string" ? search.q : "",
+  }),
+  loaderDeps: ({ search }) => ({ q: search.q }),
+  loader: async ({ deps }) => {
+    const q = deps.q.trim();
     const [initial, daily] = await Promise.all([
       fetchCatalogList({
+        q,
         limit: PAGE_SIZE,
         offset: 0,
         base: CATALOG_API_BASE,
       }),
       getDailyPiece(),
     ]);
-    return { initial, daily };
+    return { initial, daily, q };
   },
   head: () => ({
     meta: [
@@ -82,15 +96,17 @@ export const Route = createFileRoute("/library/")({
 });
 
 function LibraryPage() {
-  const { initial, daily } = Route.useLoaderData();
+  const { initial, daily, q: initialQuery } = Route.useLoaderData();
   const [pieces, setPieces] = useState<CatalogPiece[]>(
     initial.success ? initial.pieces : [],
   );
   const [total, setTotal] = useState<number>(
     initial.success ? initial.total : 0,
   );
-  const [query, setQuery] = useState("");
-  const [appliedQuery, setAppliedQuery] = useState("");
+  // Seeded from `?q=…` so the box shows the query the visitor arrived with and
+  // the result summary reads "N of M matches for …" instead of the full count.
+  const [query, setQuery] = useState(initialQuery);
+  const [appliedQuery, setAppliedQuery] = useState(initialQuery);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(
