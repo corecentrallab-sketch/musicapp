@@ -5,8 +5,10 @@
  * compressed. There needs to be a full screen option… This really needs a fix."*
  * Four things had to change, and this suite proves each one separately:
  *
- *   1. PINCH-TO-ZOOM AND PAN — a reader can be pinched, and the document is as
- *      wide as the drawing so there is something to pan to.
+ *   1. PINCH-TO-ZOOM AND PAN — a reader document permits zoom, and the drawing is
+ *      fitted to the plate's own width. (Queue item 3 re-pointed the GESTURE: the
+ *      reader's plate is the document's height and its own page scroller owns the
+ *      drag, so the WebView no longer takes it — see the gesture block below.)
  *   2. LANDSCAPE RENDERS THE SCORE — a rotation is a NEW document drawn for the
  *      new window, and the window itself is allowed to be presented sideways.
  *   3. NO CLIPPED TEXT — neither the window's own header nor the score's own
@@ -100,14 +102,22 @@ ok(
 ok('AbcScoreView computes the reader zoom switches', VIEW.includes('readerZoomProps(reader)'));
 ok('AbcScoreView spreads them on the WebView', VIEW.includes('{...zoomProps}'));
 
-// PAN: the reader is always the self-scroll band, so the WebView takes the drag.
-// MUTATION: `const viewerInteractive = reader ? false : …` and the last bar can
-// never be reached.
+// GESTURE OWNERSHIP — RE-POINTED BY QUEUE ITEM 3. D37 pinned `reader ? true` so
+// the WebView took the drag and the last bar was reachable by panning. vc69 C
+// removed the sideways pan (the reader document is fitted to the plate's own
+// width), and the reader's plate is now the DOCUMENT's height (queue item 3,
+// `abcReaderPlateHeight`), so a WebView that takes the drag is a WebView that
+// swallows it: the native view has nothing of its own to scroll and the page
+// scroller never sees the finger — the owner's "two bars, 16 dp of scroll".
+// The drag therefore belongs to the page scroller, and the WebView must stay
+// non-interactive for a reader.
+// MUTATION: `const viewerInteractive = reader ? true : …` and the reader's own
+// scroller can never be moved (this assertion goes red).
 ok(
-  'a reader always hands the drag to the WebView (it pans)',
-  VIEW.includes('const viewerInteractive = reader ? true :'),
+  'a reader hands the drag to the page scroller (its plate is the document)',
+  /const viewerInteractive = reader \? false :/.test(VIEW),
 );
-ok('the WebView is scrollable while a reader is open', VIEW.includes('scrollEnabled={viewerInteractive}'));
+ok('the WebView’s scroll follows the gesture owner', VIEW.includes('scrollEnabled={viewerInteractive}'));
 
 // SOMETHING TO PAN TO → NOTHING LEFT OFF THE EDGE. vc69 C changed the answer to
 // the owner's "text cut off": the reader no longer pans sideways at all. It

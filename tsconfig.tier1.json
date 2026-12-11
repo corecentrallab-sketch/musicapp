@@ -328,6 +328,7 @@
     "scripts/libraryRowMenuModal.test.ts",
     "scripts/libraryRowMenuTrigger.test.ts",
     "src/services/tabBarLayout.ts",
+    "scripts/readerPlateGeometry.test.ts",
     "scripts/vc69FooterBand.test.ts"
   ]
 }

@@ -242,3 +242,37 @@ export function abcReaderContainerHeight(input: {
   if (scoreReaderBand(input.measuredHeight) === 'self-scroll') return viewport;
   return clampReaderScoreHeight(input.measuredHeight) ?? viewport;
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// THE READER'S PLATE IS THE DOCUMENT'S HEIGHT (queue item 3 — owner device pass
+// step 3: "View full score" → two bars, and nothing below them; scrolling moves
+// 16 dp and stops).
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// WHAT WAS WRONG. Not the wrap: the D40 floor lets two bars a system on a 369 dp
+// plate and that floor stays. The WINDOW was wrong. `AbcScoreView` gave a reader
+// plate `Math.max(ABC_MIN_HEIGHT, viewport)` — ONE VIEWPORT TALL, a number that
+// never looked at the document. So the reader's own scroller had the plate plus
+// its 16 dp bottom padding to travel over (the owner's measured 16 dp), and every
+// system below the first was drawn, measured, paid for and unreachable.
+//
+// THE RULE. The plate's height IS the document's height: the whole score is laid
+// out inline and the reader's page scroller carries the finger to the last
+// system — the same shape the notation editor's card has always used, i.e. the
+// shape that works on device.
+//
+// NOT CLAMPED BY `ABC_READER_MAX_HEIGHT`. That ceiling (4000) is a BOX rule for
+// the `self-scroll` hand-off in `abcReaderContainerHeight`, where the WebView
+// scrolls itself. It must NOT bound a plate that is the measurement: a real work
+// renders taller than 4000, and clamping here would clip it — the same defect one
+// size up. The only bound is the one a MEASUREMENT already carries
+// (`clampReportedScoreHeight` → `ABC_HEIGHT_REPORT_MAX`), so a runaway or hostile
+// document still cannot grow the page without end.
+export function abcReaderPlateHeight(input: {
+  measuredHeight: unknown;
+  viewportHeight: unknown;
+}): number {
+  const viewport = clampReaderScoreHeight(input.viewportHeight) ?? ABC_READER_VIEWPORT_FALLBACK;
+  const measured = clampReportedScoreHeight(input.measuredHeight);
+  return measured ?? viewport;
+}

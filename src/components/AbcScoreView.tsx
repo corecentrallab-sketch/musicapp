@@ -32,6 +32,7 @@ import { screenChrome } from '../services/landscapeLayout';
 import {
   abcHeightFromMessage,
   abcReaderContainerHeight,
+  abcReaderPlateHeight,
   abcScoreContainerHeight,
   scoreReaderBand,
 } from '../services/scoreHeight';
@@ -149,6 +150,10 @@ interface AbcScoreViewProps {
    * 12px margins. The reader measures its score area (`onLayout`) and hands it in
    * here, so the WebView's window IS the visible window: every bar is reachable by
    * scrolling the score itself, and the sticky footer never has to move.
+   *
+   * FOR A READER IT IS THE FIRST FRAME'S BOX ONLY (queue item 3): once the
+   * document reports its height the plate IS the document and the reader's own
+   * page scroller carries the finger (`abcReaderPlateHeight`).
    */
   viewportHeight?: number;
   /**
@@ -158,16 +163,17 @@ interface AbcScoreViewProps {
    * UNSET = THE CARD, and every existing call site is unchanged: the document
    * keeps `responsive: 'resize'` and `max-width: 100%`, so the score still FITS
    * its card. SET (the reader's call sites pass `READER_SCALE`) = THE READER
-   * DOCUMENT: `responsive` off (abcjs throws `scale` away when it is on), a fixed
-   * `staffwidth` so a system holds at most four bars, `scale` for genuinely
-   * bigger notes, and no width cap — so the drawing is wider than the phone and
-   * the WebView pans sideways to the last bar.
+   * DOCUMENT: `responsive` off (abcjs throws `scale` away when it is on), the tune
+   * laid out at `paperWidth / scale` with a legibility floor per bar, `scale` for
+   * genuinely bigger notes, and the finished drawing fitted to the plate's own
+   * width (vc69 C) — so the music wraps down the plate instead of running off it.
    *
-   * THE BOX. A reader drawing is wider AND taller than its box, so in this mode
-   * the viewer always behaves like the whole-work `self-scroll` band: it is given
-   * the visible area (`viewportHeight`) and scrolls BOTH ways inside it, with no
-   * touch shield — a shield would hand the pan straight back to the page and the
-   * last bar would be unreachable.
+   * THE BOX. A reader plate is given the height the DOCUMENT reported
+   * (`abcReaderPlateHeight`, services/scoreHeight.ts), so the whole score is laid
+   * out inline and the page hosting it scrolls to the last system — see
+   * `appliedHeight` below. `viewportHeight` is the box the first frame gets before
+   * the document has measured itself. It is NOT a fixed one-viewport plate: that
+   * was the "two bars and 16 dp of scroll" defect (queue item 3).
    */
   readerScale?: number;
   /**
@@ -414,17 +420,28 @@ export const AbcScoreView: React.FC<AbcScoreViewProps> = ({
   }, [key]);
 
   const readerBand = reader
-    ? // D27: a reader drawing is wider than its box by design, so the WebView is
-      // ALWAYS the scroller — both ways — whatever height the document reports.
-      ('self-scroll' as const)
+    ? // D27 pinned this as 'self-scroll' so the WebView could take the pan. vc69 C
+      // removed the sideways pan entirely (the reader document is laid out at
+      // `paperWidth / scale` and fitted to exactly that width), so the band no
+      // longer decides anything for a reader: the PLATE is the document and the
+      // page scroller owns the finger (see `appliedHeight` / `viewerInteractive`).
+      null
     : wholeWork
       ? scoreReaderBand(measured && measured.key === key ? measured.height : null)
       : null;
   const appliedHeight = reader
-    ? // THE READER'S BOX IS THE VISIBLE AREA: the document scrolls inside it, so a
-      // sideways pan and a downward scroll both land on the WebView, and the
-      // reader's own page never has to move.
-      Math.max(ABC_MIN_HEIGHT, viewport)
+    ? // THE PLATE IS THE DOCUMENT, NOT THE VIEWPORT (queue item 3 — owner device
+      // pass step 3). It used to be `Math.max(ABC_MIN_HEIGHT, viewport)`: one
+      // system tall, whatever the score was, so the piece below the first system
+      // was drawn and unreachable and the reader's own scroller had only its 16 dp
+      // bottom padding to travel over. `abcReaderPlateHeight` hands back the height
+      // the DOCUMENT reported (scoreHeight.ts), so the plate grows to the whole
+      // score and the reader's scroller reaches the last system; before the first
+      // report it is the visible area, so the first frame already shows a staff.
+      abcReaderPlateHeight({
+        measuredHeight: measured && measured.key === key ? measured.height : null,
+        viewportHeight: viewport,
+      })
     : measured && measured.key === key
       ? wholeWork
         ? // THE READER'S BOX: the full document inline, or a screen-sized window
@@ -446,11 +463,19 @@ export const AbcScoreView: React.FC<AbcScoreViewProps> = ({
    * only in the `self-scroll` band — where the document does not fit its box and
    * the WebView is the ONLY thing that can reach the tail. In the `page` band the
    * document is fully laid out and the reader's own page scrolls it, so the touch
-   * shield stays in charge exactly as it is everywhere else. THE READER IS ALWAYS
-   * THE SELF-SCROLL BAND: the last bar is only reachable if the WebView takes the
-   * pan, and the shield would swallow it.
+   * shield stays in charge exactly as it is everywhere else.
+   *
+   * A READER IS ALWAYS THE PAGE'S SCROLL (queue item 3). The plate is the whole
+   * document (`abcReaderPlateHeight`), so the WebView has nothing of its own to
+   * scroll — and a native WebView inside a React Native ScrollView takes the drag
+   * and keeps it: the owner's "two bars, scrolling moves 16 dp and stops" was the
+   * reader's scroller being given the plate plus its 16 dp of bottom padding
+   * while the finger never reached it. With the shield in charge every vertical
+   * drag scrolls the page, i.e. the plate, i.e. the last system. The sideways pan
+   * this used to keep alive is gone since vc69 C fitted the drawing to the plate's
+   * own width, so nothing is lost by closing the surface.
    */
-  const viewerInteractive = reader ? true : wholeWork ? readerBand === 'self-scroll' : interactive;
+  const viewerInteractive = reader ? false : wholeWork ? readerBand === 'self-scroll' : interactive;
 
   /**
    * The document posts `{ type: 'abc-score-height', height }` (see
