@@ -54,9 +54,23 @@ export interface ScoreEdition {
   abc?: unknown;
   /**
    * TRUE only where a human verified THIS edition is the complete work: page
-   * count, closing barline, review. Absent or false = not verified.
+   * count, closing signal, review. Absent or false = not verified.
+   *
+   * This is the in-app record field slice 1 shipped. The catalogue row's own
+   * field is `is_complete` (below) — both are explicit statements, and the gate
+   * accepts either, because an edition may reach a surface from the bundled
+   * catalogue (this name) or from `/api/pieces` (the row's name).
    */
   verifiedComplete?: boolean;
+  /**
+   * THE ROW FIELD (slice 5a, 2026-12-11): `pieces.is_complete` as `/api/pieces`
+   * serves it. TRUE only where the database holds a page count, a verification
+   * date and a named reader for this edition — the CHECK constraint
+   * `pieces_complete_requires_verification` refuses the claim without them, so a
+   * TRUE here is a human's statement, not an inference. NULL (unmeasured) and
+   * FALSE both mean "no claim".
+   */
+  is_complete?: boolean;
   /** What the score is, in the catalogue's own words (`abcScores.ts` `scope`). */
   scope?: string;
 }
@@ -82,16 +96,21 @@ function scopeOf(score: unknown): string | undefined {
 
 /**
  * THE GATE. True ONLY where the score carries an explicit verified-complete
- * statement AND its own scope does not declare it part of a work.
+ * statement — the row's `is_complete` or the record's `verifiedComplete` — AND
+ * its own scope does not declare it part of a work.
  *
- * Every other input — a bare ABC string, null, `{}`, `verifiedComplete: false`,
- * a truthy non-boolean, an edition whose scope says "the opening theme" — is
- * false. There is no other way to make this function say true.
+ * Every other input — a bare ABC string, null, `{}`, `is_complete: null` (the
+ * state of every row today), an explicit false, a truthy non-boolean, an edition
+ * whose scope says "the opening theme" — is false. There is no other way to make
+ * this function say true. In particular the closing signal alone, a page count
+ * and a bar count are NOT inputs here: the database only sets `is_complete` after
+ * a human read the edition, so this gate reads the human's statement and never
+ * re-derives it.
  */
 export function isVerifiedComplete(score: unknown): boolean {
   if (!score || typeof score !== 'object' || Array.isArray(score)) return false;
   const edition = score as ScoreEdition;
-  if (edition.verifiedComplete !== true) return false;
+  if (edition.verifiedComplete !== true && edition.is_complete !== true) return false;
   return !scopeDeclaresPartial(edition.scope);
 }
 
