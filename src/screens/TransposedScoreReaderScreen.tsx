@@ -19,14 +19,15 @@
  * itself and the contract keeps being true.
  *
  * EVERY BAR. The score is rendered by the SAME ABC viewer the editor uses, with
- * `wholeWork`, so the viewer picks its band from the document it measured: a score
- * that fits the reader's ceiling is laid out in full and THIS page scrolls it;
- * anything longer gets a box the height of the score AREA (`viewportHeight`, so a
- * full-screen reader's sticky header and footer are accounted for) and the WebView
- * scrolls itself, so the tail of a real work is reachable instead of clipped at
- * the app's height ceiling (the residual clip the v37 fix left —
- * services/scoreHeight.ts, including why the reported height may never be
- * pre-clamped to the app's box ceiling).
+ * `wholeWork`, and the plate is as tall as the DOCUMENT (queue item 3,
+ * `abcReaderPlateHeight` in services/scoreHeight.ts): the whole piece is laid out
+ * inline — two bars a system on a phone, stacked down the plate — and THIS page's
+ * scroller carries the finger to the last system. The plate used to be one
+ * viewport tall whatever the score was, so a full score opened showing its first
+ * system with 16 dp of scroll under it ("View full score" → two bars, owner device
+ * pass step 3); the viewer is non-interactive for the same reason, so every
+ * vertical drag lands on this scroller instead of a native WebView that has
+ * nothing of its own to scroll.
  *
  * SAVE reuses `libraryStore.addAbcToLibrary` (the same call the editor saves
  * through) and the SHARED title builder, so the reader and the editor can never
@@ -463,9 +464,11 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
         {scoreNote ? <Text style={styles.wholeWorkNote}>{scoreNote}</Text> : null}
       </View>
 
-      {/* THE SCORE ITSELF — the entire piece. `wholeWork` is what makes every bar
-          reachable at any length (see services/scoreHeight.ts), and `viewportHeight`
-          is the area this screen really shows, measured on the scroller below. */}
+      {/* THE SCORE ITSELF — the entire piece. `wholeWork` and the plate's own
+          document height (queue item 3) are what make every bar reachable at any
+          length (see services/scoreHeight.ts, `abcReaderPlateHeight`): the plate
+          grows to the document and THIS scroller reaches its last system.
+          `viewportHeight` is only the first frame's box, measured below. */}
       <ScrollView
         style={styles.scroller}
         contentContainerStyle={styles.scrollContent}
