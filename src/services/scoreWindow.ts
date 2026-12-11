@@ -33,61 +33,86 @@
  *     App.tsx), so "unlock" was a no-op on the owner's handset. A lock that
  *     permits both orientations is honoured whatever that setting says.
  *
- * PURE: no react, no react-native, no expo. Asserted by
- * scripts/vc66ScoreWindow.test.ts.
+ * PURE: no react, no react-native, no expo — not even as a type. The lock it names
+ * is resolved against the installed enum at the call site (see
+ * `services/orientationLockNames.ts` for why). Asserted by
+ * scripts/vc66ScoreWindow.test.ts and scripts/vc70OrientationLock.test.ts.
  */
 import { READER_MIN_SCALE, WRAP_DEFAULT_SCALE } from './abcHtml';
+import type { OrientationLockName } from './orientationLockNames';
+import { asOrientationLockName } from './orientationLockNames';
 
 /**
- * The orientation the window holds while it is open. Both upright orientations and
- * both sideways ones: a score reads fine either way, and the user's own hand is
- * the authority — but the phone is never left upside down.
+ * The orientation the window holds while it is open — the NAME of a member of the
+ * installed `OrientationLock` enum (vc70), resolved at the call site with
+ * `ScreenOrientation.OrientationLock[name]`. Never the string
+ * `'ALL_BUT_UPSIDE_DOWN'`, which is not a member of that enum at all.
+ *
+ * THE DEFECT THE STRING WAS. The pinned wrapper
+ * (`expo-screen-orientation@8.0.4`, `build/ScreenOrientation.js:22-29`) checks the
+ * value against `Object.values(OrientationLock)` and throws
+ * `TypeError: Invalid Orientation Lock` BEFORE the native call, and every call site
+ * swallowed the throw — so no lock ever reached Android in any build, while the
+ * Play note said the score followed the phone.
+ *
+ * WHY `ALL`. The owner's test is: auto-rotate switch OFF, turn the phone sideways,
+ * the score must follow the phone. That is SENSOR-DRIVEN, and the only member of
+ * the enum that is sensor-driven in both axes is `ALL` — native
+ * `OrientationLock.ALL` (1) → `OrientationAttr.FullSensor` →
+ * `ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR`
+ * (`node_modules/expo-screen-orientation/android/…/enums/OrientationLock.kt:6`,
+ * `OrientationAttr.kt:11`), which ignores the user's rotation switch. `DEFAULT`
+ * maps to `SCREEN_ORIENTATION_UNSPECIFIED`, i.e. it defers to that switch: the
+ * behaviour that failed. The cost of `ALL` is that a score may also sit upside
+ * down while the window is open — the enum has no "everything but upside down"
+ * member, and `LANDSCAPE` would flip the score on open instead of following the
+ * hand.
  */
-export const SCORE_WINDOW_ORIENTATION_LOCK = 'ALL_BUT_UPSIDE_DOWN';
+export const SCORE_WINDOW_ORIENTATION_LOCK: OrientationLockName = 'ALL';
 
 /**
- * WHAT THE READER RESTORES WHEN IT CLOSES (vc69, E — owner 12-04, vc68 step 2).
+ * WHAT THE READER RESTORES WHEN IT CLOSES (vc69 E — owner 12-04, vc68 step 2).
  *
- * `unlockAsync()` is NOT a restore. It hands the orientation decision back to the
- * DEVICE's auto-rotate switch, which is OFF on a handset that has been locked
- * upright — and `App.tsx` locks every handset to PORTRAIT_UP at startup. On the
- * owner's phone (auto-rotate OFF) "unlock" meant "leave it where it is", so the
- * reader followed the OS instead of driving the rotation itself. That is the
- * failure he reported twice: works with auto-rotate ON, fails with it OFF.
- *
- * The reader restores an EXPLICIT lock. When the previous lock could not be read
- * there is still a real lock to take — the app's own startup lock, which is the
- * state the user was in before the reader opened.
+ * `PORTRAIT_UP` (3) maps to `ActivityInfo.SCREEN_ORIENTATION_PORTRAIT`: an
+ * EXPLICIT upright lock, honoured whatever the auto-rotate switch says — that is
+ * step 19b, "closing the reader returns the app upright and it stays upright".
+ * `unlockAsync()` is NOT a restore: it hands the decision back to that switch,
+ * which is OFF on the owner's handset.
  */
-export const SCORE_WINDOW_RESTORE_LOCK = 'PORTRAIT_UP';
+export const SCORE_WINDOW_RESTORE_LOCK: OrientationLockName = 'PORTRAIT_UP';
 
 /** What the window asks the orientation service for, opening and closing. */
 export interface ScoreWindowOrientationPlan {
-  /** The lock to take while the window is open (always a real lock, never an unlock). */
-  open: string;
+  /**
+   * The lock to take while the window is open — always a real lock, never an
+   * unlock. Resolved to the enum member at the call site.
+   */
+  open: OrientationLockName;
   /**
    * The lock to take again when the window closes — ALWAYS a real lock (vc69 E).
    * There is no "unlock" outcome: an unreadable previous lock restores
    * `SCORE_WINDOW_RESTORE_LOCK`, so the reader never hands the decision back to
    * the device's auto-rotate setting.
    */
-  close: string;
+  close: OrientationLockName;
 }
 
 /**
  * THE PLAN, from the lock the window found on open.
  *
- * `priorLock` is whatever `getOrientationLockAsync()` returned — read as `unknown`
- * because the orientation service is allowed to be missing or to answer junk, and
- * a failure to READ the previous lock must never cancel the lock this window needs
- * (the old code did both inside one `try`, so an unreadable lock silently skipped
- * the unlock as well). A previous lock that is not a usable string restores as
- * "unlock", which is the honest default: nothing was readable, so nothing is
- * claimed.
+ * `priorLock` is what `orientationLockName()` made of `getOrientationLockAsync()`'s
+ * answer — read as `unknown` because the orientation service is allowed to be
+ * missing or to answer junk, and a failure to READ the previous lock must never
+ * cancel the lock this window needs (the old code did both inside one `try`, so an
+ * unreadable lock silently skipped the unlock as well). A previous lock that is not
+ * one of this app's own names restores the app's startup lock, which is where the
+ * user was before the window opened.
  */
 export function scoreWindowOrientationPlan(priorLock: unknown): ScoreWindowOrientationPlan {
-  const prior = typeof priorLock === 'string' && priorLock.length > 0 ? priorLock : null;
-  return { open: SCORE_WINDOW_ORIENTATION_LOCK, close: prior ?? SCORE_WINDOW_RESTORE_LOCK };
+  return {
+    open: SCORE_WINDOW_ORIENTATION_LOCK,
+    close: asOrientationLockName(priorLock) ?? SCORE_WINDOW_RESTORE_LOCK,
+  };
 }
 
 /** Which document the renderer must draw inside the window. */

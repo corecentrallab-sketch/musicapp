@@ -175,9 +175,12 @@ ok(
   scoreViewerSrc.length > 2000 && pdfReaderSrc.length > 2000,
   `ScoreViewer=${scoreViewerSrc.length} PdfViewerScreen=${pdfReaderSrc.length} bytes`,
 );
+// vc70: the plan carries the NAME of an enum member; the readers resolve it with
+// `ScreenOrientation.OrientationLock[name]`. The membership proof lives in
+// scripts/vc70OrientationLock.test.ts.
 ok(
-  'the one lock the plan asks for is still the both-ways lock',
-  SCORE_WINDOW_ORIENTATION_LOCK === 'ALL_BUT_UPSIDE_DOWN',
+  'the one lock the plan asks for is the sensor-driven member ALL (vc70)',
+  SCORE_WINDOW_ORIENTATION_LOCK === 'ALL',
   `got ${SCORE_WINDOW_ORIENTATION_LOCK}`,
 );
 

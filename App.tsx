@@ -188,13 +188,18 @@ function AppShell() {
   useEffect(() => {
     (async () => {
       try {
-        // A real lock, never an unlock — and the name the native module takes
-        // (see APP_ORIENTATION_LOCK: the pinned TS enum has no such member).
+        // A real MEMBER of the installed enum — `OrientationLock.ALL`, resolved by
+        // a typed index, never a string and never a cast. A cast is how
+        // `'ALL_BUT_UPSIDE_DOWN'` survived five builds: it type-checked, and the
+        // package refused it in JavaScript before Android ever saw it (vc70).
         await ScreenOrientation.lockAsync(
-          APP_ORIENTATION_LOCK as unknown as ScreenOrientation.OrientationLock
+          ScreenOrientation.OrientationLock[APP_ORIENTATION_LOCK]
         );
-      } catch {
-        // Orientation lock is best-effort; never block startup on it.
+      } catch (error) {
+        // Startup must never block on the lock. But a lock that failed SILENTLY is
+        // exactly how a lock that never reached Android looked like a lock that
+        // worked, so it is reported rather than swallowed (vc70).
+        console.warn('[orientation] startup lock failed', error);
       }
     })();
   }, []);

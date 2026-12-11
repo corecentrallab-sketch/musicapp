@@ -172,16 +172,23 @@ console.log('vc66/F2 (3/4) — THE WINDOW LOCKS BOTH WAYS INSTEAD OF UNLOCKING')
 ok(
   'the window takes a real lock, not an unlock',
   scoreWindowOrientationPlan(null).open === SCORE_WINDOW_ORIENTATION_LOCK &&
-    scoreWindowOrientationPlan(null).open === 'ALL_BUT_UPSIDE_DOWN',
+    // vc70: the sensor-driven member `ALL`, resolved against the installed enum at
+    // the call site. The old `'ALL_BUT_UPSIDE_DOWN'` string was refused by the
+    // package before the native call, so no lock ever reached Android.
+    scoreWindowOrientationPlan(null).open === 'ALL',
   `got ${scoreWindowOrientationPlan(null).open}`,
 );
 ok(
   'the lock allows both portrait and landscape (never a forced flip)',
-  SCORE_WINDOW_ORIENTATION_LOCK === 'ALL_BUT_UPSIDE_DOWN',
+  SCORE_WINDOW_ORIENTATION_LOCK === 'ALL',
 );
 ok(
   'the lock found on open is put back on close',
-  scoreWindowOrientationPlan('PORTRAIT_UP').close === 'PORTRAIT_UP',
+  // vc70: `getOrientationLockAsync()` answers the enum's NUMBER, which the reader
+  // turns back into one of these names; the old string test could never match it,
+  // so the previous lock was never actually restored.
+  scoreWindowOrientationPlan('PORTRAIT_UP').close === 'PORTRAIT_UP' &&
+    scoreWindowOrientationPlan('LANDSCAPE_LEFT').close === 'LANDSCAPE_LEFT',
   `got ${scoreWindowOrientationPlan('PORTRAIT_UP').close}`,
 );
 ok(

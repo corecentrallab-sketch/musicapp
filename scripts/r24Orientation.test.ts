@@ -159,9 +159,13 @@ function everyDeviceRotates(source: string): boolean {
   );
 }
 
+// vc70: the constant is the NAME of an enum member, and every call site resolves it
+// with `ScreenOrientation.OrientationLock[name]`. scripts/vc70OrientationLock.test.ts
+// owns the proof that the name resolves to a real member of the INSTALLED enum and
+// that the old `'ALL_BUT_UPSIDE_DOWN'` does not exist there.
 ok(
-  'the shipped lock is the both-ways one, never an unlock',
-  APP_ORIENTATION_LOCK === 'ALL_BUT_UPSIDE_DOWN',
+  'the shipped lock is the sensor-driven member ALL, never the old string (vc70)',
+  APP_ORIENTATION_LOCK === 'ALL',
   `got ${APP_ORIENTATION_LOCK}`,
 );
 
