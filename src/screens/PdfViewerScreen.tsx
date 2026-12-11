@@ -41,7 +41,9 @@ import { SCORE_OPEN_ERROR } from '../services/errorSurfaces';
 // score window uses) — this reader was never wired to it. Same effect as
 // ScoreViewer.tsx, byte for byte, so the two readers behave identically.
 import * as ScreenOrientation from 'expo-screen-orientation';
-import { scoreWindowOrientationPlan } from '../services/scoreWindow';
+import { SCORE_WINDOW_RESTORE_LOCK, scoreWindowOrientationPlan } from '../services/scoreWindow';
+import type { OrientationLockName } from '../services/orientationLockNames';
+import { orientationLockName } from '../services/orientationLockNames';
 import { screenChrome } from '../services/landscapeLayout';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PdfViewer'>;
@@ -148,27 +150,39 @@ export const PdfViewerScreen: React.FC<Props> = ({ route, navigation }) => {
    * The read has its own `try`: an unreadable previous lock is "nothing to
    * restore", and must never cancel the lock this reader needs.
    */
-  const priorLock = useRef<string | null>(null);
+  // The NAME of a member of the installed enum, never a string handed to
+  // `lockAsync` (vc70): `plan.close` is always a real lock, and the fallback is the
+  // app's own startup lock.
+  const priorLock = useRef<OrientationLockName>(SCORE_WINDOW_RESTORE_LOCK);
   useEffect(() => {
     let cancelled = false;
     const takeReaderLock = async (): Promise<void> => {
-      let prior: string | null = null;
+      // `getOrientationLockAsync()` answers an `OrientationLock` — a NUMBER — so the
+      // previous lock is read as `unknown` and validated by the plan (vc70). The old
+      // read tested for a string, which no answer can satisfy, so the previous lock
+      // was never actually put back.
+      let prior: OrientationLockName | null = null;
       try {
-        // Read as `unknown`: the service is allowed to answer junk, and an
-        // `OrientationLock` is a string enum — narrowing it is a type error.
-        const lock: unknown = await ScreenOrientation.getOrientationLockAsync();
-        prior = typeof lock === 'string' && lock.length > 0 ? lock : null;
+        // The service answers the enum's NUMBER; the installed enum turns it back
+        // into one of this app's names. The old code tested for a STRING, which no
+        // answer can satisfy, so the previous lock was never restored (vc70).
+        prior = orientationLockName(
+          await ScreenOrientation.getOrientationLockAsync(),
+          (name) => ScreenOrientation.OrientationLock[name],
+        );
       } catch {
+        // Nothing readable to restore — the honest answer is "nothing claimed".
         prior = null;
       }
       const plan = scoreWindowOrientationPlan(prior);
       if (!cancelled) priorLock.current = plan.close;
       try {
-        await ScreenOrientation.lockAsync(
-          plan.open as unknown as ScreenOrientation.OrientationLock,
-        );
-      } catch {
-        // No orientation service on this platform — the reader still works.
+        await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock[plan.open]);
+      } catch (error) {
+        // The surface still works without a lock — but a failure must be VISIBLE:
+        // a swallowed throw is how a lock that never reached Android looked like a
+        // lock that worked (vc70).
+        console.warn('[orientation] score window lock failed', error);
       }
     };
     void takeReaderLock();
@@ -176,15 +190,15 @@ export const PdfViewerScreen: React.FC<Props> = ({ route, navigation }) => {
       cancelled = true;
       const restore = async (): Promise<void> => {
         try {
-          // vc69 E: an EXPLICIT lock, never an unlock. `plan.close` is always a
-          // real lock, so this path cannot hand the decision back to the device's
-          // auto-rotate switch — which is off on the owner's handset.
-          const lock = priorLock.current;
+          // vc69 E / vc70: an EXPLICIT lock, never an unlock, and `priorLock.current`
+          // is always a real enum member (`plan.close`), so this path cannot hand the
+          // decision back to the device's auto-rotate switch — off on the owner's handset.
           await ScreenOrientation.lockAsync(
-            lock as unknown as ScreenOrientation.OrientationLock,
+            ScreenOrientation.OrientationLock[priorLock.current],
           );
-        } catch {
-          // Best effort — never a reason to block closing.
+        } catch (error) {
+          // Closing is never blocked by this — but it is reported, not swallowed (vc70).
+          console.warn('[orientation] score window restore failed', error);
         }
       };
       void restore();

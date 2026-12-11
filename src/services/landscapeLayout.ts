@@ -3,10 +3,11 @@
  *
  * THE OWNER'S WORDS: *"users need to be able to use landscape — especially on
  * tablets"* and *"it should do both portrait and landscape easily"*. The lock is
- * the easy half (`App.tsx` now takes ONE `ALL_BUT_UPSIDE_DOWN` lock for every
- * device instead of pinning phones upright and unlocking tablets, which was a
- * no-op on a device with auto-rotate off). This file is the hard half: a screen
- * that was built for a tall box has to survive a short one.
+ * the easy half (`App.tsx` takes ONE both-ways lock — `OrientationLock.ALL`, a real
+ * member of the installed enum since vc70 — for every device instead of pinning
+ * phones upright and unlocking tablets, which was a no-op on a device with
+ * auto-rotate off). This file is the hard half: a screen that was built for a tall
+ * box has to survive a short one.
  *
  * WHAT BREAKS IN LANDSCAPE IS HEIGHT, NEVER WIDTH. A phone held sideways is
  * ~360dp tall and ~800dp wide, so every surface that stacks a header, a score and
@@ -27,26 +28,44 @@
  *     right half of that band (the hands are on the edges, so the right thumb
  *     owns the bottom-right corner).
  *
- * PURE: no react, no react-native, no expo. Asserted by
- * scripts/r24Orientation.test.ts, together with the source scans that prove each
- * surface actually reads it.
+ * PURE: no react, no react-native, no expo (see APP_ORIENTATION_LOCK for why the
+ * lock travels as a NAME and is resolved to the enum member at the call site).
+ * Asserted by scripts/r24Orientation.test.ts, together with the source scans that
+ * prove each surface actually reads it.
  */
+import type { OrientationLockName } from './orientationLockNames';
 
 /** The design system's minimum touch target (44 pt). */
 export const MIN_TOUCH_TARGET_DP = 44;
 
 /**
- * THE APP-WIDE ORIENTATION LOCK: both landscape ways and both upright ones, never
- * upside down. One string, used by `App.tsx` at startup and by the score window
- * (`services/scoreWindow.SCORE_WINDOW_ORIENTATION_LOCK` is the same value).
+ * THE APP-WIDE ORIENTATION LOCK (vc70): the NAME of a member of the installed
+ * `OrientationLock` enum, resolved at the call site with
+ * `ScreenOrientation.OrientationLock[APP_ORIENTATION_LOCK]` — the member itself,
+ * never a string handed to `lockAsync`. Used by `App.tsx` at startup and by the
+ * score window (`services/scoreWindow.SCORE_WINDOW_ORIENTATION_LOCK` is the same).
  *
- * WHY IT IS A STRING AND NOT `OrientationLock.ALL_BUT_UPSIDE_DOWN`: the pinned
- * expo-screen-orientation (~8.0.4) TypeScript enum has no such member — it stops
- * at `LANDSCAPE_RIGHT` — while the native module accepts the name. Both readers
- * already hand it through exactly this cast and rotate on device (vc67 landscape
- * pass), so the app does the same rather than inventing a second mechanism.
+ * WHAT THIS USED TO BE, AND WHY IT NEVER WORKED. It was the string
+ * `'ALL_BUT_UPSIDE_DOWN'`, cast to `OrientationLock` at the call site on the belief
+ * that "the native module accepts the name". It does not:
+ * `expo-screen-orientation@8.0.4`'s `lockAsync` (`build/ScreenOrientation.js:22-29`)
+ * checks the value against `Object.values(OrientationLock)` and throws
+ * `TypeError: Invalid Orientation Lock` before the native call, and that enum has
+ * no such member. The call site swallowed the throw, so every build shipped with
+ * no app-wide lock at all. The name is now one this file cannot invent: it is a
+ * closed union in `services/orientationLockNames.ts`, and
+ * `scripts/vc70OrientationLock.test.ts` pins every name in it to the installed
+ * enum.
+ *
+ * WHY `ALL`. `OrientationLock.ALL` (1) maps to `OrientationAttr.FullSensor` →
+ * `ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR`
+ * (`node_modules/expo-screen-orientation/android/…/enums/OrientationLock.kt:6`),
+ * which follows the phone's sensor whatever the auto-rotate switch says — the
+ * behaviour the owner asked for. `DEFAULT` maps to `UNSPECIFIED`, i.e. it defers
+ * to that switch. The cost is that upside down is permitted too: the enum has no
+ * "everything but upside down" member.
  */
-export const APP_ORIENTATION_LOCK = 'ALL_BUT_UPSIDE_DOWN';
+export const APP_ORIENTATION_LOCK: OrientationLockName = 'ALL';
 
 /** The score window's header: one line + the ✕, compact when the window is short. */
 export const SCORE_HEADER_LANDSCAPE_DP = 44;
