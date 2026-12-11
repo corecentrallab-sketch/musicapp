@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "baseUrl": ".",
+    "paths": { "~/*": ["./src/*"] },
+    "types": ["node", "vite/client"]
+  },
+  "include": [
+    "src/services/score-credit.ts",
+    "src/components/ScoreCredit.tsx",
+    "src/lib/catalog-client.ts",
+    "src/routes/library.$pieceId.tsx"
+  ]
+}
