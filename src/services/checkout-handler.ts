@@ -1,147 +1,54 @@
-import Stripe from "stripe";
-import { LIVE_PRICE_IDS } from "~/services/entitlement";
+/**
+ * POST /api/create-checkout-session — RETIRED. Answers 410 Gone.
+ *
+ * WHY THIS ENDPOINT IS GONE (G2, owner-approved 2026-12-11)
+ * ---------------------------------------------------------------------------
+ * The site cannot take money and was never able to. The live Stripe account is an
+ * Express account tied to a DIFFERENT platform than the app's price IDs, every
+ * price id it was given answered `No such price`, and the plan has no recurring
+ * price at launch. The endpoint was "closed" only because it was BROKEN, and it
+ * still reached Stripe on every call and answered
+ * `400 {"error":"Stripe error: No such price: 'price_…'"}` — which reads to a
+ * visitor like a temporary glitch, and leaves a live path into a payment provider
+ * that must not be reachable before launch.
+ *
+ * It now answers **410 Gone** with a small JSON body and makes NO call to Stripe.
+ * The Stripe SDK import, the price allowlist, the key check and the session
+ * creation were DELETED rather than guarded behind a flag: a flag is one edit away
+ * from coming back, and a retired money path that still exists is a defect waiting
+ * for a re-wire. There is no code left in this module that can reach a payment
+ * provider.
+ *
+ * If a purchase path returns it comes back as a NEW, tested endpoint once the
+ * Play Billing / Stripe account question is settled — not by un-retiring this one.
+ *
+ * The guard for this is `tests/checkout-gone.test.ts`: it posts to the handler and
+ * asserts 410, and it scans this file's source for any Stripe import or API call
+ * (it fails if either comes back).
+ */
 
-// ---------------------------------------------------------------------------
-// Stripe Checkout Session Handler
-//
-// POST /api/create-checkout-session
-// Accepts JSON: { priceId: string, successUrl?: string, cancelUrl?: string }
-// Returns JSON: { url: string }
-// ---------------------------------------------------------------------------
-
-interface CheckoutRequest {
-  priceId: string;
-  /** Anonymous app device UUID — stored in session metadata for entitlement. */
-  deviceId?: string;
-  successUrl?: string;
-  cancelUrl?: string;
-}
-
-// Price IDs from the OWNER's live Stripe account: the three AUD ONE-TIME prices
-// ($4.99 / $39.99 / $9.99). They are read from `LIVE_ONE_TIME_PRICES` in
-// entitlement.ts, which is the only place in this repo a live price id appears.
-//
-// THE DEFECT THIS FIXED (2026-11-03): the allowlist used to hold three
-// `price_1U3SE…` ids from an OLDER Stripe account (labelled "USD plans", and
-// recurring). The app sends the ids from its own `LIVE_PRICES` — the three
-// one-time AUD prices — so every upgrade tap died here with
-// `400 Invalid price ID` before Stripe was ever called. The session was also
-// created in `mode: "subscription"`, which Stripe refuses for a one_time price.
-// Both are fixed: the allowlist is the live set, and the mode is "payment".
-const VALID_PRICE_IDS = new Set<string>(LIVE_PRICE_IDS);
+/** Body every request gets. Deliberately small and non-actionable. */
+const GONE_BODY = {
+  error: "This endpoint is gone.",
+  detail:
+    "NoteSnap does not create checkout sessions on the website. Purchases happen inside the Android app through Google Play.",
+} as const;
 
 /**
- * Handle POST /api/create-checkout-session
+ * Handle any request to /api/create-checkout-session.
+ *
+ * Every method — including POST with a valid-looking body — gets 410. Nothing is
+ * parsed, so nothing can be forwarded anywhere.
  */
-export async function handleCreateCheckoutSession(
-  req: Request,
-): Promise<Response> {
-  // --- Only POST ---
-  if (req.method !== "POST") {
-    return Response.json(
-      { error: "Method not allowed. Use POST." },
-      { status: 405 },
-    );
-  }
-
-  // --- Parse body ---
-  let body: CheckoutRequest;
-  try {
-    body = (await req.json()) as CheckoutRequest;
-  } catch {
-    return Response.json(
-      { error: "Invalid JSON body. Expected { priceId, deviceId?, successUrl?, cancelUrl? }" },
-      { status: 400 },
-    );
-  }
-
-  const { priceId, deviceId, successUrl, cancelUrl } = body;
-
-  // --- Validate price ID ---
-  if (!priceId || typeof priceId !== "string") {
-    return Response.json(
-      { error: "Missing or invalid 'priceId' field." },
-      { status: 400 },
-    );
-  }
-
-  if (!VALID_PRICE_IDS.has(priceId)) {
-    return Response.json(
-      {
-        error: `Invalid price ID: "${priceId}". Must be one of: ${[...VALID_PRICE_IDS].join(", ")}`,
-      },
-      { status: 400 },
-    );
-  }
-
-  // --- Stripe secret key ---
-  const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
-  if (!stripeSecretKey) {
-    console.error("[checkout] STRIPE_SECRET_KEY is not set");
-    return Response.json(
-      { error: "Payment processing is not configured. Please contact support." },
-      { status: 500 },
-    );
-  }
-
-  const stripe = new Stripe(stripeSecretKey, {
-    apiVersion: "2025-06-30.basil" as any,
+export function handleCreateCheckoutSession(_req: Request): Response {
+  return Response.json(GONE_BODY, {
+    status: 410,
+    headers: {
+      // 410 is permanent: a client should not retry, and no cache may keep an
+      // older answer alive (the 12-09 cache defect: a stale edge answer outlived
+      // the origin for a year).
+      "cache-control": "no-store",
+      "access-control-allow-origin": "*",
+    },
   });
-
-  // --- Determine origin for default URLs ---
-  // NOTE: the app always passes explicit success/cancel URLs; these defaults are
-  // for API clients that omit them. Defaults must resolve 200 on the site —
-  // `${origin}/pricing` 404s, so the cancel default is the site root.
-  const origin =
-    req.headers.get("origin") ||
-    req.headers.get("referer") ||
-    "https://site-notesnap.vercel.app";
-  const defaultSuccessUrl = `${origin}/subscription/success`;
-  const defaultCancelUrl = `${origin}/`;
-
-  // --- Create Checkout Session ---
-  try {
-    const session = await stripe.checkout.sessions.create({
-      // ONE-TIME PURCHASE, not a subscription. The three live prices are
-      // `type: one_time`, and Stripe rejects `mode: "subscription"` for them.
-      // `payment` is what makes the webhook's one-time branch (mode=payment +
-      // payment_status=paid → purchases row) fire at all.
-      mode: "payment",
-      line_items: [
-        {
-          price: priceId,
-          quantity: 1,
-        },
-      ],
-      // deviceId ties the purchase back to the app install: the webhook reads
-      // metadata.device_id (falling back to client_reference_id) to write the
-      // purchase row that /api/entitlement serves.
-      //
-      // metadata.price_id is set here because the webhook receives the session
-      // UNEXPANDED — it has no line_items — so without this the tier could only
-      // be guessed from amount_total. The webhook still falls back to
-      // amount+currency for sessions created outside this endpoint.
-      metadata: {
-        ...(deviceId ? { device_id: deviceId } : {}),
-        price_id: priceId,
-      },
-      ...(deviceId ? { client_reference_id: deviceId } : {}),
-      success_url: successUrl || defaultSuccessUrl,
-      cancel_url: cancelUrl || defaultCancelUrl,
-    });
-
-    return Response.json({ url: session.url });
-  } catch (err) {
-    console.error("[checkout] Stripe session creation failed:", err);
-    if (err instanceof Stripe.errors.StripeError) {
-      return Response.json(
-        { error: `Stripe error: ${err.message}` },
-        { status: 400 },
-      );
-    }
-    return Response.json(
-      { error: "Failed to create checkout session. Please try again." },
-      { status: 500 },
-    );
-  }
 }

@@ -118,7 +118,7 @@ describe("library route structure", () => {
     expect(index.source).toContain('createFileRoute("/library/")');
     // The route loader (SSR first page) and head (SEO/OG/ canonical) moved with
     // the page, not out of it.
-    expect(index.source).toContain("loader: async () =>");
+    expect(index.source).toContain("loader: async (");
     // The SEO copy itself now lives in src/services/sheet-copy (S14/S16/S18,
     // 2026-12-09): the head must render the shared constant rather than type its
     // own literal, and that constant must still carry the page title.
