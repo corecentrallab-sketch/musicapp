@@ -67,8 +67,13 @@ export const READER_ROUTE_NAME = 'TransposedScoreReader';
 /** The component symbol the screen is registered as. */
 export const READER_COMPONENT_NAME = 'TransposedScoreReaderScreen';
 
-/** The window title the reader opens with. */
-export const READER_WINDOW_TITLE = 'Full score';
+/**
+ * The window title the reader opens with. NEUTRAL, on purpose: it is the header
+ * that shows BEFORE any score has loaded, and no edition in the catalogue is
+ * verified complete, so it may not claim "Full score" (owner rule 2026-12-11).
+ * App.tsx takes the words from here, so the header cannot drift from the rule.
+ */
+export const READER_WINDOW_TITLE = 'Score reader';
 
 function countOf(source: string, needle: string): number {
   if (needle.length === 0) return 0;
@@ -110,7 +115,12 @@ export function readerRouteIsRegistered(input: {
   if (app.indexOf(`from './src/screens/${READER_COMPONENT_NAME}'`) < 0) return false;
   if (app.indexOf(`component={${READER_COMPONENT_NAME}}`) < 0) return false;
   if (app.indexOf(`name="${READER_ROUTE_NAME}"`) < 0) return false;
-  if (app.indexOf(`title: '${READER_WINDOW_TITLE}'`) < 0) return false;
+  // THE DEFAULT HEADER IS NEUTRAL AND SINGLE-SOURCED (owner rule 2026-12-11):
+  // the title that shows before a score loads may not say "Full score", and
+  // App.tsx must take the words from the constant above rather than typing its
+  // own copy of them.
+  if (app.indexOf("from './src/services/v39ReaderContract'") < 0) return false;
+  if (app.indexOf('title: READER_WINDOW_TITLE') < 0) return false;
   if (types.indexOf(`${READER_ROUTE_NAME}: {`) < 0) return false;
   for (const param of ['abc', 'title', 'keyLabel', 'offset', 'isSample']) {
     if (!new RegExp(`\\b${param}\\s*:`).test(types.slice(types.indexOf(`${READER_ROUTE_NAME}: {`)))) {

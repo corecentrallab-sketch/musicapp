@@ -86,7 +86,7 @@ const SCORE_STAFF_MIN_HEIGHT = 240;
  * THE DOOR TO THE FULL-SCORE READER (v39 Part 2). One label, exported, so the
  * guard over the entry point asserts the same words the user sees.
  */
-export const READER_OPEN_LABEL = 'View full score';
+export const READER_OPEN_LABEL = 'View the score';
 
 /**
  * THE PRINT / SHARE-AS-PDF CONTROL, HERE IN THE EDITOR (v45 slice 5; owner
@@ -213,9 +213,9 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
   /**
    * THE HINT UNDER THE PDF CONTROL, DERIVED FROM THE SCORE ON THE STAFF (vc69
    * C1/S7). "The whole score — every bar" is a claim about the work, and this
-   * card often holds a bundled excerpt; the words now come from the score's own
-   * bar count, so the caption and the badge above it cannot contradict each
-   * other.
+   * card often holds a bundled excerpt; the words now come from the
+   * verified-complete gate (services/scoreCompleteness.ts, owner rule
+   * 2026-12-11) — never from a bar count.
    */
   const pdfHint = scorePdfHint(transposedAbc);
 
@@ -321,7 +321,7 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
         offset,
       });
       if (outcome.status === 'shared') {
-        Alert.alert('PDF', scorePdfHandedOverMessage(outcome.bars));
+        Alert.alert('PDF', scorePdfHandedOverMessage(outcome.bars, transposedAbc));
       } else if (outcome.status === 'empty') {
         Alert.alert('PDF', SCORE_PDF_EMPTY_MESSAGE);
       } else if (outcome.status === 'unavailable') {

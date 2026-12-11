@@ -178,19 +178,29 @@ const SHORT_BARS = countAbcBars(SHORT_ABC);
 const OWNER_WHOLE_WORK_LINE = 'The whole piece, every bar — scroll to the end.';
 
 /**
- * THE CLAIM, DERIVED (vc69 B/C, S1+S8). #273 moved the whole-work line out of the
- * screen and into `scoreCompleteness.ts`, where it is decided by the score's own
- * bar count. So the guard cannot read the screen for the words any more: it asks
- * the derivation itself. A complete score must yield the owner's exact words; an
- * excerpt must NOT — that is the self-contradiction the owner's vc68 screenshots
- * caught — and a score with nothing readable makes no claim at all. The note
- * function is injected so a hard-coded caption (the old defect) fails right here.
+ * THE CLAIM, DERIVED (vc69 B/C, S1+S8; owner rule 2026-12-11). #273 moved the
+ * whole-work line out of the screen and into `scoreCompleteness.ts`. Since the
+ * owner's 12-11 rule it is decided by an EXPLICIT verified-complete statement and
+ * never by a bar count, so the guard asks the derivation itself: a verified
+ * edition yields the owner's exact words; a 24-bar score with NO verification
+ * makes no claim (bars are not proof); an edition whose own scope says "opening
+ * theme" never claims completeness; and a score with nothing readable makes no
+ * claim at all. The note function is injected, so a hard-coded caption or a
+ * bar-derived label fails right here.
  */
-function wholeWorkClaimIsDerived(note: (abc: unknown) => string | null): boolean {
+const VERIFIED_EDITION = { abc: LONG_ABC, verifiedComplete: true };
+const THEME_EDITION = {
+  abc: SHORT_ABC,
+  verifiedComplete: true,
+  scope: 'The opening theme (A section, stated twice)',
+};
+function wholeWorkClaimIsDerived(note: (score: unknown) => string | null): boolean {
   return (
-    note(LONG_ABC) === OWNER_WHOLE_WORK_LINE &&
-    note(SHORT_ABC) === WHOLE_WORK_NOTE_EXCERPT &&
-    note(SHORT_ABC) !== OWNER_WHOLE_WORK_LINE &&
+    note(VERIFIED_EDITION) === OWNER_WHOLE_WORK_LINE &&
+    note(LONG_ABC) === null &&
+    note({ abc: SHORT_ABC }) === null &&
+    note(THEME_EDITION) === WHOLE_WORK_NOTE_EXCERPT &&
+    note(THEME_EDITION) !== OWNER_WHOLE_WORK_LINE &&
     note('') === null
   );
 }
@@ -396,18 +406,28 @@ assert(
   `the second fixture really is an excerpt by the app's own limit (${SHORT_BARS} bars of ${SAMPLE_EXCERPT_MAX_BARS})`,
 );
 assertEq(
-  wholeWorkNote(LONG_ABC),
+  wholeWorkNote(VERIFIED_EDITION),
   OWNER_WHOLE_WORK_LINE,
-  'a COMPLETE score yields the owner’s whole-work line, word for word',
+  'a VERIFIED-COMPLETE edition yields the owner’s whole-work line, word for word',
 );
 assertEq(
-  wholeWorkNote(SHORT_ABC),
+  wholeWorkNote(LONG_ABC),
+  null,
+  'a 24-bar score with NO verification makes no whole-work claim — bars are not proof (owner rule 2026-12-11)',
+);
+assertEq(
+  wholeWorkNote(THEME_EDITION),
   WHOLE_WORK_NOTE_EXCERPT,
-  'an EXCERPT yields the excerpt line — the same bars that make the badge say “Sample”',
+  'and an edition whose own scope says “opening theme” gets the excerpt line, never the whole-work words',
+);
+assertEq(
+  wholeWorkNote({ abc: SHORT_ABC, scope: 'A 3-bar sample of the chorus — not the complete chorus' }),
+  WHOLE_WORK_NOTE_EXCERPT,
+  'a score whose own scope says it is part of the work yields the excerpt line — the same bars that make the badge say “Sample”',
 );
 assert(
   wholeWorkNote(SHORT_ABC) !== OWNER_WHOLE_WORK_LINE,
-  'and an excerpt never carries the whole-work words (the vc68 S1 self-contradiction)',
+  'and an unverified score never carries the whole-work words (the vc68 S1 self-contradiction)',
 );
 assertEq(
   wholeWorkNote(''),
@@ -417,7 +437,7 @@ assertEq(
 assertEq(
   wholeWorkClaimIsDerived(wholeWorkNote),
   true,
-  'THE FIX: the whole-work line is DERIVED from the score’s own bar count, and the screen keeps no copy of the words',
+  'THE FIX: the whole-work line is DERIVED from an explicit verification (never a bar count), and the screen keeps no copy of the words',
 );
 assertEq(
   SCREEN.indexOf('wholeWorkNote(abc)') >= 0 &&
@@ -531,9 +551,18 @@ probe('the whole-work line is hard-coded, so an excerpt claims the whole piece',
   wholeWorkClaimIsDerived(hardCodedWholeWorkNote),
 );
 // S1 — the line never reaches a complete score: the owner's words are lost.
-const neverTheWholeWorkNote = (_abc: unknown): string | null => WHOLE_WORK_NOTE_EXCERPT;
+const neverTheWholeWorkNote = (_score: unknown): string | null => WHOLE_WORK_NOTE_EXCERPT;
 probe('the owner’s whole-work line is never printed, even for a complete score', 'excerpt-only', 'derived', () =>
   wholeWorkClaimIsDerived(neverTheWholeWorkNote),
+);
+// THE OWNER'S RULE, MUTATED — a completeness label derived from a BAR THRESHOLD
+// (the exact inference the 12-11 rule outlaws). A long unverified score claims.
+const barDerivedNote = (score: unknown): string | null => {
+  const abc = typeof score === 'string' ? score : ((score as { abc?: unknown })?.abc ?? '');
+  return countAbcBars(abc) > SAMPLE_EXCERPT_MAX_BARS ? OWNER_WHOLE_WORK_LINE : null;
+};
+probe('completeness is inferred from a bar count instead of a verification', 'bar-derived', 'flag-derived', () =>
+  wholeWorkClaimIsDerived(barDerivedNote),
 );
 // S8 — no bars read, yet a claim is still made.
 const claimingWithNoBars = (abc: unknown): string | null =>

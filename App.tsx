@@ -38,6 +38,7 @@ import { AudioUnavailableChip } from './src/components/AudioUnavailableChip';
 // src/services/themeStore.ts, the per-screen repaint in src/services/themeApply.ts.
 import { ThemeModeProvider, useThemeMode } from './src/services/themeStore';
 import { APP_ORIENTATION_LOCK } from './src/services/landscapeLayout';
+import { READER_WINDOW_TITLE } from './src/services/v39ReaderContract';
 import {
   hasCompletedOnboarding,
   saveOnboardingAnswers,
@@ -331,15 +332,17 @@ function AppShell() {
             component={TunerScreen}
             options={{ title: 'Tuner' }}
           />
-          {/* THE FULL-SCORE READER (v39 Part 2, owner direction 10-11, backlog
+          {/* THE SCORE READER (v39 Part 2, owner direction 10-11, backlog
               5e3dffd3): registered like every other full-screen tool, opened from
               the notation editor's transposed view. React Navigation pops it
               itself, so it needs no hardware-back handler (backExitContract's
-              first class of surface). */}
+              first class of surface). Its default header is NEUTRAL and comes
+              from READER_WINDOW_TITLE: it shows before a score has loaded, and
+              no edition is verified complete (owner rule 2026-12-11). */}
           <Stack.Screen
             name="TransposedScoreReader"
             component={TransposedScoreReaderScreen}
-            options={{ title: 'Full score' }}
+            options={{ title: READER_WINDOW_TITLE }}
           />
         </Stack.Navigator>
       </NavigationContainer>
