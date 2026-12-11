@@ -17,6 +17,7 @@
  *   • `WHOLE_WORK_NOTE_COMPLETE` prints for a melody whose scope says theme /
  *     opening / chorus (Für Elise, Ode to Joy, Jingle Bells);
  *   • a label is derived from `countAbcBars` or from a bar threshold;
+ *   • a surface derives the label from the closing-barline signal alone (slice 5a);
  *   • the route's default header says the words.
  *
  * EVERY GUARD HERE IS SHOWN TO BITE: the last section runs each one against a
@@ -30,6 +31,7 @@ import { maskComments } from '../src/services/modalBackContract';
 import {
   SCORE_HEADLINE_COMPLETE,
   SCORE_HEADLINE_EXCERPT,
+  SCORE_HEADLINE_UNVERIFIED,
   WHOLE_WORK_NOTE_COMPLETE,
   WHOLE_WORK_NOTE_EXCERPT,
   isVerifiedComplete,
@@ -402,6 +404,77 @@ assertEq(scoreCompleteness({ abc: LONG_UNVERIFIED, scope: 'A 3-bar sample' }), '
 assertEq(scoreCompleteness(VERIFIED_EDITION), 'complete', 'and only the flag decides complete');
 
 // ═════════════════════════════════════════════════════════════════════════════
+console.log('\nscore honesty — SLICE 5a: THE ROW FIELD, AND NO LABEL FROM THE CLOSING SIGNAL');
+
+/** The closing-signal column, in either spelling a row or a record could carry. */
+const CLOSING_SIGNAL = /closing[_-]?barline/i;
+
+/**
+ * THE GUARD: a source that reads the closing signal AT ALL. The label may come
+ * only from the human-verified statement (`is_complete`), which the database
+ * refuses without a page count, a verification date and a named reader. The
+ * closing signal is one input to that human decision — a surface that read it
+ * would be deriving the claim from it, and a double barline mid-page is not the
+ * end of the music.
+ */
+function readsClosingSignal(source: string): boolean {
+  return CLOSING_SIGNAL.test(maskComments(source ?? ''));
+}
+
+// The row field is a statement, exactly as strict as the record field.
+assertEq(isVerifiedComplete({ is_complete: true }), true, 'THE POSITIVE CONTROL: a row verified complete IS complete');
+assertEq(isVerifiedComplete({ is_complete: null }), false, 'an unmeasured row (the state of every row today) claims nothing');
+assertEq(isVerifiedComplete({ is_complete: false }), false, 'a row measured as NOT complete claims nothing');
+assertEq(isVerifiedComplete({ is_complete: 'true' }), false, 'a truthy STRING in the row field is not the boolean statement');
+assertEq(isVerifiedComplete({ is_complete: 1 }), false, 'a truthy NUMBER in the row field is not the boolean statement');
+assertEq(
+  isVerifiedComplete({ is_complete: true, scope: 'The opening theme (A section, stated twice)' }),
+  false,
+  'the SCOPE GUARD SURVIVES the row field: a verified row whose scope says “opening theme” is still NOT complete',
+);
+assertEq(wholeWorkNote({ is_complete: true }), WHOLE_WORK_NOTE_COMPLETE, 'and the verified row gets the whole-work line');
+assertEq(scoreHeadline({ is_complete: true }), SCORE_HEADLINE_COMPLETE, 'and the headline that goes with it');
+
+// THE CLOSING SIGNAL ALONE EARNS NOTHING.
+assertEq(
+  isVerifiedComplete({ closing_barline: true }),
+  false,
+  'THE GUARD: a row with a closing barline and nothing else claims nothing',
+);
+assertEq(
+  isVerifiedComplete({ closing_barline: true, page_count: 4 }),
+  false,
+  'and a closing barline plus a page count still claims nothing — no human read it',
+);
+assertEq(
+  scoreHeadline({ closing_barline: true, page_count: 4 }),
+  SCORE_HEADLINE_UNVERIFIED,
+  'so its headline stays neutral',
+);
+
+// No surface, and not the gate itself, may read the signal.
+assertEq(readsClosingSignal(readAppFile('src/services/scoreCompleteness.ts')), false, 'the gate reads no closing signal at all');
+for (const file of FILES) {
+  assertEq(readsClosingSignal(file.text), false, `${file.path}: derives nothing from the closing signal`);
+}
+
+// M7 — A CLOSING-SIGNAL-DERIVED LABEL. Each mutation MUST go red.
+const gateDerivingFromTheSignal = readAppFile('src/services/scoreCompleteness.ts').replace(
+  'if (edition.verifiedComplete !== true && edition.is_complete !== true) return false;',
+  'if (edition.closing_barline === true) return true;\n  if (edition.verifiedComplete !== true && edition.is_complete !== true) return false;',
+);
+assert(gateDerivingFromTheSignal !== readAppFile('src/services/scoreCompleteness.ts'), 'M7: the mutation really changed the gate');
+assertEq(readsClosingSignal(gateDerivingFromTheSignal), true, 'MUTATION CAUGHT — the gate derives the claim from the closing signal');
+
+const readerDerivingFromTheSignal = READER.replace(
+  'const scoreNote = wholeWorkNote(abc);',
+  'const scoreNote = (abc as { closing_barline?: boolean }).closing_barline ? wholeWorkNote({ is_complete: true }) : wholeWorkNote(abc);',
+);
+assert(readerDerivingFromTheSignal !== READER, 'M7: the mutation really changed the reader');
+assertEq(readsClosingSignal(readerDerivingFromTheSignal), true, 'MUTATION CAUGHT — the reader derives the label from the closing signal');
+assertEq(readsClosingSignal("const isComplete = row.closingBarline;"), true, 'the scanner sees the camelCase spelling too');
+
+// ═════════════════════════════════════════════════════════════════════════════
 console.log('\nscore honesty — THE APP IS HONEST TODAY (the composed guard)');
 const REAL = {
   complete: isVerifiedComplete,
@@ -477,7 +550,7 @@ assertEq(
 
 // M6 — A BAR-READING GATE.
 const gateWithBars = readAppFile('src/services/scoreCompleteness.ts').replace(
-  'if (edition.verifiedComplete !== true) return false;',
+  'if (edition.verifiedComplete !== true && edition.is_complete !== true) return false;',
   'if (countAbcBars(edition.abc) <= SAMPLE_EXCERPT_MAX_BARS) return false;',
 );
 assert(gateWithBars !== readAppFile('src/services/scoreCompleteness.ts'), 'M6: the mutation really changed the gate');
