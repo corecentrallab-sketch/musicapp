@@ -109,6 +109,24 @@ export interface PieceRow {
   instrument: string | null;
   /** Public URL of the stored Standard MIDI File, from `piece_notes`. Null when no notes. */
   notes_url: string | null;
+  /**
+   * Persisted completeness (slice 5a, owner rule 2026-12-11). NULL = unmeasured,
+   * TRUE = a human verified this edition is the complete work, FALSE = measured
+   * and not complete. The ONLY input to the app's "Full score" claim.
+   */
+  is_complete: boolean | null;
+  /** Pages in the hosted PDF, counted by the human who read it. NULL = unmeasured. */
+  page_count: number | null;
+  /** Last page ends on a closing barline. One signal, never sufficient on its own. */
+  closing_barline: boolean | null;
+  /** The date a human last read this edition end to end. NULL = never read. */
+  verified_at: Date | string | null;
+  /** Who read it. NULL = never read. */
+  verified_by: string | null;
+  /** Where the edition came from, e.g. "IMSLP — Mutopia typeset, PD". */
+  edition_source: string | null;
+  /** `PD` or `CC-BY` (credit owed). CC-BY-SA is out everywhere. NULL = unrecorded. */
+  licence: string | null;
 }
 
 /**
@@ -127,7 +145,7 @@ export interface PieceRow {
  * invented.
  */
 export const PIECE_COLUMNS =
-  "p.id, p.title, p.composer, p.catalog, p.genre, p.difficulty, p.is_public_domain, p.sheet_music_url, p.album_art_url, p.instrument, n.public_url AS notes_url";
+  "p.id, p.title, p.composer, p.catalog, p.genre, p.difficulty, p.is_public_domain, p.sheet_music_url, p.album_art_url, p.instrument, p.is_complete, p.page_count, p.closing_barline, p.verified_at, p.verified_by, p.edition_source, p.licence, n.public_url AS notes_url";
 
 /**
  * The FROM clause both catalog queries use. `piece_notes` is LEFT JOINed so a piece with no
@@ -218,6 +236,19 @@ function foldedParam(index: number, fold: boolean): string {
   return folded("$" + index + "::text", fold);
 }
 
+/**
+ * A `date` column as a plain `YYYY-MM-DD` string, or null. The serverless driver
+ * may hand back a JS Date (midnight, server timezone) or the string Postgres
+ * sent; both become the same calendar day, so a client never has to guess a
+ * timezone for "when a human last read this edition".
+ */
+function dateOnly(value: Date | string | null): string | null {
+  if (value === null || value === undefined) return null;
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  const text = String(value);
+  return text.length >= 10 ? text.slice(0, 10) : text;
+}
+
 /** Map a DB row to the public piece shape shared by list and detail endpoints. */
 export function serializePiece(row: PieceRow): Record<string, unknown> {
   const sheetAvailable = !!row.sheet_music_url && row.sheet_music_url !== "";
@@ -246,6 +277,20 @@ export function serializePiece(row: PieceRow): Record<string, unknown> {
     // R2 URL — R2 answers 400 to an anonymous GET.
     notes_available: notesUrl !== null,
     notes_url: notesUrl,
+    // Persisted completeness (slice 5a, owner rule 2026-12-11). These are FACTS
+    // FROM THE ROW, copied through verbatim — never derived here. In particular
+    // `is_complete` is NOT computed from `closing_barline` (or from a page count,
+    // or from a bar count): the closing barline is one signal the human weighed,
+    // and a surface that turned it into a claim on its own would be the exact
+    // inference the owner's rule outlaws. Null everywhere means unmeasured, which
+    // is what every row is today, so the app's header stays silent.
+    is_complete: row.is_complete ?? null,
+    page_count: row.page_count ?? null,
+    closing_barline: row.closing_barline ?? null,
+    verified_at: dateOnly(row.verified_at),
+    verified_by: row.verified_by ?? null,
+    edition_source: row.edition_source ?? null,
+    licence: row.licence ?? null,
     // Retailing (WAVE 1a, owner direction 09-18): the Sheet Music Direct search
     // link for this piece, built by the same shared builder the piece pages use,
     // so the app and the site carry one attributable CTA path. Present for every
