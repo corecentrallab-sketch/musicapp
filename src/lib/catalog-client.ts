@@ -40,6 +40,23 @@ export interface CatalogPiece {
    * there is nothing to search for; the piece page then builds the link locally.
    */
   affiliate_url: string | null;
+  /**
+   * Persisted completeness and provenance (slice 5a, owner rule 2026-12-11).
+   * Facts copied verbatim from the row — never derived from the barline or from
+   * a page count. Optional so a site build served against an API deployment that
+   * predates the columns still type-checks: absent is treated exactly like null.
+   *
+   * `licence` is the ONE field the piece page needs to decide whether a hosted
+   * score owes a credit line (CC BY does; PD does not). CC-BY-SA is out everywhere
+   * (owner 2026-12-09) and must never be hosted.
+   */
+  is_complete?: boolean | null;
+  page_count?: number | null;
+  closing_barline?: boolean | null;
+  verified_at?: string | null;
+  verified_by?: string | null;
+  edition_source?: string | null;
+  licence?: string | null;
 }
 
 export interface SheetSource {
@@ -100,6 +117,20 @@ function toPiece(value: unknown): CatalogPiece | null {
     album_art_url: typeof value.album_art_url === "string" ? value.album_art_url : null,
     affiliate_url:
       typeof value.affiliate_url === "string" ? value.affiliate_url : null,
+    is_complete:
+      value.is_complete === true ? true : value.is_complete === false ? false : null,
+    page_count: typeof value.page_count === "number" ? value.page_count : null,
+    closing_barline:
+      value.closing_barline === true
+        ? true
+        : value.closing_barline === false
+          ? false
+          : null,
+    verified_at: typeof value.verified_at === "string" ? value.verified_at : null,
+    verified_by: typeof value.verified_by === "string" ? value.verified_by : null,
+    edition_source:
+      typeof value.edition_source === "string" ? value.edition_source : null,
+    licence: typeof value.licence === "string" ? value.licence : null,
   };
 }
 

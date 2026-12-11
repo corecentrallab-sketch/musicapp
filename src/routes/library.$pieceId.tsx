@@ -27,6 +27,7 @@ import AppCta from "~/components/AppCta";
 import MelodyPlayer from "~/components/MelodyPlayer";
 import PieceOfTheDay, { type DailyPiece } from "~/components/PieceOfTheDay";
 import RelatedPieces from "~/components/RelatedPieces";
+import ScoreCredit from "~/components/ScoreCredit";
 import SiteFooter from "~/components/SiteFooter";
 import SiteNav from "~/components/SiteNav";
 import {
@@ -453,6 +454,10 @@ function PieceDetailPage() {
               continuously.
             </div>
           )}
+          {/* Credit owed by the licence of the edition we host (slice 5b): CC BY
+              requires attribution, PD owes none, and an unrecorded licence shows
+              nothing. Derived from the row, never typed — see score-credit.ts. */}
+          <ScoreCredit piece={piece} />
         </div>
 
         {/* Affiliate purchase CTA — every piece page, same weight with or
