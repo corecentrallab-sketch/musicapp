@@ -623,6 +623,14 @@ export const PracticeVideoScreen: React.FC<PracticeVideoScreenProps> = ({
   const reviewVideoRef = useRef<Video>(null);
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [videoBusy, setVideoBusy] = useState(false);
+  /**
+   * R28: the REVIEW player's own playback state and busy flag. They are separate
+   * from `videoPlaying`/`videoBusy` because they describe a DIFFERENT player: the
+   * watch page's `videoRef` is not mounted while `phase === 'review'`, so a shared
+   * state would let the review button claim a state its own player is not in.
+   */
+  const [reviewVideoPlaying, setReviewVideoPlaying] = useState(false);
+  const [reviewVideoBusy, setReviewVideoBusy] = useState(false);
   const [videoLine, setVideoLine] = useState<string | null>(null);
 
   /**
@@ -729,6 +737,65 @@ export const PracticeVideoScreen: React.FC<PracticeVideoScreenProps> = ({
       setVideoBusy(false);
     }
   }, [row, trimSpan, videoBusy, videoPlaying]);
+
+  /**
+   * R28 — THE TAKE'S OWN PLAY/PAUSE, ON THE REVIEW PAGE.
+   *
+   * The owner, on device: the take he had just filmed could be scrubbed and could
+   * be opened full screen, and could never simply be PLAYED. The vc53 note over the
+   * review player promised "the same three controls as the watch page" and only two
+   * were ever built — no revision of this file has ever carried a second binding.
+   *
+   * This is that control, and it is deliberately NOT `toggleVideo`: that action
+   * drives `videoRef`, which is unmounted on this page, so a copied watch button
+   * would render and do nothing. It also never seeks — `handleVideoLoad` already
+   * put the player on the trim window's first frame, and the window rule in the
+   * player's status handler owns where playback stops — so the button only toggles
+   * playback. `reviewVideoPlaying` mirrors the PLAYER's own `isPlaying`, never our
+   * hope, and every failure leaves a sentence on the surface.
+   */
+  const toggleReviewVideo = useCallback(async () => {
+    const player = reviewVideoRef.current;
+    if (!player || reviewVideoBusy) return;
+    setReviewVideoBusy(true);
+    setVideoLine(null);
+    try {
+      await ensurePlaybackAudioMode();
+      const status = await player.getStatusAsync();
+      const loaded = (status as { isLoaded?: boolean }).isLoaded === true;
+      if (reviewVideoPlaying && loaded) {
+        await player.pauseAsync();
+        return;
+      }
+      if (!loaded) {
+        const uri = row?.ref?.uri ?? null;
+        if (!uri) {
+          setVideoLine(VIDEO_PLAYBACK_FAILED_LINE);
+          return;
+        }
+        // THE ONE GUARDED PLAY PATH, the same one the watch page uses: loading
+        // with shouldPlay IS the play, retried once after a refused audio-focus.
+        await playWithAudioFocus(
+          () => player.loadAsync({ uri }, { shouldPlay: true, volume: 1 }),
+          { source: 'take-playback', reason: 'clip-load' },
+        );
+        return;
+      }
+      await playWithAudioFocus(() => player.playAsync(), {
+        source: 'take-playback',
+        reason: 'clip-load',
+      });
+    } catch (err) {
+      setVideoLine(VIDEO_PLAYBACK_FAILED_LINE);
+      reportAudioFailure({
+        source: 'take-playback',
+        reason: 'clip-load',
+        detail: usableDetail(err),
+      });
+    } finally {
+      setReviewVideoBusy(false);
+    }
+  }, [row, reviewVideoBusy, reviewVideoPlaying]);
 
   /**
    * ── vc52 (A4): THE WINDOW IS IN FORCE FROM THE FIRST FRAME ──────────────────
@@ -2904,6 +2971,10 @@ export const PracticeVideoScreen: React.FC<PracticeVideoScreenProps> = ({
                     void restorePlaybackAudioMode();
                   }}
                   onPlaybackStatusUpdate={(status) => {
+                    // R28: the button mirrors the REVIEW player's own state, so
+                    // Pause is shown only while this player is really playing.
+                    const playing = (status as { isPlaying?: boolean }).isPlaying === true;
+                    setReviewVideoPlaying(playing);
                     const position = (status as { positionMillis?: number }).positionMillis;
                     if (typeof position !== 'number' || !Number.isFinite(position)) return;
                     setClockMs(position);
@@ -2923,6 +2994,22 @@ export const PracticeVideoScreen: React.FC<PracticeVideoScreenProps> = ({
                 {renderFullScreenIcon()}
                 </View>
                 <View style={styles.syncRow}>
+                  {/* R28: THE CONTROL THE OWNER ASKED FOR. The take he had just
+                      filmed had a scrub bar and a full-screen button and no way to
+                      play it. Wired to the review player's own action and its own
+                      state — never the watch page's, which is not mounted here. */}
+                  <TouchableOpacity
+                    style={styles.syncBtn}
+                    onPress={() => void toggleReviewVideo()}
+                    disabled={reviewVideoBusy}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityLabel={reviewVideoPlaying ? VIDEO_PAUSE_CTA : VIDEO_PLAY_CTA}
+                  >
+                    <Text style={styles.syncBtnText}>
+                      {reviewVideoBusy ? VIDEO_PREPARING_LABEL : reviewVideoPlaying ? VIDEO_PAUSE_CTA : VIDEO_PLAY_CTA}
+                    </Text>
+                  </TouchableOpacity>
                   <TouchableOpacity
                     style={styles.syncBtn}
                     onPress={openFullScreen}
