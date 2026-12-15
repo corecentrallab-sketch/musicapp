@@ -237,6 +237,10 @@ export const HistoryScreen: React.FC = () => {
   const [purchaseWebUrl, setPurchaseWebUrl] = useState<string | null>(null);
   /** The header line the shell shows — the row the user tapped. */
   const [purchaseShellTitle, setPurchaseShellTitle] = useState('');
+  // 12-13: the words the OTHER retailer is searched for when this store page
+  // fails. Kept beside the title it belongs to, so the failure panel always has
+  // a second door (this route passed none, and the panel was the dead end).
+  const [purchaseShellQuery, setPurchaseShellQuery] = useState('');
 
   const reload = useCallback(async () => {
     // Streak from the reinforcement engine (practice history) — same number as
@@ -587,6 +591,7 @@ export const HistoryScreen: React.FC = () => {
                 style={styles.sheetBtn}
                 onPress={() => {
                   setPurchaseShellTitle(`${item.title} — official sheet music`);
+                  setPurchaseShellQuery(item.title);
                   setPurchaseWebUrl(rowPurchaseUrl);
                 }}
                 activeOpacity={0.8}
@@ -984,6 +989,7 @@ export const HistoryScreen: React.FC = () => {
         <PurchaseWebView
           url={purchaseWebUrl}
           title={purchaseShellTitle}
+          searchQuery={purchaseShellQuery}
           onClose={() => setPurchaseWebUrl(null)}
         />
       )}

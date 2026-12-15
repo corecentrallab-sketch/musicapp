@@ -68,6 +68,9 @@ import {
 // carries exactly one purchase action (owner 10-01, "duplicate CTA box").
 import { OfficialEditionsCta } from '../components/OfficialEditionsCta';
 import { AFFILIATE_DISCLOSURE } from '../services/v471bMoneyCta';
+// 12-13: the words the SECOND retailer is searched for come from the same
+// pre-fill builder the money CTA uses (this row's own composer + title).
+import { editionsQuery } from '../services/v471bMoneyCta';
 // SAVE TO LIBRARY (v37 item 4, backlog d9d458bb, owner ask 9): the piece page's
 // own hosted score — `piece.sheetMusicUrl`, the SAME field "View Sheet Music"
 // opens — goes into the app's existing on-device library, so the piece the user
@@ -729,10 +732,14 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
           never out of the app). */}
       {/* `!== null` rather than truthiness: an empty URL still opens the shell,
           on its disconnected notice (F6). */}
+      {/* 12-13: `searchQuery` is the words the OTHER retailer is searched for
+          when this store page fails. Without it the failure panel had no second
+          door, which is the dead end the owner hit on an unhosted piece. */}
       {purchaseWebUrl !== null && (
         <PurchaseWebView
           url={purchaseWebUrl}
           title={`${piece.title} — official sheet music`}
+          searchQuery={editionsQuery(piece.composer, piece.title)}
           onClose={closeInAppPurchase}
         />
       )}

@@ -808,7 +808,10 @@ const SHELL_FAILURE_HANDLING: [string, RegExp][] = [
   ['onError', /onError=\{/],
   ['onHttpError', /onHttpError=\{/],
   ['the load timer armed on load start', /onLoadStart=\{[\s\S]{0,200}?setTimeout\(/],
-  ['the load timer cleared on load end', /onLoadEnd=\{(?:\(\)\s*=>\s*)?clearLoadTimer/],
+  // 12-13: onLoadEnd is a BLOCK now (it also records that the document
+  // rendered), so the check is "the timer is cleared when a load ends", not the
+  // one-line arrow it used to be. The invariant is unchanged.
+  ['the load timer cleared on load end', /onLoadEnd=\{[\s\S]{0,200}?clearLoadTimer\(/],
   ['the ~12 s timeout', /PURCHASE_LOAD_TIMEOUT_MS\s*=\s*12000/],
   ['the no-page notice (an empty URL is never a silent no-op)', /NO_RETAILER_PAGE_DETAIL/],
   // Passed only when there is a page to re-mount: `hasPage ? retry : undefined`.

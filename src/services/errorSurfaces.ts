@@ -25,6 +25,7 @@
  * scripts/r15ErrorSurfaces.test.ts.
  */
 import {
+  MUSICNOTES_SEARCH_ORIGIN,
   SMD_SEARCH_ORIGIN,
   musicnotesSearchUrl,
   normalizeSearchQuery,
@@ -181,14 +182,32 @@ export const RETAILER_ALTERNATE_LABELS = {
 } as const;
 
 /**
+ * THE HOST A STORE URL BELONGS TO, lower-cased and without `www.`. Written with
+ * a regex, not `new URL`: this module is compiled by the tier1 gate under plain
+ * Node and bundled for Hermes, and neither needs a parser to read a hostname.
+ */
+export function retailerHost(url: unknown): string {
+  const value = typeof url === 'string' ? url.trim() : '';
+  const match = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]+)/i.exec(value);
+  if (!match) return '';
+  return match[1].toLowerCase().replace(/:\d+$/, '').replace(/^www\./, '');
+}
+
+/**
  * THE SECOND DOOR INSIDE THE FAILURE PANEL. When the store page that failed
  * belongs to one retailer, the other one's SEARCH for the same words is a real
  * route to a buyer — built by the two builders the app already uses and probes,
  * never hand-written here. Null when there is nothing to search for.
+ *
+ * `options.tried` is EVERY store page this shell has already opened and failed on
+ * (owner 12-13). The alternate is never one of those: without it, a Musicnotes
+ * page that failed offered "Search Sheet Music Direct" — the page that had just
+ * failed — and the user bounced between two dead pages with no way to buy.
  */
 export function alternateRetailerUrl(
   failedUrl: unknown,
   query: unknown,
+  options: { tried?: readonly unknown[] } = {},
 ): { url: string; label: string } | null {
   const q = normalizeSearchQuery(query);
   if (q === '') return null;
@@ -197,11 +216,96 @@ export function alternateRetailerUrl(
   const failedWasPrimary = failed.indexOf(SMD_SEARCH_ORIGIN) >= 0;
   const url = failedWasPrimary ? musicnotesSearchUrl(q) : sheetMusicDirectSearchUrl(q);
   if (!url) return null;
+  // A store we have already tried is not a way forward — it is the loop itself.
+  const triedHosts = (options?.tried ?? [])
+    .map((entry) => retailerHost(entry))
+    .filter((host) => host.length > 0);
+  const candidateHost = retailerHost(url);
+  if (candidateHost !== '' && triedHosts.indexOf(candidateHost) >= 0) return null;
   return {
     url,
     label: failedWasPrimary
       ? RETAILER_ALTERNATE_LABELS.secondary
       : RETAILER_ALTERNATE_LABELS.primary,
+  };
+}
+
+// ── THE STORE PAGE THAT RENDERED BUT HAS NOTHING (owner 12-13) ──────────────
+//
+// THE DEFECT THIS DECIDES. The shell treated ANY HTTP error status as "the page
+// did not open": `onHttpError` raised the full-page notice, hid the WebView and
+// printed "NoteSnap could not open that store page". But both retailers answer
+// with an error status on a page that really rendered —
+//
+//   • Sheet Music Direct: `…/Search.aspx?query=…` returns **HTTP 404** with its
+//     own "No Results" page when it stocks nothing for the words (and a 301 from
+//     `/en-US/…` to `/Search.aspx` before that);
+//   • Musicnotes: `/search?w=…` returns **HTTP 403** with a Cloudflare challenge
+//     page (`cf-mitigated: challenge`).
+//
+// So a page that HAD opened was thrown away. The rule, as code: a page that
+// rendered is never replaced — the status only decides whether the shell says
+// something honest above it, and offers the other store one tap away.
+
+/** What the shell shows once a store page has settled. */
+export type RetailerPageVerdict = 'page' | 'notice';
+
+/**
+ * THE ONE DECISION. `rendered` is the document actually finishing its load — not
+ * the HTTP status, which a working store can answer with 403 or 404. Only a page
+ * that never rendered (a transport error, a load that timed out, no address at
+ * all) is replaced by the honest notice.
+ */
+export function retailerPageOutcome(input: {
+  /** Did the shell get a URL to load at all? */
+  hasAddress: boolean;
+  /** Did the document finish loading, whatever status it came back with? */
+  rendered: boolean;
+}): RetailerPageVerdict {
+  if (!input || input.hasAddress !== true) return 'notice';
+  return input.rendered === true ? 'page' : 'notice';
+}
+
+/** The honest line for a store page that opened with a problem. */
+export interface RetailerStatusNote {
+  title: string;
+  body: string;
+}
+
+/**
+ * What to say above a page that RENDERED but answered with an error status.
+ * Null for a normal page (nothing to say, no strip). The bodies deliberately name
+ * no store and no direction: the strip's own button says where the tap goes, and
+ * that button is absent when both stores have already been tried.
+ */
+export function retailerStatusNote(
+  url: unknown,
+  httpStatus: unknown,
+): RetailerStatusNote | null {
+  const status =
+    typeof httpStatus === 'number' && isFinite(httpStatus) ? Math.floor(httpStatus) : 0;
+  if (status < 400) return null;
+  const host = retailerHost(url);
+  if (host.indexOf(retailerHost(SMD_SEARCH_ORIGIN)) >= 0) {
+    return status === 404
+      ? {
+          title: 'Sheet Music Direct has no edition for this piece',
+          body: 'Their page opened, but it found nothing to sell for these words.',
+        }
+      : {
+          title: 'Sheet Music Direct did not finish that search',
+          body: 'Their page opened but did not complete the search.',
+        };
+  }
+  if (host.indexOf(retailerHost(MUSICNOTES_SEARCH_ORIGIN)) >= 0) {
+    return {
+      title: 'Musicnotes wants to check this device first',
+      body: 'Their page opened and is asking to confirm this device before it shows results.',
+    };
+  }
+  return {
+    title: 'That store page did not finish',
+    body: 'Their page opened but did not complete the search.',
   };
 }
 

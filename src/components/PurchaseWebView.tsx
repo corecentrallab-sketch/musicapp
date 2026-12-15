@@ -72,6 +72,34 @@
  * There is deliberately NO "open in the browser" escape: the whole point of this
  * shell is that a purchase route never leaves NoteSnap, and that promise is
  * guarded by src/services/purchaseCta.ts (`noPurchaseActionLeavesTheApp`).
+ *
+ * ── 12-13: A PAGE THAT RENDERED IS NEVER REPLACED (owner, repeat build failure) ─
+ * The owner kept tapping a store link and landing on "NoteSnap could not open that
+ * store page", or on a dead end with no way to buy — unhosted pieces, family and
+ * search routes, Sheet Music Direct AND Musicnotes, and some pieces with nothing
+ * to purchase at all.
+ *
+ * THE CAUSE, reproduced before anything was changed: `onHttpError` treated ANY
+ * error status as "the page did not open" — it raised the full-page notice and
+ * hid the WebView over a page that had rendered. Both retailers answer with an
+ * error status on a page that really rendered: Sheet Music Direct returns **404**
+ * with its own "No Results" page for a query it stocks nothing for (after a 301
+ * from `/en-US/…` to `/Search.aspx`), and Musicnotes returns **403** with a
+ * Cloudflare challenge page (`cf-mitigated: challenge`). Three of the six routes
+ * also passed no `searchQuery`, so the notice had no second retailer; the second
+ * door could offer the store that had just failed; and in the no-address branch
+ * `hasPage` was read from the PROP, so tapping the second door never opened it.
+ *
+ * What this file does now:
+ *   • the HTTP status no longer decides anything — `onError` (transport) and the
+ *     ~12 s timeout are the only failures; a status ≥ 400 that rendered gets a
+ *     non-blocking strip above the page, with the other store one tap away;
+ *   • `tried` remembers every store this shell has opened and failed on, so the
+ *     second door is never one of them (no loop), and retry reloads the page the
+ *     user is actually looking at;
+ *   • `hasPage` comes from the URL that will really load, so the no-address
+ *     panel's second door opens instead of re-printing the same notice.
+ * Guarded by `scripts/retailerHandoff.test.ts`, which fails on the old wiring.
  */
 import { useThemedStyles } from '../services/themeStore';
 import React from 'react';
@@ -79,7 +107,11 @@ import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import NetInfo from '@react-native-community/netinfo';
 import { DisconnectedNotice } from './DisconnectedNotice';
-import { alternateRetailerUrl, retailerNotice } from '../services/errorSurfaces';
+import {
+  alternateRetailerUrl,
+  retailerNotice,
+  retailerStatusNote,
+} from '../services/errorSurfaces';
 import { probeDeviceOffline } from '../services/deviceConnectivity';
 import { AFFILIATE_DISCLOSURE } from '../services/v471bMoneyCta';
 
@@ -158,7 +190,19 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
   const [offline, setOffline] = React.useState(false);
   // The second door, once the user taps it — opened in this same shell.
   const [alternate, setAlternate] = React.useState<string | null>(null);
+  // EVERY store page this shell has opened and failed on (12-13). The second door
+  // is never one of them: offering the page that just failed is the loop itself.
+  const [tried, setTried] = React.useState<string[]>([]);
+  // The HTTP status of a page that RENDERED with a problem (SMD's 404 "No
+  // Results", Musicnotes' 403 challenge). The page stays on screen; this only
+  // earns the strip above it. Never a replacement.
+  const [pageStatus, setPageStatus] = React.useState<number | null>(null);
   const loadTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The status the store answered with, held until the load settles.
+  const pendingHttp = React.useRef<number | null>(null);
+  // Did the current page finish loading? (onHttpError can arrive either side of
+  // onLoadEnd, so the handler asks rather than assumes.)
+  const rendered = React.useRef(false);
 
   const clearLoadTimer = React.useCallback(() => {
     if (loadTimer.current !== null) {
@@ -170,8 +214,13 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
   // A timer left armed after the shell closes would set state on a dead tree.
   React.useEffect(() => clearLoadTimer, [clearLoadTimer]);
 
-  const hasPage = typeof url === 'string' && url.trim().length > 0;
-  const activeUrl = alternate ?? url;
+  // The URL the route handed us, and the one that will really load once the user
+  // has taken the second door. `hasPage` follows the LATTER (12-13): read from the
+  // prop, the no-address panel's second door re-rendered the same notice instead
+  // of opening the other store.
+  const givenUrl = typeof url === 'string' ? url.trim() : '';
+  const activeUrl = alternate ?? givenUrl;
+  const hasPage = activeUrl.length > 0;
 
   /**
    * ASK THE DEVICE, DO NOT ASSUME. The locked offline sentence is printed only
@@ -196,7 +245,7 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
   // The shell opened with nothing to open: ask once whether that is because the
   // device is offline, rather than deciding it from an empty string.
   React.useEffect(() => {
-    if (hasPage) return undefined;
+    if (givenUrl !== '') return undefined;
     let live = true;
     void askOffline().then((answer) => {
       if (live && answer === true) setOffline(true);
@@ -204,13 +253,18 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
     return () => {
       live = false;
     };
-  }, [hasPage, askOffline]);
+  }, [givenUrl, askOffline]);
 
+  /**
+   * RELOAD THE PAGE THE USER IS LOOKING AT — not the route's original URL. It
+   * keeps the second door's choice (and the `tried` list, so the door cannot loop
+   * back to a store that already failed).
+   */
   const retry = React.useCallback(() => {
     clearLoadTimer();
     setFailure(null);
     setOffline(false);
-    setAlternate(null);
+    setPageStatus(null);
     setAttempt((n) => n + 1);
   }, [clearLoadTimer]);
 
@@ -225,6 +279,23 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
       });
     },
     [askOffline, clearLoadTimer],
+  );
+
+  /** Take the second door: remember the store we are leaving, then load the other. */
+  const openAlternate = React.useCallback(
+    (next: string) => {
+      clearLoadTimer();
+      const left = activeUrl;
+      if (left.length > 0) {
+        setTried((list) => (list.indexOf(left) >= 0 ? list : [...list, left]));
+      }
+      setAlternate(next);
+      setFailure(null);
+      setOffline(false);
+      setPageStatus(null);
+      setAttempt((n) => n + 1);
+    },
+    [activeUrl, clearLoadTimer],
   );
 
   if (url === null) return null;
@@ -245,11 +316,12 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
   // DEVICE reported no network, so the locked sentence can no longer appear for
   // a load failure, a timeout, an address we could not build, or our own API
   // being unreachable on a connected phone.
-  const notice = retailerNotice(hasPage ? 'load-failed' : 'no-address', {
+  const notice = retailerNotice(givenUrl === '' ? 'no-address' : 'load-failed', {
     offline,
-    detail: hasPage ? failure : NO_RETAILER_PAGE_DETAIL,
+    detail: givenUrl === '' ? NO_RETAILER_PAGE_DETAIL : failure,
   });
-  const secondDoor = alternateRetailerUrl(activeUrl, searchQuery);
+  // The other store, one tap away — never a store this shell has already failed on.
+  const secondDoor = alternateRetailerUrl(activeUrl, searchQuery, { tried });
 
   const panel = (
     <View style={styles.noticeSlot}>
@@ -259,23 +331,39 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
         detail={notice.detail ?? undefined}
         onRetry={hasPage ? retry : undefined}
         secondaryLabel={secondDoor ? secondDoor.label : undefined}
-        onSecondary={
-          secondDoor
-            ? () => {
-                setFailure(null);
-                setOffline(false);
-                setAlternate(secondDoor.url);
-                setAttempt((n) => n + 1);
-              }
-            : undefined
-        }
+        onSecondary={secondDoor ? () => openAlternate(secondDoor.url) : undefined}
       />
       {secondDoor ? <Text style={styles.disclosure}>{AFFILIATE_DISCLOSURE}</Text> : null}
     </View>
   );
 
+  // A PAGE THAT RENDERED BUT HAS NOTHING (12-13). The store's own page stays on
+  // screen — SMD's "No Results", Musicnotes' challenge — and this strip says what
+  // happened and offers the other store. Rendered only when there IS another
+  // store to offer: a strip with no way forward would be the dead end again.
+  const statusCopy =
+    pageStatus !== null ? retailerStatusNote(activeUrl, pageStatus) : null;
+  const strip =
+    statusCopy && secondDoor && failure === null ? (
+      <View style={styles.strip} testID="retailer-page-strip">
+        <Text style={styles.stripTitle}>{statusCopy.title}</Text>
+        <Text style={styles.stripBody}>{statusCopy.body}</Text>
+        <TouchableOpacity
+          style={styles.stripBtn}
+          onPress={() => openAlternate(secondDoor.url)}
+          accessibilityRole="button"
+          accessibilityLabel={secondDoor.label}
+          accessibilityHint="Opens the other licensed retailer inside NoteSnap"
+        >
+          <Text style={styles.stripBtnText}>{secondDoor.label}</Text>
+        </TouchableOpacity>
+        <Text style={styles.disclosure}>{AFFILIATE_DISCLOSURE}</Text>
+      </View>
+    ) : null;
+
   // Opened with nothing to open: say so, on the same notice, instead of showing
-  // a blank body. No retry — there is no page to try again.
+  // a blank body. No retry — there is no page to try again — but the second door
+  // IS offered, and it opens (the notice's own way to a buyer).
   if (!hasPage) {
     return (
       <Modal
@@ -303,15 +391,19 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
     >
       <View style={styles.container}>
         {header}
+        {strip}
         {failure !== null && panel}
         <WebView
           key={attempt}
-          source={{ uri: activeUrl ?? '' }}
+          source={{ uri: activeUrl }}
           style={failure !== null ? styles.webviewHidden : styles.webview}
           javaScriptEnabled
           domStorageEnabled
           onLoadStart={() => {
             clearLoadTimer();
+            rendered.current = false;
+            pendingHttp.current = null;
+            setPageStatus(null);
             loadTimer.current = setTimeout(() => {
               loadTimer.current = null;
               fail(
@@ -321,12 +413,30 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
               );
             }, PURCHASE_LOAD_TIMEOUT_MS);
           }}
-          onLoadEnd={clearLoadTimer}
+          onLoadEnd={() => {
+            clearLoadTimer();
+            rendered.current = true;
+            const pending = pendingHttp.current;
+            pendingHttp.current = null;
+            // The page rendered: it stays. The status only earns a strip.
+            if (pending !== null) setPageStatus(pending);
+          }}
           onError={(e) => {
+            // A transport failure: nothing rendered, so the notice is honest.
             fail(describeFailure(e.nativeEvent));
           }}
           onHttpError={(e) => {
-            fail(describeFailure(e.nativeEvent));
+            // NOT a failure. Both retailers answer 403/404 on a page that really
+            // renders (SMD's "No Results", Musicnotes' challenge), and this branch
+            // used to hide that page behind "NoteSnap could not open that store
+            // page". Hold the status until the load settles; the strip uses it.
+            const status = e?.nativeEvent?.statusCode;
+            const held = typeof status === 'number' && status > 0 ? status : 0;
+            if (rendered.current) {
+              setPageStatus(held);
+            } else {
+              pendingHttp.current = held;
+            }
           }}
         />
       </View>
@@ -360,6 +470,22 @@ const baseStyles = StyleSheet.create({
   webview: { flex: 1 },
   // Kept mounted (the `key` retry lives on it) but out of the way of the notice.
   webviewHidden: { display: 'none' },
+  // THE STRIP over a page that rendered with a problem (12-13). Compact and
+  // above the store's own page — it never covers it, because the page is the
+  // thing the user tapped for.
+  strip: {
+    backgroundColor: '#F7F5F0',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  stripTitle: { color: '#1A1E29', fontSize: 14, fontWeight: '700' },
+  stripBody: { color: '#4E576B', fontSize: 13, lineHeight: 18, marginTop: 2 },
+  stripBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
+    marginTop: 6,
+  },
+  stripBtnText: { color: '#3A4E85', fontSize: 14, fontWeight: '700' },
 });
 
 export default PurchaseWebView;
