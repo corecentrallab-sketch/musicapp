@@ -333,6 +333,7 @@
     "scripts/readerPlateGeometry.test.ts",
     "scripts/vc69FooterBand.test.ts",
     "scripts/r28ReviewPlayControl.test.ts",
+    "scripts/reviewPlayRowLayout.test.ts",
     "scripts/retailerHandoff.test.ts",
     "src/services/fullScore.ts",
     "src/services/hostedScore.ts",

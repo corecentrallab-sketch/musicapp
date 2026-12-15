@@ -364,6 +364,14 @@ interface PracticeTakeRow {
  */
 export const VIDEO_PLAY_CTA = '▶ Play the video';
 export const VIDEO_PAUSE_CTA = '⏸ Pause';
+/**
+ * THE TAKE ROW'S LABELS ARE CAPPED AT 1.25x SYSTEM TEXT (owner, 2026-12-13: the
+ * Play/Pause label sat outside its button). It is the repo's existing ceiling for a
+ * control that must not grow into its neighbours: with the cap, both labels fit
+ * inside the pill whole at the width the row is laid out for, and below that the
+ * label ellipsizes INSIDE the button instead of painting past its edge.
+ */
+export const REVIEW_ROW_MAX_FONT_SCALE = 1.25;
 export const VIDEO_PREPARING_LABEL = 'Preparing…';
 export const VIDEO_PLAY_HINT =
   'Sound comes from the speaker. The notes below follow this video’s own clock — nudge them if they sit early or late.';
@@ -2997,27 +3005,38 @@ export const PracticeVideoScreen: React.FC<PracticeVideoScreenProps> = ({
                   {/* R28: THE CONTROL THE OWNER ASKED FOR. The take he had just
                       filmed had a scrub bar and a full-screen button and no way to
                       play it. Wired to the review player's own action and its own
-                      state — never the watch page's, which is not mounted here. */}
+                      state — never the watch page's, which is not mounted here.
+                      LAYOUT ONLY (2026-12-13): the boxes below are the take's own
+                      (`reviewPlayBtn` / `reviewFullScreenBtn`), because the shared
+                      `syncBtn` carried no padding and no gap and let an 18 pt label
+                      paint to the pill's edge. The binding above is untouched. */}
                   <TouchableOpacity
-                    style={styles.syncBtn}
+                    style={styles.reviewPlayBtn}
                     onPress={() => void toggleReviewVideo()}
                     disabled={reviewVideoBusy}
                     activeOpacity={0.7}
                     accessibilityRole="button"
                     accessibilityLabel={reviewVideoPlaying ? VIDEO_PAUSE_CTA : VIDEO_PLAY_CTA}
                   >
-                    <Text style={styles.syncBtnText}>
+                    <Text
+                      style={styles.reviewSyncBtnText}
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                      maxFontSizeMultiplier={REVIEW_ROW_MAX_FONT_SCALE}
+                    >
                       {reviewVideoBusy ? VIDEO_PREPARING_LABEL : reviewVideoPlaying ? VIDEO_PAUSE_CTA : VIDEO_PLAY_CTA}
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    style={styles.syncBtn}
+                    style={styles.reviewFullScreenBtn}
                     onPress={openFullScreen}
                     activeOpacity={0.7}
                     accessibilityRole="button"
                     accessibilityLabel="Play this take full screen"
                   >
-                    <Text style={styles.syncBtnText}>{FULL_SCREEN_VIDEO_CTA}</Text>
+                    <Text style={styles.reviewSyncBtnText} numberOfLines={1} maxFontSizeMultiplier={REVIEW_ROW_MAX_FONT_SCALE}>
+                      {FULL_SCREEN_VIDEO_CTA}
+                    </Text>
                   </TouchableOpacity>
                 </View>
                 <ScrubBar
@@ -3467,6 +3486,52 @@ const baseStyles = StyleSheet.create({
     backgroundColor: colors.bg.surface,
   },
   syncBtnText: { color: colors.text.primary, fontSize: 18, fontWeight: '700' },
+  /**
+   * ── THE TAKE'S OWN TRANSPORT ROW (owner, 2026-12-13) ─────────────────────
+   * "The Play/Pause label sits outside the button's bounds … the buttons on that
+   * row need slightly more horizontal separation." The review row had borrowed the
+   * watch page's `syncRow`/`syncBtn` pair: no gap between the two buttons, no
+   * horizontal padding inside either, and an 18 pt label with no line limit, so the
+   * type painted to the pill's edge. The separation is on the trailing control and the padding is
+   * inside both controls, and a play control that takes the width the ROW has left
+   * rather than the width of its own label — so flipping Play ↔ Pause cannot resize
+   * the row. Nothing about R28's behaviour changes; only these boxes.
+   */
+  reviewPlayBtn: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minHeight: 48,
+    paddingHorizontal: spacing.s12,
+    paddingVertical: spacing.s8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    backgroundColor: colors.bg.surface,
+  },
+  reviewFullScreenBtn: {
+    flexGrow: 0,
+    flexShrink: 0,
+    marginLeft: spacing.s12,
+    minHeight: 48,
+    paddingHorizontal: spacing.s12,
+    paddingVertical: spacing.s8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.border.subtle,
+    backgroundColor: colors.bg.surface,
+  },
+  reviewSyncBtnText: {
+    color: colors.text.primary,
+    fontSize: 14,
+    lineHeight: 18,
+    fontWeight: '700',
+    textAlign: 'center',
+    flexShrink: 1,
+  },
   syncValue: { color: colors.text.primary, fontSize: 13, marginHorizontal: spacing.s12, minWidth: 84, textAlign: 'center' },
   primaryBtn: {
     backgroundColor: colors.brand.anchor,
