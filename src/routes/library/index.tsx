@@ -23,6 +23,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useCallback, useRef, useState, type FormEvent } from "react";
 import AppCta from "~/components/AppCta";
+import LibraryEmptyState from "~/components/LibraryEmptyState";
 import PieceOfTheDay, { type DailyPiece } from "~/components/PieceOfTheDay";
 import SiteFooter from "~/components/SiteFooter";
 import SiteNav from "~/components/SiteNav";
@@ -236,7 +237,9 @@ function LibraryPage() {
           </div>
         ) : null}
 
-        {!error && !loading ? (
+        {/* No bare "0 of 0 matches" line above the empty state — the empty
+            state itself says nothing matched, in the visitor's own words. */}
+        {!error && !loading && pieces.length > 0 ? (
           <p className="mt-6 text-sm text-stone-500" aria-live="polite">
             {summary}
           </p>
@@ -256,17 +259,11 @@ function LibraryPage() {
         {/* Results */}
         {!loading && !error ? (
           pieces.length === 0 ? (
-            <div className="mt-8 rounded-2xl border border-dashed border-stone-300 bg-white p-10 text-center">
-              <span className="text-3xl">🎼</span>
-              <h2 className="mt-4 text-lg font-semibold text-stone-900">
-                No matches — try another composer
-              </h2>
-              <p className="mt-2 text-sm text-stone-500">
-                The library currently covers public-domain classical works. Try
-                &ldquo;Bach&rdquo;, &ldquo;Mozart&rdquo;, or &ldquo;Clair de
-                Lune&rdquo;.
-              </p>
-            </div>
+            /* G5 (owner Option A, 2026-12-13): the zero-result state is three
+               routes out — try again with the visitor's own query, browse the
+               five families, and one quiet licensed-retailer link — never a
+               classical-only list with nowhere to go. */
+            <LibraryEmptyState query={appliedQuery} />
           ) : (
             <ul className="mt-6 space-y-4">
               {pieces.map((piece) => (
