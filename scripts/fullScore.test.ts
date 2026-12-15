@@ -231,3 +231,10 @@ try {
   console.log(`\n${passes} passed, ${failures} failed\n`);
   process.exit(1);
 }
+
+// This suite is a MODULE, not a global script: tsconfig.tier1.json puts every
+// listed file into ONE program, and a script-style suite's `declare const
+// require` collides with the other script-style suite already in it. The empty
+// export keeps this file in its own scope, exactly as its `import`-carrying
+// siblings are.
+export {};

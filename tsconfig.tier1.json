@@ -332,6 +332,9 @@
     "src/services/tabBarLayout.ts",
     "scripts/readerPlateGeometry.test.ts",
     "scripts/vc69FooterBand.test.ts",
-    "scripts/r28ReviewPlayControl.test.ts"
+    "scripts/r28ReviewPlayControl.test.ts",
+    "src/services/fullScore.ts",
+    "src/services/hostedScore.ts",
+    "scripts/fullScore.test.ts"
   ]
 }

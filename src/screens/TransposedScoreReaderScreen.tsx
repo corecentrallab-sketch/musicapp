@@ -192,6 +192,14 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
   const [scoreAreaHeight, setScoreAreaHeight] = useState(0);
   /** The back-out confirm is a modal-overlay-style surface INSIDE this route. */
   const [keepPromptOpen, setKeepPromptOpen] = useState(false);
+  /**
+   * THE HOSTED SCORE'S MOUNT FLAG (back-exit contract, blank-white-page class).
+   * The complete hosted score is an OVERLAY over this screen's always-mounted
+   * body, never a stand-in for it: a Modal dismissed natively while the host has
+   * returned it INSTEAD of a body leaves an empty screen — the blank white page
+   * the owner reported in v22. Closing clears this flag first, then leaves.
+   */
+  const [hostedScoreOpen, setHostedScoreOpen] = useState(true);
   /** Set only when a leave has been decided, so the guard lets the pop through. */
   const allowLeaveRef = useRef(false);
   /** The chip's one pulse per change (a scale, so it stays on the native driver). */
@@ -223,6 +231,13 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
     abc,
     scope: isSample ? 'sample' : undefined,
   });
+  /**
+   * THE HOSTED SCORE THIS WINDOW SERVES, if the piece carries one. It travels to
+   * the overlay below; when it is null this screen shows the ABC melody it was
+   * opened on, labelled for what it is.
+   */
+  const hostedScoreUrl =
+    scorePlan.mode === 'hosted' && scorePlan.url ? scorePlan.url : null;
   /** What the PDF control really exports, for the score on screen. */
   const pdfHint = scorePdfHint(abc);
   /** True while the reader holds a key change that is not in the Library. */
@@ -416,23 +431,31 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
    *
    * THE FIX. When the piece carries a hosted score, this route serves THAT score
    * in the app's one PDF reader (the same `ScoreViewer` the piece page and the
-   * Library use), so the owner's four pages open here too. The ABC plate and its
-   * transpose/save controls are for a melody we can re-key; a hosted PDF is not
-   * that, so it is not shown behind them.
+   * Library use), so the owner's four pages open here too.
+   *
+   * AS AN OVERLAY, NEVER AS THE BODY (back-exit contract). `ScoreViewer` is a
+   * full-screen `<Modal>`, and a modal a user can dismiss natively while the host
+   * has RETURNED it instead of a body of its own leaves an empty screen — the
+   * blank white page of v22. So the reader's own frame below stays mounted for
+   * the whole life of this route and the viewer is drawn over it; closing clears
+   * the flag that mounts it first, then leaves.
    */
-  if (scorePlan.mode === 'hosted' && scorePlan.url) {
-    return (
-      <ScoreViewer
-        url={scorePlan.url}
-        title={title}
-        composer={openedComposer}
-        onClose={leaveReader}
-      />
-    );
-  }
+  const handleCloseHostedScore = useCallback(() => {
+    setHostedScoreOpen(false);
+    leaveReader();
+  }, [leaveReader]);
 
   return (
     <ScreenFrame style={styles.container}>
+      {/* THE HOSTED SCORE, OVER THE BODY (see above). */}
+      {hostedScoreUrl && hostedScoreOpen ? (
+        <ScoreViewer
+          url={hostedScoreUrl}
+          title={title}
+          composer={openedComposer}
+          onClose={handleCloseHostedScore}
+        />
+      ) : null}
       {/* THE STICKY HEADER — it is a sibling of the scroller, so the key control
           and the honest lines can never scroll away from the score. */}
       <View style={styles.headerCard}>
