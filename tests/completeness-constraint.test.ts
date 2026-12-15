@@ -25,9 +25,13 @@
  *      human weighed, never a derivation. The source scan below fails if the
  *      serializer computes the claim from the barline (or a page count).
  *
- * EVERY ROW STAYS NULL. That is the intended outcome of 5a: nothing that is
- * labelled today changes, and the last assertion in this file fails if a run of
- * this suite (or any other write) leaves a completeness label behind.
+ * TWO STATES, NOT A NULL-ONLY SWEEP (corrected 2026-12-13). 5a shipped with every
+ * label NULL, and this suite used to pin that. Slice 5b then legitimately labelled
+ * Für Elise — so "every row is null" stopped being the invariant and started
+ * asserting that a verified edition must be un-labelled. The invariant the owner
+ * ruled (12-09) is: `complete` only where measured, silent otherwise, never
+ * `false`, never a label without its evidence. That is what the last block in
+ * this file now proves, on the live rows.
  *
  * Run with: bun test tests/completeness-constraint.test.ts
  */
@@ -66,6 +70,30 @@ const db = () => {
   }
   return neon(url);
 };
+
+/**
+ * Is a stored completeness label honest? Two states only (owner 12-09):
+ * `complete` where a human measured it, silent (NULL) otherwise — there is no
+ * `false`. And a `complete` claim needs all four supporting facts, with the
+ * closing barline TRUE rather than merely present. Exported as a plain function
+ * so the mutation probe can feed it the labels that must be refused.
+ */
+function labelIsSupported(row: {
+  is_complete: boolean | null;
+  page_count: number | null;
+  closing_barline: boolean | null;
+  verified_at: unknown;
+  verified_by: string | null;
+}): boolean {
+  if (row.is_complete === null) return true; // unmeasured: silent, not a claim
+  if (row.is_complete !== true) return false; // no third state
+  return (
+    row.page_count !== null &&
+    row.closing_barline === true &&
+    row.verified_at !== null &&
+    row.verified_by !== null
+  );
+}
 
 /**
  * Does a constraint DEFINITION enforce the rule? Requires all four supporting
@@ -202,17 +230,77 @@ describe("5a — the live database refuses a claim no one read", () => {
     expect(message).not.toContain("GUARD_CONTROL_FAILED");
   });
 
-  test("EVERY ROW IS STILL NULL — 5a changes no label anywhere", async () => {
-    const rows = (await db().query(
-      `SELECT count(*)::int AS labelled FROM pieces WHERE is_complete IS NOT NULL`,
-    )) as unknown as Array<{ labelled: number }>;
-    expect(rows[0].labelled).toBe(0);
+  test("EVERY LABEL IS VERIFIED, AND FÜR ELISE IS THE FIRST ONE", async () => {
+    // SUPERSEDES "every row is still null" (2026-12-13). Slice 5b legitimately
+    // labelled Für Elise, so a zero-label assertion is now the wrong invariant —
+    // and would only ever pass by un-labelling a verified edition. The real
+    // invariant is the one the owner ruled on 12-09: TWO STATES, `complete` only
+    // where measured and silent otherwise. So: no `false`, no label without its
+    // evidence, and the edition we call a full score is still the edition we
+    // measured.
+    const labelledRows = (await db().query(
+      `SELECT is_complete, page_count, closing_barline, verified_at, verified_by
+         FROM pieces
+        WHERE is_complete IS NOT NULL`,
+    )) as unknown as Array<{
+      is_complete: boolean | null;
+      page_count: number | null;
+      closing_barline: boolean | null;
+      verified_at: unknown;
+      verified_by: string | null;
+    }>;
+
+    // The label exists at all — an empty result would make the loop below
+    // meaningless (a sweep that cannot fail is worse than no sweep).
+    expect(labelledRows.length).toBeGreaterThan(0);
+    for (const row of labelledRows) expect(labelIsSupported(row)).toBe(true);
+
+    // The one edition we may call a full score: Für Elise, read page by page —
+    // 4 pages, closing barline, a named reader. Pinned so a silent un-labelling,
+    // or the label drifting off its evidence, fails here instead of in the store.
+    const elise = (await db().query(
+      `SELECT is_complete, page_count, closing_barline, verified_by
+         FROM pieces
+        WHERE title ILIKE '%elise%' AND composer ILIKE '%beethoven%'
+          AND is_complete IS TRUE`,
+    )) as unknown as Array<{
+      page_count: number | null;
+      closing_barline: boolean | null;
+      verified_by: string | null;
+    }>;
+    expect(elise.length).toBeGreaterThan(0);
+    expect(elise[0].page_count).toBe(4);
+    expect(elise[0].closing_barline).toBe(true);
+    expect(elise[0].verified_by).toBeTruthy();
+
     const total = (await db().query(
       `SELECT count(*)::int AS n FROM pieces`,
     )) as unknown as Array<{ n: number }>;
-    // A sweep that cannot fail is worse than no sweep: assert the row count too,
-    // so an empty table cannot make the zero above meaningless.
     expect(total[0].n).toBeGreaterThan(500);
+  });
+
+  test("MUTATION — a `false` label, or a label with no evidence, is caught", () => {
+    const verified = {
+      is_complete: true,
+      page_count: 4,
+      closing_barline: true,
+      verified_at: "2026-12-09",
+      verified_by: "owner",
+    };
+    expect(labelIsSupported(verified)).toBe(true);
+    // The third state the owner ruled out.
+    expect(labelIsSupported({ ...verified, is_complete: false })).toBe(false);
+    // A complete claim whose evidence is missing — the defect the CHECK refuses.
+    for (const field of [
+      "page_count",
+      "closing_barline",
+      "verified_at",
+      "verified_by",
+    ] as const) {
+      expect(labelIsSupported({ ...verified, [field]: null })).toBe(false);
+    }
+    // A NULL barline is not a closing barline.
+    expect(labelIsSupported({ ...verified, closing_barline: false })).toBe(false);
   });
 });
 
