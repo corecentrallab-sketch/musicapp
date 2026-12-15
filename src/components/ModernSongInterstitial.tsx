@@ -192,6 +192,7 @@ export const ModernSongInterstitial: React.FC<ModernSongInterstitialProps> = ({
       <PurchaseWebView
         url={retailerUrl}
         title={`${match.song} — official sheet music`}
+        searchQuery={match.song}
         onClose={handleRetailerBack}
       />
     );
