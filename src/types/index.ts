@@ -414,6 +414,18 @@ export type RootStackParamList = {
     offset: number;
     /** Whether the caller says this score is a short bundled excerpt. */
     isSample: boolean;
+    /**
+     * THE HOSTED EDITION THIS PIECE CARRIES (owner brief 2026-12-13). The
+     * catalog row's own `sheet_music_url` / `page_count` / `is_complete`, looked
+     * up by the notation editor (services/hostedScore.ts). Present ⇒ the reader
+     * serves the complete hosted score instead of the bundled melody; absent ⇒
+     * the melody is shown, labelled as the excerpt it is.
+     */
+    hostedScoreUrl?: string | null;
+    hostedPages?: number | null;
+    hostedComplete?: boolean;
+    /** The piece's composer, for the hosted score's own header. */
+    composer?: string;
   };
 };
 

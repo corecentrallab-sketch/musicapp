@@ -69,6 +69,14 @@ import {
   scorePdfHint,
 } from '../services/scorePdf';
 import { shareScorePdf } from '../services/scorePdfDevice';
+// THE COMPLETE HOSTED SCORE (owner brief 2026-12-13). The editor holds a bundled
+// melody and a title; `findHostedScore` asks the catalog which hosted edition the
+// same piece carries, so this surface can serve the whole score instead of the
+// 16-bar excerpt, and say which is which (services/fullScore.ts).
+import { findHostedScore } from '../services/hostedScore';
+import type { HostedScoreRow } from '../services/hostedScore';
+import { fullScorePlan } from '../services/fullScore';
+import { searchPieces } from '../services/api';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'NotationEditor'>;
 
@@ -124,6 +132,13 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
   const [scoreExpanded, setScoreExpanded] = useState(false);
   const expandBoxHeight = useFullScreenScoreBox();
   const [selected, setSelected] = useState<AbcScore | null>(null);
+  /**
+   * THE HOSTED EDITION FOR THE PIECE BEING EDITED (owner brief 2026-12-13).
+   * Looked up once per selected piece; null means "this piece has no hosted
+   * score we can find", which every surface below reads as the honest excerpt
+   * state. A failed lookup never claims anything.
+   */
+  const [hosted, setHosted] = useState<HostedScoreRow | null>(null);
   const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -202,6 +217,38 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
     () => (selected ? transposeAbc(selected.abc, offset) : ''),
     [selected, offset]
   );
+
+  /**
+   * ASK THE CATALOG WHICH HOSTED EDITION THIS PIECE CARRIES (owner brief
+   * 2026-12-13). One lookup per selected piece; the answer is the catalog row's
+   * own URL, page count and `is_complete`. A miss or a failed request leaves
+   * `hosted` null and every surface below stays honest about the excerpt.
+   */
+  useEffect(() => {
+    let cancelled = false;
+    setHosted(null);
+    if (!selected) return () => { cancelled = true; };
+    void findHostedScore({ title: selected.title, composer: selected.composer }, searchPieces).then((row) => {
+      if (!cancelled) setHosted(row);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selected]);
+
+  /**
+   * WHAT THE CARD MAY PRESENT (owner brief 2026-12-13), from the one resolver:
+   * the hosted edition when we have it, and the melody's own honest line always.
+   */
+  const hostedPlan = fullScorePlan({
+    sheetMusicUrl: hosted?.url ?? null,
+    pageCount: hosted?.pageCount ?? null,
+    isComplete: hosted?.isComplete ?? null,
+  });
+  const excerptPlan = fullScorePlan({
+    abc: transposedAbc,
+    scope: selected?.scope ?? null,
+  });
 
   const keyLabels = useMemo(() => {
     const source = selected
@@ -284,8 +331,15 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
       keyLabel: keyLabels.to,
       offset,
       isSample: isSampleScore(transposedAbc),
+      // THE COMPLETE HOSTED SCORE TRAVELS WITH THE PIECE (owner brief 2026-12-13).
+      // When the catalog carries a hosted edition for this piece, the full-screen
+      // reader serves THAT score — not the melody excerpt standing in for it.
+      hostedScoreUrl: hostedPlan.url,
+      hostedPages: hosted?.pageCount ?? null,
+      hostedComplete: hosted?.isComplete === true,
+      composer: selected.composer,
     });
-  }, [keyLabels, navigation, offset, selected, transposedAbc]);
+  }, [hosted, hostedPlan.url, keyLabels, navigation, offset, selected, transposedAbc]);
 
   /**
    * PRINT / SHARE THE SCORE AS A PDF, FROM THE EDITOR (v45 slice 5; owner 10-24
@@ -518,6 +572,24 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
             (services/scoreLength.ts), so a short piece can never again look like
             a broken renderer, and a full piece never claims to be an excerpt. */}
         <ScoreLengthLine abc={transposedAbc} style={styles.scoreLengthLine} />
+        {/* WHICH SCORE THIS IS (owner brief 2026-12-13). Two honest lines, never
+            a claim the surface cannot back:
+              • the hosted edition, when the catalog carries one for this piece —
+                "Full score — The complete edition — 4 pages." only where the row
+                is verified complete, "Hosted score" otherwise;
+              • the melody on the staff, always named as the excerpt it is, with
+                its own bar count.
+            Before this, the editor showed a 16-bar melody with nothing at all
+            saying what it was — the owner's "neither the full score nor any
+            explanation". */}
+        {hostedPlan.mode === 'hosted' ? (
+          <Text style={styles.scoreLengthLine}>
+            {hostedPlan.headline} — {hostedPlan.line} Open it with the button below.
+          </Text>
+        ) : null}
+        {excerptPlan.mode === 'excerpt' ? (
+          <Text style={styles.scoreLengthLine}>{excerptPlan.line}</Text>
+        ) : null}
         {/* THE STAFF NEEDS A REAL BOX (v36 fix 3 — "the sheet wouldn't open"), AND
             IT IS A FLOOR, NEVER A CEILING (v42 fix A — the owner's "only 4 bars
             again", v41 device pass 10-20).

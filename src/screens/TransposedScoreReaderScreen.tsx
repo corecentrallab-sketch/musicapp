@@ -55,6 +55,11 @@ import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../types';
 import { AbcScoreView } from '../components/AbcScoreView';
+// THE COMPLETE HOSTED SCORE (owner brief 2026-12-13). When the piece we are
+// showing carries a hosted score, this window serves THAT score in the app's one
+// PDF reader — never the bundled melody standing in for it.
+import { ScoreViewer } from '../components/ScoreViewer';
+import { fullScorePlan } from '../services/fullScore';
 // vc69 D: the reader's root IS the shared frame, so its sticky footer (and the
 // "free through launch" line at the bottom of it) is laid out above the system
 // navigation bar's band instead of under it.
@@ -155,6 +160,16 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
   const { styles, theme } = useThemedStyles(baseStyles);
   const { abc: openedAbc, title, keyLabel: openedKeyLabel, offset: openedOffset, isSample } =
     route.params;
+  /**
+   * THE HOSTED EDITION THIS PIECE CARRIES (owner brief 2026-12-13). Handed over
+   * by the notation editor after it looks the piece up in the catalog
+   * (services/hostedScore.ts). Absent for a bundled melody with no hosted score —
+   * and then this window shows the melody, labelled for what it is.
+   */
+  const openedHostedUrl = route.params.hostedScoreUrl ?? null;
+  const openedHostedPages = route.params.hostedPages ?? null;
+  const openedHostedComplete = route.params.hostedComplete === true;
+  const openedComposer = route.params.composer ?? '';
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -177,6 +192,14 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
   const [scoreAreaHeight, setScoreAreaHeight] = useState(0);
   /** The back-out confirm is a modal-overlay-style surface INSIDE this route. */
   const [keepPromptOpen, setKeepPromptOpen] = useState(false);
+  /**
+   * THE HOSTED SCORE'S MOUNT FLAG (back-exit contract, blank-white-page class).
+   * The complete hosted score is an OVERLAY over this screen's always-mounted
+   * body, never a stand-in for it: a Modal dismissed natively while the host has
+   * returned it INSTEAD of a body leaves an empty screen — the blank white page
+   * the owner reported in v22. Closing clears this flag first, then leaves.
+   */
+  const [hostedScoreOpen, setHostedScoreOpen] = useState(true);
   /** Set only when a leave has been decided, so the guard lets the pop through. */
   const allowLeaveRef = useRef(false);
   /** The chip's one pulse per change (a scale, so it stays on the native driver). */
@@ -196,6 +219,25 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
    */
   const headline = scoreHeadline(abc);
   const scoreNote = wholeWorkNote(abc);
+  /**
+   * WHAT THIS WINDOW MAY PRESENT (owner brief 2026-12-13). ONE decision, from
+   * services/fullScore.ts: a hosted score wins over the ABC every time, and an
+   * ABC with no hosted score is an excerpt that says its own bar count out loud.
+   */
+  const scorePlan = fullScorePlan({
+    sheetMusicUrl: openedHostedUrl,
+    pageCount: openedHostedPages,
+    isComplete: openedHostedComplete,
+    abc,
+    scope: isSample ? 'sample' : undefined,
+  });
+  /**
+   * THE HOSTED SCORE THIS WINDOW SERVES, if the piece carries one. It travels to
+   * the overlay below; when it is null this screen shows the ABC melody it was
+   * opened on, labelled for what it is.
+   */
+  const hostedScoreUrl =
+    scorePlan.mode === 'hosted' && scorePlan.url ? scorePlan.url : null;
   /** What the PDF control really exports, for the score on screen. */
   const pdfHint = scorePdfHint(abc);
   /** True while the reader holds a key change that is not in the Library. */
@@ -379,8 +421,41 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
     leaveReader();
   }, [leaveReader]);
 
+  /**
+   * THE COMPLETE HOSTED SCORE, SERVED HERE (owner brief 2026-12-13).
+   *
+   * THE DEFECT. This window drew the app's 16-bar bundled MELODY for *Für Elise*
+   * — a piece whose verified complete edition (4 pages, bars 1–101) we already
+   * serve at `/api/sheets/<piece-id>.pdf`. Two bars a system of the wrong score,
+   * under a header about the piece.
+   *
+   * THE FIX. When the piece carries a hosted score, this route serves THAT score
+   * in the app's one PDF reader (the same `ScoreViewer` the piece page and the
+   * Library use), so the owner's four pages open here too.
+   *
+   * AS AN OVERLAY, NEVER AS THE BODY (back-exit contract). `ScoreViewer` is a
+   * full-screen `<Modal>`, and a modal a user can dismiss natively while the host
+   * has RETURNED it instead of a body of its own leaves an empty screen — the
+   * blank white page of v22. So the reader's own frame below stays mounted for
+   * the whole life of this route and the viewer is drawn over it; closing clears
+   * the flag that mounts it first, then leaves.
+   */
+  const handleCloseHostedScore = useCallback(() => {
+    setHostedScoreOpen(false);
+    leaveReader();
+  }, [leaveReader]);
+
   return (
     <ScreenFrame style={styles.container}>
+      {/* THE HOSTED SCORE, OVER THE BODY (see above). */}
+      {hostedScoreUrl && hostedScoreOpen ? (
+        <ScoreViewer
+          url={hostedScoreUrl}
+          title={title}
+          composer={openedComposer}
+          onClose={handleCloseHostedScore}
+        />
+      ) : null}
       {/* THE STICKY HEADER — it is a sibling of the scroller, so the key control
           and the honest lines can never scroll away from the score. */}
       <View style={styles.headerCard}>
@@ -462,6 +537,14 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
             verified edition, "A short excerpt — not the whole piece" where the
             score's own scope says so, and nothing at all otherwise. */}
         {scoreNote ? <Text style={styles.wholeWorkNote}>{scoreNote}</Text> : null}
+        {/* WHAT THIS SCORE IS, AND HOW LONG IT IS (owner brief 2026-12-13). A
+            melody with no hosted score says so out loud — "Bundled melody
+            excerpt — 16 bars. Not the whole piece." — with the bar count read
+            from the score itself, so a fragment can never be mistaken for a
+            broken full score again. */}
+        {scorePlan.mode === 'excerpt' ? (
+          <Text style={styles.wholeWorkNote}>{scorePlan.line}</Text>
+        ) : null}
       </View>
 
       {/* THE SCORE ITSELF — the entire piece. `wholeWork` and the plate's own

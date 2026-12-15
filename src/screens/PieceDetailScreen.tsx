@@ -20,6 +20,10 @@ import {
 } from 'react-native';
 import type { DailyChallengePiece } from '../types';
 import { ScoreViewer } from '../components/ScoreViewer';
+// WHICH SCORE THIS PAGE IS OFFERING (owner brief 2026-12-13). One resolver decides
+// between the hosted complete score and the bundled melody excerpt, and supplies
+// the honest sentence for whichever it is (services/fullScore.ts).
+import { fullScorePlan } from '../services/fullScore';
 import { SampleBadge } from '../components/SampleBadge';
 import { piecePageLibraryState } from '../services/sampleBadge';
 import { resolvePieceAbc } from '../services/pieceAbc';
@@ -190,6 +194,17 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
       }).abc,
     [piece]
   );
+  /**
+   * WHAT THIS PAGE IS OFFERING, IN WORDS (owner brief 2026-12-13). The page's
+   * "View Sheet Music" button already opens the hosted PDF — the complete 4-page
+   * edition for a piece like Für Elise. This line says WHICH score that is, and
+   * for a piece with no hosted score it names the melody we do have and its own
+   * bar count, so a bundled excerpt can never read as a broken full score.
+   */
+  const scorePlan = fullScorePlan({
+    sheetMusicUrl: piece.sheetMusicUrl,
+    abc: pieceExcerptAbc,
+  });
   /**
    * The unscored page's money action is resolved INSIDE `OfficialEditionsCta`
    * from this row's own composer + title (services/v471bMoneyCta.ts), so the
@@ -525,6 +540,17 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
           </Text>
         </TouchableOpacity>
       </View>
+
+      {/* WHICH SCORE THIS PAGE HAS JUST OFFERED (owner brief 2026-12-13). For a
+          piece with a hosted edition it says so ("Full score — The complete
+          edition — 4 pages."); for a piece with none it names the melody and its
+          bar count instead of leaving the excerpt unlabelled. Outside the action
+          row on purpose (the v46 red-bar arithmetic owns that row). */}
+      {scorePlan.mode !== 'none' ? (
+        <Text style={styles.description}>
+          {scorePlan.headline} — {scorePlan.line}
+        </Text>
+      ) : null}
 
       {/* -- SAVE TO LIBRARY (v37 item 4) --
           The free hosted score this page is offering, kept on the device. The
