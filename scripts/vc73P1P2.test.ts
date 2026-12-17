@@ -161,21 +161,69 @@ assert(
   `the app's live light palette paints the same palette (accent ${livePalette.anchor}, secondary ${livePalette.secondary}, canvas ${livePalette.canvas})`,
 );
 
-// NO TEXT-LABELLED PILL IS FILLED WITH THE RECORD CUE on the surfaces this slice
-// owns: the piece page's pill and the partner CTA both fill with brand.anchor.
+// NO TEXT-BEARING CONTROL IS FILLED WITH THE RECORD CUE on the surfaces this
+// slice owns: the piece page's pill and the partner CTA both fill with
+// brand.anchor. The cue IS a decoration colour (the share card's divider rule),
+// so a divider, rule or dot painted with it is allowed — the ban is on a
+// Pressable/Button that carries a label and is filled with it, because the
+// white label on that fill cannot clear AA.
 const PIECE_SCREEN = 'src/screens/PieceDetailScreen.tsx';
 const MONEY_CTA = 'src/components/OfficialEditionsCta.tsx';
 const pieceSrc = read(PIECE_SCREEN);
 const moneyCtaSrc = read(MONEY_CTA);
 
-function recordCueIsNeverAPillFill(source: string): boolean {
+const CONTROLS = 'TouchableOpacity|TouchableHighlight|TouchableWithoutFeedback|Pressable|Button';
+const RECORD_CUE_FILL = /backgroundColor:\s*(?:colors\.accent\.primary|'#e94560')/i;
+
+/** Style keys in this file's StyleSheet whose body fills with the record cue. */
+function recordCueFillKeys(source: string): Set<string> {
   const src = mask(source);
-  return !/backgroundColor:\s*(colors\.accent\.primary|'#e94560')/i.test(src);
+  const keys = new Set<string>();
+  for (const m of src.matchAll(/([A-Za-z0-9_]+):\s*\{([^{}]*)\}/g)) {
+    if (RECORD_CUE_FILL.test(m[2])) keys.add(m[1]);
+  }
+  return keys;
 }
 
+/**
+ * Every TEXT-BEARING control (a label or an accessibilityLabel, or a <Text>
+ * child) that is filled with the record cue. A View/frame with the same fill is
+ * decoration and is not reported.
+ */
+function recordCueLabelledControls(source: string): string[] {
+  const src = mask(source);
+  const cueKeys = recordCueFillKeys(src);
+  const hits: string[] = [];
+  const controlRe = new RegExp(`<(${CONTROLS})\\b([^>]*)>`, 'g');
+  let m: RegExpExecArray | null;
+  while ((m = controlRe.exec(src)) !== null) {
+    const tag = m[1];
+    const attrs = m[2];
+    const filled =
+      RECORD_CUE_FILL.test(attrs) ||
+      Array.from(attrs.matchAll(/styles\.([A-Za-z0-9_]+)/g)).some((ref) => cueKeys.has(ref[1]));
+    if (!filled) continue;
+    const selfClosing = /\/\s*$/.test(attrs);
+    const labelled = /accessibilityLabel\s*=/.test(attrs) || /\btitle\s*=/.test(attrs);
+    const tail = selfClosing ? '' : src.slice(m.index + m[0].length);
+    const closeAt = tail === '' ? -1 : tail.search(new RegExp(`</(?:${CONTROLS})>`));
+    const childText = closeAt < 0 ? '' : tail.slice(0, closeAt);
+    if (labelled || /<Text\b/.test(childText)) hits.push(`<${tag}> filled with the record cue`);
+  }
+  return hits;
+}
+
+const cueHits = [...recordCueLabelledControls(pieceSrc), ...recordCueLabelledControls(moneyCtaSrc)];
 assert(
-  recordCueIsNeverAPillFill(pieceSrc) && recordCueIsNeverAPillFill(moneyCtaSrc),
-  'neither the piece page nor the partner CTA fills a labelled control with the record cue',
+  cueHits.length === 0,
+  `neither the piece page nor the partner CTA fills a text-bearing control with the record cue (${cueHits.join('; ')})`,
+);
+// THE NARROWING IS REAL, NOT AN ACCIDENT: the decoration that legitimately uses
+// the cue is still on the page, so a green run above is the guard scoping to
+// controls — not the cue having quietly disappeared.
+assert(
+  recordCueFillKeys(pieceSrc).has('shareCardDivider'),
+  'the share card divider still draws the record cue — decoration is allowed, only labelled controls are not',
 );
 assert(
   /backgroundColor:\s*colors\.brand\.anchor/.test(mask(moneyCtaSrc)),
@@ -202,6 +250,59 @@ function tabScreen(source: string, name: string): string {
 const findTab = tabScreen(tabsSrc, 'FindPiece');
 const libraryTab = tabScreen(tabsSrc, 'Library');
 
+/** The takes store, named by the module that owns it. */
+const TAKES_STORE_MODULES = ['takeLibraryModel', 'reinforcementStore'];
+/** The one historyPiece binding a search screen may hold: a pure catalog merge. */
+const HISTORY_ALLOWED = ['mergeCatalogIntoDetail'];
+
+/** Every `import … from '<module>'` in the file, with the names it binds. */
+function importBindings(source: string): { module: string; names: string[] }[] {
+  const src = mask(source);
+  const out: { module: string; names: string[] }[] = [];
+  const re = /import\s+(?:([\s\S]*?)\s+from\s+)?'([^']+)'/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(src)) !== null) {
+    const clause = (m[1] ?? '').replace(/^type\s+/, '').trim();
+    const names: string[] = [];
+    const braces = /\{([\s\S]*?)\}/.exec(clause);
+    if (braces) {
+      for (const part of braces[1].split(',')) {
+        const name = part.trim().split(/\s+as\s+/)[0].trim();
+        if (name) names.push(name);
+      }
+    }
+    const bare = clause.replace(/\{[\s\S]*?\}/, '').replace(/^\s*,|,\s*$/g, '').trim();
+    if (bare) names.push(bare.replace(/^\*\s+as\s+/, '').trim());
+    out.push({ module: m[2], names });
+  }
+  return out;
+}
+
+/**
+ * A piece search must never land in takes history. THE TAKES STORE IS BANNED BY
+ * NAME — takeLibraryModel / reinforcementStore — not the whole historyPiece
+ * module: FindPieceScreen legitimately holds mergeCatalogIntoDetail, a pure
+ * catalog merge that carries no takes and no saved-piece history. Any other
+ * historyPiece binding is still the store by another door.
+ */
+function takesStoreProblems(source: string): string[] {
+  const problems: string[] = [];
+  for (const { module, names } of importBindings(source)) {
+    const mod = module.split('/').filter(Boolean).pop() ?? module;
+    if (TAKES_STORE_MODULES.indexOf(mod) >= 0) {
+      problems.push(`the search screen imports the takes store ${mod}${names.length ? ` (${names.join(', ')})` : ''}`);
+      continue;
+    }
+    if (mod === 'historyPiece') {
+      const banned = names.filter((name) => HISTORY_ALLOWED.indexOf(name) < 0);
+      if (banned.length > 0) {
+        problems.push(`the search screen imports ${banned.join(', ')} from historyPiece — the history store, not the catalog merge`);
+      }
+    }
+  }
+  return problems;
+}
+
 function navProblems(): string[] {
   const problems: string[] = [];
   if (!findTab) problems.push('there is no top-level "FindPiece" tab');
@@ -209,12 +310,10 @@ function navProblems(): string[] {
   if (!/title:\s*'Find a Piece'/.test(findTab)) problems.push('the FindPiece tab is not labelled "Find a Piece"');
   if (!/title:\s*'My Library'/.test(libraryTab)) problems.push('the Library tab is not relabelled "My Library"');
   if (!/FindPiece: undefined;/.test(mask(read(TYPES)))) problems.push('RootTabParamList has no FindPiece route');
-  // A piece search must never land in takes history: the search screen may not
-  // import the take/history store at all.
+  // A piece search must never land in takes history: the takes store is banned
+  // by name (see takesStoreProblems), not the historyPiece module wholesale.
   const findSrc = mask(read(FIND_SCREEN));
-  if (/from '\.\.\/services\/(takeLibraryModel|historyPiece|reinforcementStore)'/.test(findSrc)) {
-    problems.push('the search screen imports a takes/history store');
-  }
+  problems.push(...takesStoreProblems(findSrc));
   // A tab has nowhere to go back TO: the close handler is optional and the Back
   // control only renders when it was handed one.
   if (!/onClose\?: \(\) => void;/.test(findSrc)) problems.push('FindPieceScreen.onClose is required, so a tab mount needs a dead handler');
@@ -343,6 +442,26 @@ assert(
 // 5c. The canvas drifts back to the warm draft value.
 assert(paletteProblems({ ...tokenPalette, canvas: '#F7F5F0' }).length > 0, 'MUTATION CAUGHT: the canvas colour drifting');
 
+// 5c-ii. A REAL BUTTON is painted with the record cue — the defect the narrowed
+// guard exists for. Both surfaces, because each one is a labelled control whose
+// white label would sit on #E94560.
+const cuePill = pieceSrc.replace(
+  'viewSheetBtn: {\n    flex: 1,\n    backgroundColor: colors.brand.anchor,',
+  'viewSheetBtn: {\n    flex: 1,\n    backgroundColor: colors.accent.primary,',
+);
+assert(
+  recordCueLabelledControls(cuePill).length > 0,
+  'MUTATION CAUGHT: the piece page\'s primary pill filled with the record cue',
+);
+const cueCta = moneyCtaSrc.replace(
+  "moneyCtaBtn: {\n    alignSelf: 'stretch',\n    backgroundColor: colors.brand.anchor,",
+  "moneyCtaBtn: {\n    alignSelf: 'stretch',\n    backgroundColor: colors.accent.primary,",
+);
+assert(
+  recordCueLabelledControls(cueCta).length > 0,
+  'MUTATION CAUGHT: the partner CTA filled with the record cue',
+);
+
 // 5d. The tab is removed, and the Library label reverted.
 const noFindTab = tabsSrc.replace(/<Tab\.Screen\s+name="FindPiece"[\s\S]*?\/>/, '');
 assert(tabScreen(noFindTab, 'FindPiece') === '', 'MUTATION CAUGHT: the "Find a Piece" tab deleted');
@@ -350,6 +469,30 @@ const libraryAsLibrary = tabsSrc.replace("title: 'My Library'", "title: 'Library
 assert(!/title:\s*'My Library'/.test(tabScreen(libraryAsLibrary, 'Library')), 'MUTATION CAUGHT: "My Library" reverted to "Library"');
 const requiredClose = mask(read(FIND_SCREEN)).replace('onClose?: () => void;', 'onClose: () => void;');
 assert(!/onClose\?: \(\) => void;/.test(requiredClose), 'MUTATION CAUGHT: the close handler made mandatory again (a dead Back in the tab)');
+
+// 5d-ii. The takes store comes back into the search screen — the real defect.
+// Both doors are tried: the store's own module, and a history-store member
+// other than the catalog merge.
+const findSrcNow = mask(read(FIND_SCREEN));
+const takesStoreBack = `${findSrcNow}\nimport { saveTakeToLibrary } from '../services/takeLibraryModel';\n`;
+assert(
+  takesStoreProblems(takesStoreBack).length > 0,
+  'MUTATION CAUGHT: the search screen imports the takes store (takeLibraryModel)',
+);
+const historyStoreBack = `${findSrcNow}\nimport { savedPieceToDetail } from '../services/historyPiece';\n`;
+assert(
+  takesStoreProblems(historyStoreBack).length > 0,
+  'MUTATION CAUGHT: the search screen imports a history-store member that is not the catalog merge',
+);
+// THE NARROWING IS REAL: the catalog merge alone is allowed, and nothing else in
+// the file trips the check — so green means scoped, not blind.
+assert(
+  takesStoreProblems(findSrcNow).length === 0 &&
+    importBindings(findSrcNow).some(
+      (b) => b.module.split('/').pop() === 'historyPiece' && b.names.join(',') === 'mergeCatalogIntoDetail',
+    ),
+  'mergeCatalogIntoDetail is allowed from historyPiece, and the search screen trips nothing else',
+);
 
 // 5e. The nested "Try Musicnotes" control comes back inside the card.
 const nestedAgain = pieceSrc.replace(
