@@ -46,8 +46,10 @@ export function editorHasPrintPdfControl(source: string): boolean {
   // …and the Pressable is really wired to the export handler (not an empty arrow).
   if (src.indexOf('onPress={handleExportPdf}') < 0) return false;
   if (src.indexOf('shareScorePdf(') < 0) return false;
-  // A screen reader hears the same words the eye sees.
-  if (src.indexOf('accessibilityLabel={EDITOR_PDF_CTA}') < 0) return false;
+  // A screen reader hears the same words the eye sees. Since VC73 P0 those words
+  // are DERIVED per score (`pdfCta`, from `scoreExportPlan`), so the label may be
+  // either the builder's constant or that derived value — never a typed string.
+  if (!/(accessibilityLabel=\{(?:EDITOR_PDF_CTA|pdfCta)\})/.test(src)) return false;
   // It cannot be pressed twice while a file is being built and proved.
   if (src.indexOf('disabled={exportingPdf}') < 0) return false;
   // …and the honest explanation of what the control does rides with it. Since

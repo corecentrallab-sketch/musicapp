@@ -38,7 +38,10 @@ export function readerHasPrintPdfControl(source: string): boolean {
   if (!/export const READER_PDF_CTA = ('[^']+'|[A-Z][A-Z0-9_]*)/.test(src)) return false;
   if (src.indexOf('onPress={handleExportPdf}') < 0) return false;
   if (src.indexOf('shareScorePdf(') < 0) return false;
-  if (src.indexOf('accessibilityLabel={READER_PDF_CTA}') < 0) return false;
+  // A screen reader hears the same words the eye sees. Since VC73 P0 those words
+  // are DERIVED per score (`pdfCta`, from `scoreExportPlan`), so the label may be
+  // either the builder's constant or that derived value — never a typed string.
+  if (!/(accessibilityLabel=\{(?:READER_PDF_CTA|pdfCta)\})/.test(src)) return false;
   // …and the honest explanation of what the control does rides with it. Since
   // vc69 the words are DERIVED from the score on screen (`scorePdfHint(abc)`),
   // because "the whole score" is a claim a three-bar excerpt cannot make — the

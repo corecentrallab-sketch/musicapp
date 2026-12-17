@@ -51,7 +51,7 @@ import {
   writePdf,
   type TakePdfStructureReport,
 } from './takeNotationPdf';
-import { scoreCompleteness } from './scoreCompleteness';
+import { scoreCompleteness, type ScoreCompleteness } from './scoreCompleteness';
 
 // ─── The words the surfaces render ───────────────────────────────
 
@@ -95,6 +95,79 @@ export function scorePdfHint(score: unknown): string {
     default:
       return SCORE_PDF_UNVERIFIED_HINT;
   }
+}
+
+// ─── WHAT THE PDF CONTROL ACTUALLY EXPORTS (VC73 P0) ────────────
+//
+// THE DEFECT THIS CLOSES. `buildScorePdf` renders ABC, and every surface called
+// it, so "Print / share as PDF" on an edition verified complete exported a
+// melody fragment while the page above it said "Full score" — the same class as
+// the two-bar reader fixed in vc72, one surface further along.
+//
+// THE RULE, IN ONE PLACE (VC73 contract, lead-locked 2026-12-15):
+//   • `complete` AND a hosted URL  → export the hosted edition, byte-for-byte
+//   • `excerpt` / `unverified`     → export the ABC, labelled "Share excerpt PDF"
+//   • `complete` but NO hosted URL → export the ABC, labelled as an excerpt, and
+//                                    the surface says out loud that the full
+//                                    edition is missing. Never a silent
+//                                    fall-back to a fragment under a full-score
+//                                    claim.
+//
+// No surface types any of this: each one calls `scoreExportPlan` with the score
+// it is showing and prints `label` / `notice`.
+
+/** The action's words when the file really is the whole work. */
+export const SCORE_PDF_FULL_CTA = 'Share full score PDF';
+/** The action's words when the file is the ABC excerpt on screen. */
+export const SCORE_PDF_EXCERPT_CTA = 'Share excerpt PDF';
+/** Said when a verified edition's hosted file is not reachable right now. */
+export const SCORE_PDF_MISSING_HOSTED_NOTICE =
+  'The hosted full edition is not available right now, so this shares the melody excerpt instead.';
+/** The confirmation once the hosted edition itself was handed over. */
+export const SCORE_PDF_HOSTED_HANDED_OVER =
+  'Saved the hosted full score as a PDF and opened the share sheet.';
+/** Said when the hosted edition could not be fetched — nothing is shared. */
+export const SCORE_PDF_HOSTED_FAILED_MESSAGE =
+  'We could not fetch the hosted full score just now, so nothing was shared. Please try again.';
+
+export interface ScoreExportPlan {
+  /** What the share sheet receives: the hosted asset, or the ABC on screen. */
+  target: 'hosted' | 'abc';
+  /** The hosted URL — non-null ONLY when `target` is `hosted`. */
+  url: string | null;
+  /** The control's own words. */
+  label: string;
+  /** One honest sentence when the full edition is missing, else null. */
+  notice: string | null;
+  /** The three-state answer the plan was derived from. */
+  state: ScoreCompleteness;
+}
+
+/** A hosted score URL, or null. Only an http(s) URL counts as a score. */
+function hostedUrlOf(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const url = value.trim();
+  return /^https?:\/\//i.test(url) ? url : null;
+}
+
+/**
+ * THE EXPORT DECISION, DERIVED FROM THE SCORE THE SURFACE IS SHOWING.
+ * `score` is whatever `scoreCompleteness` reads (the row's `is_complete`, the
+ * record's `verifiedComplete`, and the score's own `scope`).
+ */
+export function scoreExportPlan(score: unknown, hostedUrl?: unknown): ScoreExportPlan {
+  const state = scoreCompleteness(score);
+  const url = hostedUrlOf(hostedUrl);
+  if (state === 'complete' && url) {
+    return { target: 'hosted', url, label: SCORE_PDF_FULL_CTA, notice: null, state };
+  }
+  return {
+    target: 'abc',
+    url: null,
+    label: SCORE_PDF_EXCERPT_CTA,
+    notice: state === 'complete' ? SCORE_PDF_MISSING_HOSTED_NOTICE : null,
+    state,
+  };
 }
 
 /** THE HONEST FOOTER, printed at the foot of every page. */

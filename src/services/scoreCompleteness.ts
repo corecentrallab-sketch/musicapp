@@ -129,7 +129,7 @@ export function scoreCompleteness(score: unknown): ScoreCompleteness {
 /** The reader's headline — printed ONLY for a verified-complete edition. */
 export const SCORE_HEADLINE_COMPLETE = 'Full score';
 /** The headline for a score whose own scope says it is part of a work. */
-export const SCORE_HEADLINE_EXCERPT = 'Score excerpt';
+export const SCORE_HEADLINE_EXCERPT = 'Melody excerpt';
 /** The headline when nothing is verified: it claims nothing at all. */
 export const SCORE_HEADLINE_UNVERIFIED = 'Score';
 
@@ -137,7 +137,7 @@ export const SCORE_HEADLINE_UNVERIFIED = 'Score';
 export const WHOLE_WORK_NOTE_COMPLETE = 'The whole piece, every bar — scroll to the end.';
 /** The same line for a score its own scope calls part of a work: a denial. */
 export const WHOLE_WORK_NOTE_EXCERPT =
-  'A short excerpt — not the whole piece. Scroll to the end.';
+  'A short excerpt — not the full score. Scroll to the end.';
 
 /** THE HEADLINE, DERIVED. "Full score" only through `isVerifiedComplete`. */
 export function scoreHeadline(score: unknown): string {
