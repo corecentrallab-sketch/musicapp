@@ -257,11 +257,20 @@ function realTreeTests(): void {
   // THE NEW WORDING, PINNED (VC73 P2): the page's line is now the owner's
   // partner-store sentence. It must still say we host no score and still name
   // the retail partners — a copy edit that softened it into a promise fails here.
-  const partnerStore = readAppFile('src/services/partnerStore.ts');
+  //
+  // THIS ASSERTS ON THE CONSTANT'S LITERAL, NOT ON THE FILE'S PROSE. The same
+  // sentence is quoted in partnerStore.ts's doc comment, so scanning the raw
+  // file left the guard green with the constant gutted. Comments are masked
+  // first, then the string assigned to PARTNER_STORE_LINE is extracted and
+  // tested on its own: prose can never satisfy it, only the rendered value can.
+  const partnerStore = maskComments(readAppFile('src/services/partnerStore.ts'));
+  const partnerStoreLine = /PARTNER_STORE_LINE\s*=\s*(["'`])((?:(?!\1)[\s\S])*)\1/.exec(
+    partnerStore,
+  )?.[2];
   assert(
-    /PARTNER_STORE_LINE\s*=/.test(partnerStore) &&
-      /isn't hosted in NoteSnap/i.test(partnerStore) &&
-      /retail partners/i.test(partnerStore),
+    typeof partnerStoreLine === 'string' &&
+      /isn't hosted in NoteSnap/i.test(partnerStoreLine) &&
+      /retail partners/i.test(partnerStoreLine),
     'the new no-score line still says the score is not hosted and points at the retail partners',
   );
   // MUTATION: strip the sentence and the same page is a sale point over silence.
