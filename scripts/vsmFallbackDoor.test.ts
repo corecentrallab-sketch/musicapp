@@ -305,9 +305,15 @@ function mutationTests(): void {
 
   // (f) the door is moved INTO the primary block → the owner's duplicate-CTA
   //     class, and the block's one-pressable rule breaks.
+  //
+  // RETARGETED (vc73): this used to anchor on `{AFFILIATE_DISCLOSURE}</Text>`
+  // followed immediately by the block's `</View>`. The format cue now follows
+  // the disclosure, so that anchor no longer exists and the mutation silently
+  // no-opped. It now lands the extra pressable right after the disclosure —
+  // still INSIDE `moneyCtaBlock` — so the defect it proves is unchanged.
   const insideBlock = component.replace(
-    '{AFFILIATE_DISCLOSURE}</Text>\n      </View>',
-    '{AFFILIATE_DISCLOSURE}</Text>\n        <TouchableOpacity accessibilityRole="button" />\n      </View>',
+    '{AFFILIATE_DISCLOSURE}</Text>',
+    '{AFFILIATE_DISCLOSURE}</Text>\n        <TouchableOpacity accessibilityRole="button" />',
   );
   assert(insideBlock !== component, 'the block mutation changed the component');
   assertEq(

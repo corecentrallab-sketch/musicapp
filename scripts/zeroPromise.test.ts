@@ -254,6 +254,31 @@ function realTreeTests(): void {
     promoFreeNoScoreState(piecePage),
     'the piece page renders the honest no-score line + the retailer SEARCH route',
   );
+  // THE NEW WORDING, PINNED (VC73 P2): the page's line is now the owner's
+  // partner-store sentence. It must still say we host no score and still name
+  // the retail partners — a copy edit that softened it into a promise fails here.
+  //
+  // THIS ASSERTS ON THE CONSTANT'S LITERAL, NOT ON THE FILE'S PROSE. The same
+  // sentence is quoted in partnerStore.ts's doc comment, so scanning the raw
+  // file left the guard green with the constant gutted. Comments are masked
+  // first, then the string assigned to PARTNER_STORE_LINE is extracted and
+  // tested on its own: prose can never satisfy it, only the rendered value can.
+  const partnerStore = maskComments(readAppFile('src/services/partnerStore.ts'));
+  const partnerStoreLine = /PARTNER_STORE_LINE\s*=\s*(["'`])((?:(?!\1)[\s\S])*)\1/.exec(
+    partnerStore,
+  )?.[2];
+  assert(
+    typeof partnerStoreLine === 'string' &&
+      /isn't hosted in NoteSnap/i.test(partnerStoreLine) &&
+      /retail partners/i.test(partnerStoreLine),
+    'the new no-score line still says the score is not hosted and points at the retail partners',
+  );
+  // MUTATION: strip the sentence and the same page is a sale point over silence.
+  assertEq(
+    promoFreeNoScoreState(piecePage.replace('{PARTNER_STORE_LINE}', '')),
+    false,
+    'MUTATION: a page that sells without saying it hosts no score fails the guard',
+  );
   assert(
     coachCardNeverPromisesMelody(readAppFile('src/components/CoachPracticeCard.tsx')),
     'v31’s coach-card contract still holds (hidden renders nothing, notice is honest)',
@@ -335,12 +360,24 @@ function modernNoLinkStateIsActionable(source: string): boolean {
  * block (ONE full-width money CTA per page — the owner's duplicate-CTA rule,
  * 10-01), so this reads the new host. What it still forbids is the thing it was
  * written for: a no-score page with no way forward, or a promise we cannot keep.
+ *
+ * VC73 P2 moved the WORDS, not the rule: the page now renders the owner's
+ * partner-store sentence (`PARTNER_STORE_LINE`, services/partnerStore.ts) —
+ * "Full sheet music isn't hosted in NoteSnap — find available editions through
+ * our retail partners." Either shared constant is honest; what may never happen
+ * is a sale CTA over a page that never says we host no score. Both are pinned in
+ * their RENDERED form (`{CONSTANT}`), so an import that is never drawn does not
+ * satisfy the rule.
  */
 function promoFreeNoScoreState(source: string): boolean {
+  const masked = maskComments(source);
   const hasSearch = source.indexOf('<OfficialEditionsCta') >= 0 &&
     source.indexOf('onOpen={openInAppPurchase}') >= 0;
+  const saysNoHostedScore =
+    masked.indexOf('{NO_HOSTED_SCORE_LINE}') >= 0 ||
+    masked.indexOf('{PARTNER_STORE_LINE}') >= 0;
   return (
-    source.indexOf('NO_HOSTED_SCORE_LINE') >= 0 &&
+    saysNoHostedScore &&
     hasSearch &&
     source.indexOf('openInAppPurchase') >= 0 &&
     !/sheet music coming soon/i.test(source)

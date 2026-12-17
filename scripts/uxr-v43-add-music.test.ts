@@ -574,12 +574,19 @@ bite(
 );
 
 // The navigator: a second header for the Library tab.
+//
+// RETARGETED (vc73): the mutation used to rewrite `title: 'Library',`, and the
+// tab's label is "My Library" now — the replace silently no-opped, so the probe
+// stopped proving anything. It anchors on the Library TAB (its screen component),
+// not on a label, and injects the header into that tab's own `options` object:
+// wire a `headerRight` here again and this still goes red.
+const libraryHeaderWiredAgain = tab.replace(
+  /component=\{LibraryScreen\}(\s*options=\{\{)/,
+  'component={LibraryScreen}$1\n          headerRight: () => null,',
+);
 bite(
   'the navigator wires a Library header again',
-  tab.replace(
-    "          title: 'Library',",
-    "          title: 'Library',\n          headerRight: () => null,",
-  ),
+  libraryHeaderWiredAgain,
   tab,
   tabNavigatorHasNoLibraryHeaderWiring,
 );

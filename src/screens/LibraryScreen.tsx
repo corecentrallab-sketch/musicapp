@@ -430,6 +430,16 @@ export const LibraryScreen: React.FC = () => {
 
   return (
     <View style={styles.container}>
+      {/* WHAT THIS TAB HOLDS (VC73 P1). The tab is "My Library" now, and the
+          catalog search is its own top-level door, so the two can no longer be
+          confused. This line says what is IN here: the pieces the user kept —
+          imported files and scanned scores — plus any practice take they chose
+          to save into the library. */}
+      <View style={styles.libraryHeader}>
+        <Text style={styles.librarySubtitle}>
+          Saved pieces and practice takes — everything you kept, on this device.
+        </Text>
+      </View>
       {sorted.length === 0 ? (
         <View style={styles.empty}>
           <Text style={styles.emptyIcon}>🎼</Text>
@@ -673,6 +683,17 @@ const baseStyles = StyleSheet.create({
     color: colors.text.secondary,
     textAlign: 'center',
     lineHeight: 22,
+  },
+  /* The one line under the tab header that says what "My Library" holds. */
+  libraryHeader: {
+    paddingHorizontal: spacing.s16,
+    paddingTop: spacing.s12,
+    paddingBottom: spacing.s4,
+  },
+  librarySubtitle: {
+    fontSize: 13,
+    color: colors.text.secondary,
+    lineHeight: 18,
   },
   /* THE RENDERED ROW MENU (vc69 F). Same shape language as the rename modal —
      a dimmed backdrop and one surface card — but the rows are the menu itself,

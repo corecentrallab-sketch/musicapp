@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { HomeScreen } from '../screens/HomeScreen';
 import { HistoryScreen } from '../screens/HistoryScreen';
 import { LibraryScreen } from '../screens/LibraryScreen';
+import { FindPieceScreen } from '../screens/FindPieceScreen';
 import { EditorScreen } from '../screens/EditorScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import type { RootTabParamList } from '../types';
@@ -55,7 +56,10 @@ export const TabNavigator: React.FC = () => {
         tabBarActiveTintColor: theme.accent,
         tabBarInactiveTintColor: theme.subtext,
         tabBarLabelStyle: {
-          fontSize: 11,
+          // Six tabs now (VC73 P1 added "Find a Piece"), and two of the labels are
+          // two words: 10 pt is the largest size at which "Find a Piece" and
+          // "My Library" fit their slot on a 393 dp phone without ellipsis.
+          fontSize: 10,
           fontWeight: '600',
         },
       }}
@@ -81,10 +85,20 @@ export const TabNavigator: React.FC = () => {
         }}
       />
       <Tab.Screen
+        name="FindPiece"
+        component={FindPieceScreen}
+        options={{
+          title: 'Find a Piece',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="search" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
         name="Library"
         component={LibraryScreen}
         options={{
-          title: 'Library',
+          title: 'My Library',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="library" size={size} color={color} />
           ),

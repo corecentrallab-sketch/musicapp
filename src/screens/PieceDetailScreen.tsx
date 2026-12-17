@@ -56,8 +56,16 @@ import {
   FIND_A_PIECE_LEVER_LABEL,
   HUM_IT_LEVER_HINT,
   HUM_IT_LEVER_LABEL,
-  NO_HOSTED_SCORE_LINE,
 } from '../services/resultSurface';
+// VC73 P2 — WHAT A PAGE WITH NO HOSTED SCORE SAYS (owner 12-15): the partner-store
+// sentence, its CTA and the format cues, in one module so no surface paraphrases
+// them, plus the ONE primary pill's own label derivation (VC73 P1).
+import {
+  PARTNER_STORE_FORMATS,
+  PARTNER_STORE_LINE,
+  PARTNER_STORE_TITLE,
+} from '../services/partnerStore';
+import { piecePrimaryAction } from '../services/piecePrimaryAction';
 // The licensed-retailer SEARCH for a work's printed edition (owner Q2, ratified
 // 10-02): the URL builder is searchExternal.ts — the one module allowed to build a
 // retailer search link — and the block below opens it in THIS page's in-app shell.
@@ -207,7 +215,23 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
   const scorePlan = fullScorePlan({
     sheetMusicUrl: piece.sheetMusicUrl,
     abc: pieceExcerptAbc,
+    // The row's own verification statement, so "Full score" can be earned here
+    // (VC73 P1: the pill says "Open full score" ONLY for a complete edition).
+    // The catalog fields arrive through `mergeCatalogIntoDetail`; a bare row has
+    // none of them, which fails closed — no statement, no claim.
+    isComplete:
+      (piece as unknown as { is_complete?: boolean | null }).is_complete ?? null,
+    pageCount:
+      (piece as unknown as { page_count?: number | null }).page_count ?? null,
   });
+  /**
+   * THE PAGE'S ONE PRIMARY PILL, IN WORDS (VC73 P1). Derived from the same plan
+   * the page renders, so the button can never claim more than the score behind
+   * it: "Open full score" for a verified-complete edition, "Open hosted score"
+   * for one nobody has verified, and no pill at all when we hold nothing to open
+   * (that page's action is the partner-store CTA below).
+   */
+  const primaryAction = piecePrimaryAction(scorePlan);
   /**
    * The unscored page's money action is resolved INSIDE `OfficialEditionsCta`
    * from this row's own composer + title (services/v471bMoneyCta.ts), so the
@@ -442,16 +466,22 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
           its height stretched to the row's tallest child. Full-width blocks
           STACK BELOW this row. Guarded by services/v46RedLineRail.ts. */}
       <View style={styles.actions}>
-        {piece.sheetMusicUrl ? (
+        {piece.sheetMusicUrl && primaryAction ? (
           <TouchableOpacity
             style={styles.viewSheetBtn}
             onPress={handleViewSheetMusic}
+            accessibilityRole="button"
+            accessibilityLabel={primaryAction.label}
           >
-            <Text style={styles.viewSheetText}>🎵 View Sheet Music</Text>
+            {/* THE ONE PRIMARY PILL (VC73 P1). Its label is DERIVED — "Open full
+                score" only for an edition verified complete, "Open hosted score"
+                otherwise — so the button can never claim more than the score it
+                opens (services/piecePrimaryAction.ts). */}
+            <Text style={styles.viewSheetText}>{primaryAction.label}</Text>
             {/* The badge sits INSIDE this control on purpose: tapping it really
                 opens the full curated score, which is what earns the
                 "tap for the full piece" half of the copy (services/sampleBadge.ts
-                owns that rule). */}
+                owns that rule). It is a plain badge, not a control. */}
             <SampleBadge
               abc={pieceExcerptAbc}
               libraryState={piecePageLibraryState(piece)}
@@ -470,7 +500,13 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
              Inside the card it was part of the buy tap target (tapping the small
              print opened the retailer). The wrapper is ONE column child of the
              action row, so the row still holds exactly two `flex: 1` blocks and
-             the v46 red-bar arithmetic is untouched. */
+             the v46 red-bar arithmetic is untouched.
+
+             VC73 P1 — FLAT, NOT NESTED: the secondary retailer used to be a
+             TouchableOpacity INSIDE this card's TouchableOpacity, i.e. a button
+             inside a button (two competing responders, and a tap that could land
+             on either). It is now a FLAT SIBLING of the card, in the same column,
+             with the disclosure below both. */
           <View style={styles.sheetCardCol}>
             <TouchableOpacity
               style={styles.sheetCardBtn}
@@ -487,41 +523,41 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
               <Text style={styles.sheetCardCta}>
                 Tap to open the official sheet music →
               </Text>
-              {/* The secondary retailer exists ONLY when it is a different page
-                  (owner-approved "Try Musicnotes" secondary CTA). A nested
-                  Touchable wins the responder, so this never triggers the card's
-                  own press. */}
-              {secondaryPurchaseLink ? (
-                <TouchableOpacity
-                  style={styles.sheetCardSecondary}
-                  onPress={() => openInAppPurchase(secondaryPurchaseLink)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Try Musicnotes for ${piece.title}`}
-                >
-                  <Text style={styles.sheetCardSecondaryText}>
-                    🎼 Try Musicnotes
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
             </TouchableOpacity>
+            {/* The secondary retailer exists ONLY when it is a different page
+                (owner-approved "Try Musicnotes" secondary CTA). It is a SIBLING
+                of the card above, never a control inside it. */}
+            {secondaryPurchaseLink ? (
+              <TouchableOpacity
+                style={styles.sheetCardSecondary}
+                onPress={() => openInAppPurchase(secondaryPurchaseLink)}
+                accessibilityRole="button"
+                accessibilityLabel={`Try Musicnotes for ${piece.title}`}
+              >
+                <Text style={styles.sheetCardSecondaryText}>
+                  🎼 Try Musicnotes
+                </Text>
+              </TouchableOpacity>
+            ) : null}
             {/* v47.1 Part B item 3: this card IS an affiliate action, so the
-                disclosure travels with it — directly under it, outside the
+                disclosure travels with it — directly under it, outside every
                 pressable, in the same visual block. */}
             <Text style={styles.sheetCardDisclosure}>{AFFILIATE_DISCLOSURE}</Text>
           </View>
         ) : (
-          /* THE HONEST FALLBACK (§E zero-promise, bundle E). We hold no score we
-             may host for this piece, so the page says exactly that — and the real
-             next paths follow it (the block below this card). The retired dashed
-             box said a high-quality score was coming and to check back soon: it
-             promised content we do not hold, in place of an action. A
-             public-domain work never gets an invented purchase link either —
-             `purchase_url: null` stays a hard rule. */
+          /* VC73 P2 — A NON-HOSTED PIECE SELLS, IT DOES NOT DEAD-END.
+             This card used to read "🎼 No hosted score for this one" / "we don't
+             hold a score for this one yet": a NO-MATCH frame that named our gap
+             and stopped. It now says, in the owner's words, where the sheet music
+             IS (our retail partners), with the format cues, and the primary
+             "Get sheet music" CTA follows in its own block below
+             (components/OfficialEditionsCta.tsx). A public-domain work never
+             gets an invented purchase link either — `purchase_url: null` stays a
+             hard rule. */
           <View style={styles.noScoreCard}>
-            <Text style={styles.noScoreTitle}>
-              🎼 No hosted score for this one
-            </Text>
-            <Text style={styles.noScoreText}>{NO_HOSTED_SCORE_LINE}</Text>
+            <Text style={styles.noScoreTitle}>{PARTNER_STORE_TITLE}</Text>
+            <Text style={styles.noScoreText}>{PARTNER_STORE_LINE}</Text>
+            <Text style={styles.noScoreFormats}>{PARTNER_STORE_FORMATS}</Text>
             {/* No hosted score for this piece, and this page HAS the catalog
                 payload that proves it — so the badge may say the excerpt is the
                 whole of it, and claims no tap. */}
@@ -846,6 +882,14 @@ const baseStyles = StyleSheet.create({
     marginBottom: 6,
   },
   noScoreText: { color: colors.text.secondary, fontSize: 13, lineHeight: 19 },
+  /* The format/edition cue that rides with the partner-store sentence (VC73 P2).
+     It sits OUTSIDE the CTA's tap target — the CTA is its own block below. */
+  noScoreFormats: {
+    color: colors.text.secondary,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: spacing.s4,
+  },
   leversBlock: { marginHorizontal: spacing.s4, marginTop: spacing.s4 },
   leverBtn: {
     backgroundColor: colors.bg.surface,
