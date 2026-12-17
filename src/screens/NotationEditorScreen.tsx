@@ -64,7 +64,9 @@ import {
   SCORE_PDF_CTA,
   SCORE_PDF_EMPTY_MESSAGE,
   SCORE_PDF_HINT,
+  SCORE_PDF_HOSTED_HANDED_OVER,
   SCORE_PDF_UNAVAILABLE_MESSAGE,
+  scoreExportPlan,
   scorePdfHandedOverMessage,
   scorePdfHint,
 } from '../services/scorePdf';
@@ -265,6 +267,19 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
    * 2026-12-11) — never from a bar count.
    */
   const pdfHint = scorePdfHint(transposedAbc);
+  /**
+   * WHAT THE PDF CONTROL EXPORTS, AND WHAT IT MAY CALL ITSELF (VC73 P0,
+   * contract 2026-12-15). ONE derivation (services/scorePdf.ts
+   * `scoreExportPlan`): when the catalog row says this piece's hosted edition is
+   * verified complete, the share sheet receives THAT file — never the melody on
+   * the staff — and only then may the action say "Share full score PDF".
+   * Everything else exports the ABC and says "Share excerpt PDF".
+   */
+  const exportPlan = scoreExportPlan(
+    hosted ? { is_complete: hosted.isComplete === true } : { scope: selected?.scope ?? undefined },
+    hosted?.url ?? null
+  );
+  const pdfCta = exportPlan.label || EDITOR_PDF_CTA;
 
   const step = useCallback(
     (delta: number) => {
@@ -373,9 +388,16 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
         title: selected.title,
         keyLabel: keyLabels.to,
         offset,
+        score: hosted ? { is_complete: hosted.isComplete === true } : { scope: selected.scope ?? undefined },
+        hostedUrl: hosted?.url ?? null,
       });
       if (outcome.status === 'shared') {
-        Alert.alert('PDF', scorePdfHandedOverMessage(outcome.bars, transposedAbc));
+        Alert.alert(
+          'PDF',
+          outcome.target === 'hosted'
+            ? SCORE_PDF_HOSTED_HANDED_OVER
+            : scorePdfHandedOverMessage(outcome.bars, transposedAbc)
+        );
       } else if (outcome.status === 'empty') {
         Alert.alert('PDF', SCORE_PDF_EMPTY_MESSAGE);
       } else if (outcome.status === 'unavailable') {
@@ -386,7 +408,7 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
     } finally {
       setExportingPdf(false);
     }
-  }, [exportingPdf, keyLabels, offset, selected, transposedAbc]);
+  }, [exportingPdf, hosted, keyLabels, offset, selected, transposedAbc]);
 
   const handleSave = useCallback(async () => {
     if (!selected) return;
@@ -657,7 +679,7 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
           onPress={handleExportPdf}
           disabled={exportingPdf}
           accessibilityRole="button"
-          accessibilityLabel={EDITOR_PDF_CTA}
+          accessibilityLabel={pdfCta}
           accessibilityState={{ disabled: exportingPdf }}
           testID="notation-editor-print-pdf"
         >
@@ -667,10 +689,13 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
             <Ionicons name="print-outline" size={16} color={theme.accent} />
           )}
           <Text style={styles.pdfBtnText}>
-            {exportingPdf ? SCORE_PDF_BUSY_LINE : EDITOR_PDF_CTA}
+            {exportingPdf ? SCORE_PDF_BUSY_LINE : pdfCta}
           </Text>
         </Pressable>
         <Text style={styles.pdfHint}>{pdfHint}</Text>
+        {/* A verified edition whose hosted file is missing says so here, rather
+            than handing over a melody fragment under a full-score claim. */}
+        {exportPlan.notice ? <Text style={styles.pdfHint}>{exportPlan.notice}</Text> : null}
       </View>
 
       {/* Save transposed copy */}

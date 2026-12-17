@@ -205,6 +205,7 @@
     "scripts/scoreHonesty.test.ts",
     "src/services/v44PrintPdfContract.ts",
     "scripts/scorePdf.test.ts",
+    "scripts/vc73ScoreExport.test.ts",
     "src/services/genreFamilies.ts",
     "scripts/genreFamilies.test.ts",
     "src/services/scanClassify.ts",

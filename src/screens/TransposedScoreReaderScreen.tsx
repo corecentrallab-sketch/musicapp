@@ -78,7 +78,9 @@ import {
   SCORE_PDF_BUSY_LINE,
   SCORE_PDF_CTA,
   SCORE_PDF_HINT,
+  SCORE_PDF_HOSTED_HANDED_OVER,
   SCORE_PDF_UNAVAILABLE_MESSAGE,
+  scoreExportPlan,
   scorePdfHandedOverMessage,
   scorePdfHint,
 } from '../services/scorePdf';
@@ -240,6 +242,17 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
     scorePlan.mode === 'hosted' && scorePlan.url ? scorePlan.url : null;
   /** What the PDF control really exports, for the score on screen. */
   const pdfHint = scorePdfHint(abc);
+  /**
+   * WHAT THE PDF CONTROL EXPORTS, AND WHAT IT MAY CALL ITSELF (VC73 P0,
+   * contract 2026-12-15). ONE derivation (services/scorePdf.ts
+   * `scoreExportPlan`): a verified-complete edition with a hosted URL exports the
+   * hosted edition itself — never the ABC — and only that state may label the
+   * action "Share full score PDF". Everything else exports the melody on screen
+   * and says "Share excerpt PDF". `notice` is non-null only when a verified
+   * edition's hosted file is missing, and it is printed rather than hidden.
+   */
+  const exportPlan = scoreExportPlan({ is_complete: openedHostedComplete }, hostedScoreUrl);
+  const pdfCta = exportPlan.label || SCORE_PDF_CTA;
   /** True while the reader holds a key change that is not in the Library. */
   const dirty = readerIsDirty({ offset, initialOffset: openedOffset, savedOffset });
 
@@ -364,12 +377,19 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
     try {
       const outcome = await shareScorePdf({
         abc,
+        score: { is_complete: openedHostedComplete },
+        hostedUrl: hostedScoreUrl,
         title,
         keyLabel,
         offset,
       });
       if (outcome.status === 'shared') {
-        Alert.alert('PDF', scorePdfHandedOverMessage(outcome.bars, abc));
+        Alert.alert(
+          'PDF',
+          outcome.target === 'hosted'
+            ? SCORE_PDF_HOSTED_HANDED_OVER
+            : scorePdfHandedOverMessage(outcome.bars, abc)
+        );
       } else if (outcome.status === 'unavailable') {
         Alert.alert('PDF', SCORE_PDF_UNAVAILABLE_MESSAGE);
       } else if (outcome.message) {
@@ -378,7 +398,7 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
     } finally {
       setExportingPdf(false);
     }
-  }, [abc, exportingPdf, keyLabel, offset, title]);
+  }, [abc, exportingPdf, hostedScoreUrl, keyLabel, offset, openedHostedComplete, title]);
 
   /** Leave the reader, with the guard already told that this pop is intended. */
   const leaveReader = useCallback(() => {
@@ -617,7 +637,7 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
           onPress={handleExportPdf}
           disabled={exportingPdf}
           accessibilityRole="button"
-          accessibilityLabel={READER_PDF_CTA}
+          accessibilityLabel={pdfCta}
           accessibilityState={{ disabled: exportingPdf }}
           testID="reader-print-pdf"
         >
@@ -627,13 +647,16 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
             <Ionicons name="print-outline" size={18} color={theme.accent} />
           )}
           <Text style={styles.secondaryBtnText}>
-            {exportingPdf ? SCORE_PDF_BUSY_LINE : READER_PDF_CTA}
+            {exportingPdf ? SCORE_PDF_BUSY_LINE : pdfCta}
           </Text>
         </Pressable>
         {/* THE HINT IS DERIVED FROM THE SCORE (vc69 C1): the PDF holds every bar
             of the score on screen, which is "the whole score" only for an
             edition verified complete (owner rule 2026-12-11). */}
         <Text style={styles.pdfHint}>{pdfHint}</Text>
+        {/* …and when a verified edition's hosted file is missing, the surface
+            says so instead of quietly handing over a fragment (VC73 P0). */}
+        {exportPlan.notice ? <Text style={styles.pdfHint}>{exportPlan.notice}</Text> : null}
 
         <Text style={styles.freeNote}>{READER_FREE_NOTE}</Text>
       </View>

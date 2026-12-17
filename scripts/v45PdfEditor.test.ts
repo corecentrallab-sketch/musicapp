@@ -186,7 +186,7 @@ assertEq(heldSourceAbc !== editorSource, true, 'probe C2 applied (the held sourc
 assertEq(editorExportsTheTransposedWholeScore(heldSourceAbc), false, '…and it FAILS on that too');
 
 // D. No accessibility label: a control a screen reader cannot name.
-const noLabel = editorSource.replace(/accessibilityLabel={EDITOR_PDF_CTA}/g, '');
+const noLabel = editorSource.replace(/accessibilityLabel=\{(?:EDITOR_PDF_CTA|pdfCta)\}/g, '');
 assertEq(noLabel !== editorSource, true, 'probe D applied (the accessibility label is dropped)');
 assertEq(editorHasPrintPdfControl(noLabel), false, '…the control guard FAILS');
 
