@@ -145,7 +145,15 @@ import type { CatalogPiece, DailyChallengePiece } from '../types';
 type Status = 'prefill' | 'loading' | 'ready' | 'empty' | 'error';
 
 interface FindPieceScreenProps {
-  onClose: () => void;
+  /**
+   * The way OUT of an in-place mount (Home's door, the Library's "Browse online
+   * library" row, a scan's lookup). OPTIONAL since VC73 P1: this screen is also a
+   * TOP-LEVEL TAB ("Find a Piece"), and a tab has nothing to close. When no
+   * handler is passed the Back control is not rendered at all — a lever with no
+   * destination is not a lever (§E.1.1) — and hardware BACK falls through to the
+   * navigator instead of being swallowed.
+   */
+  onClose?: () => void;
   /**
    * ADDITIVE (v39 fix 1b): the words a scanned page produced, when the caller is
    * the scan flow. Optional, so every existing door is unchanged; a caller that
@@ -688,6 +696,9 @@ export const FindPieceScreen: React.FC<FindPieceScreenProps> = ({
       handleCloseDetail();
       return true;
     }
+    // A TAB mount has no door to close: return false so the press reaches the
+    // navigator (which is what handles BACK on every other tab).
+    if (!onClose) return false;
     onClose();
     return true;
   });
@@ -719,17 +730,21 @@ export const FindPieceScreen: React.FC<FindPieceScreenProps> = ({
 
   return (
     <View style={styles.container}>
-      {/* Header */}
+      {/* Header. The Back control exists only where there is somewhere to go
+          back TO (VC73 P1): as a top-level tab this screen has no door to close,
+          so it renders none — never a Back button that does nothing. */}
       <View style={styles.header}>
-        <TouchableOpacity
-          style={styles.backBtn}
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel="Close search"
-          hitSlop={8}
-        >
-          <Text style={styles.backText}>‹ Back</Text>
-        </TouchableOpacity>
+        {onClose ? (
+          <TouchableOpacity
+            style={styles.backBtn}
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Close search"
+            hitSlop={8}
+          >
+            <Text style={styles.backText}>‹ Back</Text>
+          </TouchableOpacity>
+        ) : null}
         <Text style={styles.headerTitle}>Find a piece</Text>
       </View>
 

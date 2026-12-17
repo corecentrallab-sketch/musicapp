@@ -229,8 +229,8 @@ function layoutTests(): void {
   assert(!moneyCtaBlockIsFullWidth(rowBlock), 'probe: a row/flex block fails the full-width rule');
 
   const squeezed = component.replace(
-    "    alignSelf: 'stretch',\n    backgroundColor: '#e94560',",
-    "    flex: 1,\n    backgroundColor: '#e94560',",
+    "    alignSelf: 'stretch',\n    backgroundColor: colors.brand.anchor,",
+    "    flex: 1,\n    backgroundColor: colors.brand.anchor,",
   );
   assert(!moneyCtaBlockIsFullWidth(squeezed), 'probe: a `flex: 1` button fails the full-width rule');
 

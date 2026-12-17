@@ -356,6 +356,8 @@ export interface CheckoutSessionResponse {
 export type RootTabParamList = {
   Home: undefined;
   History: undefined;
+  /** VC73 P1: the catalog search has its own top-level door. */
+  FindPiece: undefined;
   Library: undefined;
   Editor: undefined;
   Settings: undefined;

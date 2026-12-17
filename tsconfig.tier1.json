@@ -10,6 +10,9 @@
     "types": []
   },
   "include": [
+    "src/services/partnerStore.ts",
+    "src/services/piecePrimaryAction.ts",
+    "scripts/vc73P1P2.test.ts",
     "src/services/scanFind.ts",
     "src/services/ocrTitleCandidates.ts",
     "src/services/ocrTitleCorpus.ts",

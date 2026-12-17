@@ -495,12 +495,12 @@ assertEq(
 console.log('\n[designTokenMigration] the token source is the only colour authority');
 const tokensSrc = readRepoFile('src/theme/tokens.ts');
 for (const role of [
-  "canvas: '#F7F5F0'",
+  "canvas: '#F6F7FB'",
   "surface: '#FFFFFF'",
   "surfaceTinted: '#EFECE4'",
   "primary: '#1A1E29'",
   "secondary: '#4E576B'",
-  "anchor: '#3A4E85'",
+  "anchor: '#C2233C'",
   "primary: '#E94560'",
   "subtle: '#D9D4C7'",
   "control: '#6F7A92'",

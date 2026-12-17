@@ -9,16 +9,22 @@
  *   text.secondary #4E576B  (draft said #4E5562)
  *   border.subtle  #D9D4C7  (draft said #DDD8CE)
  *   border.control #6F7A92  (draft said #8A909D)
- *   brand.anchor   #3A4E85  (did not exist in the draft)
+ *   brand.anchor   #C2233C  (owner-approved VC73; was #3A4E85)
  *
- * THIS FILE REPLACES NOTHING YET. No screen imports it, so nothing on device
- * changes when it lands: it is the single foundation the 21 screens will draw
- * from as they are migrated one at a time.
+ * The screens that were migrated draw from this file; the rest still carry their
+ * own literals, which is why a token edit here is not a whole-app repaint.
+ *
+ * THE PALETTE, OWNER-APPROVED 2026-12-15 (VC73):
+ *   brand.anchor     #C2233C — the primary pill fill, white labels (5.83:1).
+ *   accent.secondary #0F7A72 — secondary pills/actions, white labels (5.19:1).
+ *   accent.primary   #E94560 — THE RECORD CUE ONLY, and it is always carried by
+ *                    a distinct shape (circle + mic) so it can never read as a
+ *                    primary pill. White on it is 3.83:1, i.e. below AA for a
+ *                    normal label, which is exactly why it is not a pill fill.
  *
  * The one rule that must not drift (§1 Brand): text-labelled pills fill with
- * `brand.anchor` (#3A4E85 — white on it is 8.05:1), NOT `accent.primary`
- * (crimson, 3.83:1 on white, which fails WCAG AA for normal text). Crimson
- * stays for the record cue, icon-only fills and ≥18 pt text.
+ * `brand.anchor`, NOT `accent.primary`. Crimson stays for the record cue,
+ * icon-only fills and ≥18 pt text.
  *
  * `scripts/designTokens.test.ts` computes every contrast ratio in the spec from
  * these values, so a colour edit that breaks AA fails the gate.
@@ -35,29 +41,32 @@
  */
 export const colors = {
   bg: {
-    /** Warm ivory-stone app base. */
-    canvas: '#F7F5F0',
+    /** Cool paper-white app base (the light register the app paints). */
+    canvas: '#F6F7FB',
     /** Score, card and modal containers. */
     surface: '#FFFFFF',
     /** Grouped settings, take-review cards, secondary panels. */
     surfaceTinted: '#EFECE4',
   },
   text: {
-    /** 15.28:1 on canvas · 16.64:1 on card. */
+    /** 15.55:1 on canvas · 16.64:1 on card. */
     primary: '#1A1E29',
-    /** 6.65:1 on canvas · 7.24:1 on card · 6.14:1 on tinted. */
+    /** 6.77:1 on canvas · 7.24:1 on card · 6.14:1 on tinted. */
     secondary: '#4E576B',
   },
   brand: {
-    /** Mid slate-indigo. THE pill fill; white labels live here (8.05:1). */
-    anchor: '#3A4E85',
+    /** Deep crimson (owner, VC73). THE primary pill fill; white labels live
+     *  here (5.83:1 on it, 5.45:1 against the canvas). */
+    anchor: '#C2233C',
   },
   accent: {
-    /** Crimson. Record cue, high-priority triggers, icon-only fills, ≥18 pt text.
-     *  NOT small white labels (3.83:1). */
+    /** Bright crimson. THE RECORD CUE ONLY (3.83:1 on white — never a small
+     *  white label), and always paired with its own shape: a circle + mic glyph
+     *  so it cannot be mistaken for a primary pill. */
     primary: '#E94560',
-    /** Teal identity. Non-text indicators (dots, bars) at ≥3:1. Not body labels. */
-    secondary: '#2A9D8F',
+    /** Teal (owner, VC73). Secondary pills and actions; white labels are 5.19:1
+     *  on it. Non-text indicators at ≥3:1; never body copy on the canvas. */
+    secondary: '#0F7A72',
     /** Decoration/highlight only — never a mark on a white surface (1.93:1). */
     secondaryBright: '#4ECDC4',
   },

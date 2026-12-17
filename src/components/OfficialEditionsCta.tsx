@@ -25,11 +25,16 @@
 import { useThemedStyles } from '../services/themeStore';
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { colors } from '../theme/tokens';
 import {
   AFFILIATE_DISCLOSURE,
   resolveUnscoredMoneyCta,
 } from '../services/v471bMoneyCta';
 import { VSM_FALLBACK_LABEL, vsmFallbackUrl } from '../services/vsmFallbackDoor';
+import {
+  PARTNER_STORE_CTA,
+  PARTNER_STORE_FORMATS,
+} from '../services/partnerStore';
 
 interface OfficialEditionsCtaProps {
   /** The piece's own title — used verbatim in the retailer search pre-fill. */
@@ -73,16 +78,22 @@ export const OfficialEditionsCta: React.FC<OfficialEditionsCtaProps> = ({
           onPress={() => onOpen(url)}
           activeOpacity={0.8}
           accessibilityRole="button"
-          accessibilityLabel={cta.label}
+          accessibilityLabel={PARTNER_STORE_CTA}
           accessibilityHint="Opens the licensed retailer inside NoteSnap"
         >
-          <Text style={styles.moneyCtaBtnText}>{cta.label}</Text>
+          {/* VC73 P2 — THE OWNER'S CTA, verbatim: "Get sheet music". The label is
+              the partner-store constant, not a local string, so the page's card,
+              its CTA and the guard that checks them cannot drift apart. */}
+          <Text style={styles.moneyCtaBtnText}>{PARTNER_STORE_CTA}</Text>
           {cta.query ? (
             <Text style={styles.moneyCtaQuery} numberOfLines={1}>
               “{cta.query}”
             </Text>
           ) : null}
         </TouchableOpacity>
+        {/* The format/edition cues the brief asks for (digital/printable, sold by
+            our partner stores) — OUTSIDE the tap target, like the disclosure. */}
+        <Text style={styles.moneyCtaFormats}>{PARTNER_STORE_FORMATS}</Text>
         <Text style={styles.moneyCtaDisclosure}>{AFFILIATE_DISCLOSURE}</Text>
       </View>
       {/*
@@ -117,9 +128,12 @@ const baseStyles = StyleSheet.create({
     marginTop: 14,
   },
   // THE ONE primary control in this block, and it fills it.
+  // VC73: the pill fills with `brand.anchor` (#C2233C, white label 5.83:1). It was
+  // crimson #e94560, i.e. the RECORD CUE's colour carrying a 16 pt white label at
+  // 3.83:1 — the exact combination design-system-v1.md §1 bans.
   moneyCtaBtn: {
     alignSelf: 'stretch',
-    backgroundColor: '#e94560',
+    backgroundColor: colors.brand.anchor,
     borderRadius: 12,
     paddingVertical: 15,
     paddingHorizontal: 16,
@@ -143,6 +157,14 @@ const baseStyles = StyleSheet.create({
     lineHeight: 15,
     marginTop: 8,
   },
+  /* The format/edition cue (VC73 P2): what the tap buys and from whom. Outside
+     the button, above the disclosure, so neither line is part of the tap target. */
+  moneyCtaFormats: {
+    color: '#8a8aa3',
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 8,
+  },
   // THE SECOND RETAILER DOOR — quieter than the pill above it: no fill, no
   // border, the anchor colour on the page surface, a full 44 pt tap target.
   vsmFallbackBtn: {
@@ -156,7 +178,7 @@ const baseStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   vsmFallbackText: {
-    color: '#3A4E85',
+    color: colors.brand.anchor,
     fontSize: 13,
     fontWeight: '600',
     textAlign: 'center',

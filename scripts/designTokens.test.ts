@@ -150,7 +150,7 @@ function specPairs(): ContrastPair[] {
       label: 'text.primary on bg.canvas',
       fg: colors.text.primary,
       bg: colors.bg.canvas,
-      measured: 15.28,
+      measured: 15.55,
       floor: 7,
     },
     {
@@ -164,7 +164,7 @@ function specPairs(): ContrastPair[] {
       label: 'text.secondary on bg.canvas',
       fg: colors.text.secondary,
       bg: colors.bg.canvas,
-      measured: 6.65,
+      measured: 6.77,
       floor: 4.5,
     },
     {
@@ -185,14 +185,21 @@ function specPairs(): ContrastPair[] {
       label: 'white-on-brand.anchor (the pill fill)',
       fg: colors.bg.surface,
       bg: colors.brand.anchor,
-      measured: 8.05,
+      measured: 5.83,
       floor: 4.5,
     },
     {
       label: 'brand.anchor on bg.canvas',
       fg: colors.brand.anchor,
       bg: colors.bg.canvas,
-      measured: 7.39,
+      measured: 5.45,
+      floor: 4.5,
+    },
+    {
+      label: 'white-on-accent.secondary (the secondary pill)',
+      fg: colors.bg.surface,
+      bg: colors.accent.secondary,
+      measured: 5.19,
       floor: 4.5,
     },
     {
@@ -207,21 +214,21 @@ function specPairs(): ContrastPair[] {
       label: 'accent.primary on bg.canvas',
       fg: colors.accent.primary,
       bg: colors.bg.canvas,
-      measured: 3.51,
+      measured: 3.58,
       floor: 3,
     },
     {
       label: 'accent.secondary on bg.surface',
       fg: colors.accent.secondary,
       bg: colors.bg.surface,
-      measured: 3.32,
-      floor: 3,
+      measured: 5.19,
+      floor: 4.5,
     },
     {
       label: 'accent.secondary on bg.canvas',
       fg: colors.accent.secondary,
       bg: colors.bg.canvas,
-      measured: 3.05,
+      measured: 4.85,
       floor: 3,
     },
     {
@@ -293,14 +300,14 @@ function testContrastPairs(): void {
 // ─── The spec's own values, pinned ──────────────────────────────────────────
 
 function testSpecValues(): void {
-  assertEq(colors.bg.canvas, '#F7F5F0', '§1 bg.canvas is #F7F5F0');
+  assertEq(colors.bg.canvas, '#F6F7FB', '§1 bg.canvas is #F6F7FB (the app’s light register)');
   assertEq(colors.bg.surface, '#FFFFFF', '§1 bg.surface is #FFFFFF');
   assertEq(colors.bg.surfaceTinted, '#EFECE4', '§1 bg.surface.tinted is #EFECE4');
   assertEq(colors.text.primary, '#1A1E29', '§1 text.primary is #1A1E29 (NOT the draft’s #1A1D24)');
   assertEq(colors.text.secondary, '#4E576B', '§1 text.secondary is #4E576B (NOT the draft’s #4E5562)');
-  assertEq(colors.brand.anchor, '#3A4E85', '§1 brand.anchor is #3A4E85');
-  assertEq(colors.accent.primary, '#E94560', '§1 accent.primary is #E94560');
-  assertEq(colors.accent.secondary, '#2A9D8F', '§1 accent.secondary is #2A9D8F');
+  assertEq(colors.brand.anchor, '#C2233C', '§1 brand.anchor is #C2233C (owner, VC73 — NOT the legacy #3A4E85)');
+  assertEq(colors.accent.primary, '#E94560', '§1 accent.primary is #E94560 (the record cue)');
+  assertEq(colors.accent.secondary, '#0F7A72', '§1 accent.secondary is #0F7A72 (owner, VC73 — NOT #2A9D8F)');
   assertEq(colors.accent.secondaryBright, '#4ECDC4', '§1 accent.secondary.bright is #4ECDC4');
   assertEq(colors.border.subtle, '#D9D4C7', '§1 border.subtle is #D9D4C7 (NOT the draft’s #DDD8CE)');
   assertEq(colors.border.control, '#6F7A92', '§1 border.control is #6F7A92 (NOT the draft’s #8A909D)');
@@ -338,26 +345,30 @@ function testSupersededValuesAbsent(): void {
   const source = fs.readFileSync(path.join(process.cwd(), 'src/theme/tokens.ts'), 'utf8') as string;
   assert(source.length > 500, 'the token source was read from disk');
 
-  // In CODE (comments stripped): the 10-24 draft's values must not appear at all.
+  // The superseded values, in one list: the 10-24 draft's four, plus the two
+  // VC73 replaced (legacy anchor #3A4E85, legacy teal #2A9D8F).
+  const SUPERSEDED = ['#1A1D24', '#4E5562', '#DDD8CE', '#8A909D', '#3A4E85', '#2A9D8F'];
+
+  // In CODE (comments stripped): a superseded value must not appear at all.
   const code = maskComments(source).toUpperCase();
-  for (const old of ['#1A1D24', '#4E5562', '#DDD8CE', '#8A909D']) {
+  for (const old of SUPERSEDED) {
     assert(
       code.indexOf(old) === -1,
-      `the superseded draft value ${old} is not a token in src/theme/tokens.ts`,
+      `the superseded value ${old} is not a token in src/theme/tokens.ts`,
     );
   }
 
-  // In VALUES: no exported colour is a draft value, whatever the comments say.
+  // In VALUES: no exported colour is a superseded value, whatever the comments say.
   const exported = Object.keys(colors).map(
     (group) => (colors as Record<string, Record<string, string>>)[group],
   );
   const allValues = exported.reduce<string[]>((acc, group) => acc.concat(Object.values(group)), []);
-  for (const old of ['#1A1D24', '#4E5562', '#DDD8CE', '#8A909D']) {
-    assert(allValues.indexOf(old) === -1, `no exported colour is the superseded draft value ${old}`);
+  for (const old of SUPERSEDED) {
+    assert(allValues.indexOf(old) === -1, `no exported colour is the superseded value ${old}`);
   }
 
   // And the spec's values are all really in the file, not just in the import graph.
-  for (const hex of ['#1A1E29', '#4E576B', '#D9D4C7', '#6F7A92', '#3A4E85']) {
+  for (const hex of ['#1A1E29', '#4E576B', '#D9D4C7', '#6F7A92', '#C2233C', '#0F7A72']) {
     assert(source.toUpperCase().indexOf(hex) !== -1, `the spec value ${hex} is present in src/theme/tokens.ts`);
   }
 }

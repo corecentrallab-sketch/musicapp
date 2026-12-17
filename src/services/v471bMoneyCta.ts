@@ -264,8 +264,17 @@ export function moneyCtaIsHostedOnUnscoredPiecePath(screenSource: string): boole
   if (call.indexOf('onOpen={openInAppPurchase}') < 0) return false;
   if (call.indexOf('title={piece.title}') < 0) return false;
   if (call.indexOf('composer={piece.composer}') < 0) return false;
-  // The page must still explain the state honestly, in the shared words.
-  if (masked.indexOf('NO_HOSTED_SCORE_LINE') < 0) return false;
+  // The page must still explain the state honestly, in shared words. VC73 P2
+  // moved the piece page's line to the partner-store copy (the owner's own
+  // sentence), so either constant satisfies this — what it may never be is
+  // ABSENT: a sale CTA over a page that never says why there is no hosted score
+  // is the dead end this predicate exists to prevent.
+  if (
+    masked.indexOf('NO_HOSTED_SCORE_LINE') < 0 &&
+    masked.indexOf('PARTNER_STORE_LINE') < 0
+  ) {
+    return false;
+  }
   return true;
 }
 
