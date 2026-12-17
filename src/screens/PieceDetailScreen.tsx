@@ -888,7 +888,7 @@ const baseStyles = StyleSheet.create({
     color: colors.text.secondary,
     fontSize: 12,
     lineHeight: 17,
-    marginTop: 4,
+    marginTop: spacing.s4,
   },
   leversBlock: { marginHorizontal: spacing.s4, marginTop: spacing.s4 },
   leverBtn: {

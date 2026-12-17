@@ -91,10 +91,14 @@ export const OfficialEditionsCta: React.FC<OfficialEditionsCtaProps> = ({
             </Text>
           ) : null}
         </TouchableOpacity>
+        {/* THE DISCLOSURE COMES FIRST, directly under the button (v47.1): the
+            gate pins that its previous JSX sibling IS the pressable, so the
+            small print sits attached to the control it qualifies. The format
+            cue follows it, still OUTSIDE the tap target. */}
+        <Text style={styles.moneyCtaDisclosure}>{AFFILIATE_DISCLOSURE}</Text>
         {/* The format/edition cues the brief asks for (digital/printable, sold by
             our partner stores) — OUTSIDE the tap target, like the disclosure. */}
         <Text style={styles.moneyCtaFormats}>{PARTNER_STORE_FORMATS}</Text>
-        <Text style={styles.moneyCtaDisclosure}>{AFFILIATE_DISCLOSURE}</Text>
       </View>
       {/*
         THE SECOND RETAILER DOOR — a quiet text line, not a second accent pill.
