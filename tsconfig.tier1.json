@@ -344,6 +344,8 @@
     "src/services/fullScore.ts",
     "src/services/hostedScore.ts",
     "scripts/fullScore.test.ts",
-    "scripts/vc74P1Rectification.test.ts"
+    "scripts/vc74P1Rectification.test.ts",
+    "src/services/scanPageZoom.ts",
+    "scripts/vc74ScanFullScreenZoom.test.ts"
   ]
 }
