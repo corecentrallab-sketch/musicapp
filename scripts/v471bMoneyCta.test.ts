@@ -214,7 +214,10 @@ function layoutTests(): void {
   const component = readSrc(MONEY_CTA_COMPONENT_FILE);
   assert(component.length > 1500, 'the component source was really read');
   assert(moneyCtaBlockIsFullWidth(component), 'the money block is full width (stretch, column, no flex)');
-  assert(moneyCtaBlockHasNoRowSibling(component), 'the block holds exactly ONE pressable, and the disclosure');
+  assert(
+    moneyCtaBlockHasNoRowSibling(component),
+    'the block holds exactly TWO pressables (the two retailer doors), and the disclosure',
+  );
   assert(
     component.indexOf('{AFFILIATE_DISCLOSURE}') >= 0,
     'the disclosure is RENDERED under the button, from the shared constant',

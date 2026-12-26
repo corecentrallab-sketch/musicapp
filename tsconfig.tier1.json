@@ -343,6 +343,7 @@
     "scripts/retailerHandoff.test.ts",
     "src/services/fullScore.ts",
     "src/services/hostedScore.ts",
-    "scripts/fullScore.test.ts"
+    "scripts/fullScore.test.ts",
+    "scripts/vc74P1Rectification.test.ts"
   ]
 }

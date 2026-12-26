@@ -552,6 +552,13 @@ export interface CatalogPiece {
   pageCount?: number | null;
   /** `pieces.verified_at` — the date a human read this edition, or null. */
   verifiedAt?: string | null;
+  /**
+   * `pieces.instrument` — what the hosted edition is written for ("Guitar",
+   * "Piano"), or null when the row carries none (VC74 P1 #2).
+   */
+  instrument?: string | null;
+  /** `pieces.edition_source` — which edition this is, or null (VC74 P1 #2). */
+  editionSource?: string | null;
   sheetMusicAvailable: boolean;
   sheetMusicUrl: string | null;
   albumArtUrl: string | null;
@@ -649,6 +656,10 @@ export interface DailyChallengePiece {
   difficultyGrade?: number | null;
   /** Catalog number, e.g. BWV 846. */
   catalog?: string | null;
+  /** `pieces.instrument` — what a hosted edition is for, or null (VC74 P1 #2). */
+  instrument?: string | null;
+  /** `pieces.edition_source` — which edition is hosted, or null (VC74 P1 #2). */
+  editionSource?: string | null;
   /** The date this piece was featured for (YYYY-MM-DD). */
   challengeDate?: string;
   /**

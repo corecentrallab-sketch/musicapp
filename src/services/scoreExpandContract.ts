@@ -115,8 +115,8 @@ export const SCORE_EXPAND_SURFACES: readonly ScoreExpandSurface[] = [
     path: 'src/components/ScoreViewer.tsx',
     kind: 'label',
     anchor: 'export const ScoreViewer',
-    needle: 'SCORE_EXPAND_LABEL',
-    why: 'the reader\'s immersive toggle is the full-screen affordance, in the same words',
+    needle: 'IMMERSIVE_ENTER_LABEL',
+    why: 'the reader\'s header/footer toggle carries the shared toggle word (VC74 P1 #3: it hides chrome, it does not re-fit the page)',
   },
   {
     id: 'E10',

@@ -41,6 +41,20 @@ export interface FullScorePiece {
   abc?: string | null;
   /** The score's own words about what it covers (`abcScores.ts` `scope`). */
   scope?: string | null;
+  /**
+   * `pieces.instrument` — what the hosted edition is written for (VC74 P1 #2).
+   * Printed ONLY when the row carries one; a null field prints nothing.
+   */
+  instrument?: string | null;
+  /** `pieces.edition_source` — which edition this is, or null (VC74 P1 #2). */
+  editionSource?: string | null;
+}
+
+/** A trimmed, single-spaced scope value, or null when there is nothing to say. */
+function scopeText(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const text = value.replace(/\s+/g, ' ').trim();
+  return text === '' ? null : text;
 }
 
 export interface FullScorePlan {
@@ -68,11 +82,28 @@ export function hostedScoreUrl(value: unknown): string | null {
   return url;
 }
 
-/** "The complete edition — 4 pages." / "The complete edition." */
-export function hostedScoreLine(pages: number | null | undefined, complete: boolean): string {
+/**
+ * "The complete edition — 4 pages." / "The complete edition."
+ *
+ * VC74 P1 #2: the scope is no longer page count alone. When the row carries an
+ * instrumentation and/or an edition source, the same sentence says so —
+ * "The complete edition — 4 pages, for Guitar · Mutopia 1654." A null field
+ * prints NOTHING (no placeholder, no guess), so an unmeasured row reads exactly
+ * as it did before.
+ */
+export function hostedScoreLine(
+  pages: number | null | undefined,
+  complete: boolean,
+  scope?: { instrument?: string | null; editionSource?: string | null } | null,
+): string {
   const count = typeof pages === 'number' && Number.isFinite(pages) && pages > 0 ? Math.round(pages) : null;
   const body = complete ? 'The complete edition' : 'The edition we host';
-  return count === null ? `${body}.` : `${body} — ${count} ${count === 1 ? 'page' : 'pages'}.`;
+  const instrument = scopeText(scope?.instrument);
+  const edition = scopeText(scope?.editionSource);
+  const pagesPart = count === null ? '' : ` — ${count} ${count === 1 ? 'page' : 'pages'}`;
+  const forPart = instrument === null ? '' : `, for ${instrument}`;
+  const editionPart = edition === null ? '' : ` · ${edition}`;
+  return `${body}${pagesPart}${forPart}${editionPart}.`;
 }
 
 /** "Bundled melody excerpt — 16 bars. Not the whole piece." */
@@ -97,7 +128,10 @@ export function fullScorePlan(piece: FullScorePiece | null | undefined): FullSco
       bars: 0,
       // The claim comes from the verified-complete gate, never from the URL.
       headline: complete ? scoreHeadline({ is_complete: true }) : HOSTED_SCORE_HEADLINE,
-      line: hostedScoreLine(piece?.pageCount, complete),
+      line: hostedScoreLine(piece?.pageCount, complete, {
+        instrument: piece?.instrument,
+        editionSource: piece?.editionSource,
+      }),
     };
   }
 

@@ -17,19 +17,23 @@ import React from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useThemedStyles } from '../services/themeStore';
-import { SCORE_EXPAND_LABEL } from '../services/scoreExpand';
+import { SCORE_EXPAND_MODAL_LABEL } from '../services/scoreExpand';
 
 export interface ExpandScoreButtonProps {
   /** Open the surface's full-screen score window. */
   onPress: () => void;
-  /** Defaults to the shared label; the read-only take editor passes its own. */
+  /**
+   * Defaults to the full-screen modal's word; the read-only take editor passes
+   * its own variant, and the PDF reader passes the header/footer toggle's word
+   * (its button is a toggle, not a modal — VC74 P1 #3).
+   */
   label?: string;
   testID?: string;
 }
 
 export const ExpandScoreButton: React.FC<ExpandScoreButtonProps> = ({
   onPress,
-  label = SCORE_EXPAND_LABEL,
+  label = SCORE_EXPAND_MODAL_LABEL,
   testID,
 }) => {
   const { styles, theme } = useThemedStyles(baseStyles);

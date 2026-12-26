@@ -31,8 +31,26 @@
 
 import { ABC_READER_MAX_HEIGHT, ABC_SCORE_MIN_HEIGHT } from './scoreHeight';
 
-/** The one word every notation surface uses for this affordance. */
-export const SCORE_EXPAND_LABEL = 'Full screen';
+/**
+ * THE SHARED WORD for the reader's header/footer toggle (VC74 P1 #3).
+ *
+ * The control that carries it does NOT re-fit the page: the page is already
+ * contain-fit (`containScale`), and the tap only hides the header, the score
+ * player and the bottom bar. Calling it "Full screen" claimed a fit change that
+ * never happened (owner device pass vc73: the full-page icon "toggles
+ * header/footer, not full-page fit"). It is the same control in the same words
+ * on the score reader and the PDF reader, so it stays ONE constant —
+ * `sheetViewerFit.IMMERSIVE_ENTER_LABEL` is this value.
+ */
+export const SCORE_EXPAND_LABEL = 'Hide header & footer';
+
+/**
+ * THE MODAL EXPANDER'S WORD — the affordance that really does re-render the
+ * score in a full-screen window (every `ExpandScoreButton` surface EXCEPT the
+ * PDF reader, whose button is the header/footer toggle). Kept apart from
+ * SCORE_EXPAND_LABEL so neither control claims what the other one does.
+ */
+export const SCORE_EXPAND_MODAL_LABEL = 'Full screen';
 
 /**
  * The take-correction editor's variant: the expanded staff is READ-ONLY (editing

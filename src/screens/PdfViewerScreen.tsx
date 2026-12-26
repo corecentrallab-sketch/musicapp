@@ -26,6 +26,10 @@ import { AutoScrollControl } from '../components/AutoScrollControl';
 // the same native page keeps its place, and only the chrome around it goes.
 import { ExpandScoreButton } from '../components/ExpandScoreButton';
 import { SCORE_EXPAND_CLOSE_LABEL } from '../services/scoreExpand';
+// VC74 P1 #3: this button hides the header and the bottom bar — it is a
+// header/footer toggle, not a fit change — so it carries the toggle's word
+// rather than the full-screen modal expander's.
+import { IMMERSIVE_ENTER_LABEL } from '../services/sheetViewerFit';
 // ── R15: THE ONE ERROR SURFACE ────────────────────────────────────────────────
 // The Library's own PDF reader had a bare centred line ("This PDF could not be
 // opened.") plus an Alert. Both are gone: a score that will not open is a
@@ -377,7 +381,11 @@ export const PdfViewerScreen: React.FC<Props> = ({ route, navigation }) => {
           floating over the page so it is reachable on a long document. */}
       {!immersive ? (
         <View style={styles.expandDock}>
-          <ExpandScoreButton onPress={() => setImmersive(true)} testID="pdf-expand" />
+          <ExpandScoreButton
+            onPress={() => setImmersive(true)}
+            label={IMMERSIVE_ENTER_LABEL}
+            testID="pdf-expand"
+          />
         </View>
       ) : (
         <View style={styles.expandDock}>
