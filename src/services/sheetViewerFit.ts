@@ -67,12 +67,17 @@ export type AutoTurnStatus = 'idle' | 'running' | 'paused';
 
 /** Accessibility / UI copy for immersive mode.
  *
- *  v43 slice 3 (items E9/E10): the ENTER label is no longer a literal here — it
- *  is the app's one "read this bigger" word, owned by services/scoreExpand, so
- *  the reader's immersive toggle and the expander on every notation surface can
- *  never drift into two different names for the same control. */
+ *  v43 slice 3 (items E9/E10): the ENTER label is not a literal here — it is the
+ *  shared word owned by services/scoreExpand, so the reader's toggle and the PDF
+ *  reader's toggle can never drift into two names for the same control.
+ *
+ *  VC74 P1 #3 (owner device pass vc73): that word now says what the control
+ *  actually does. The page is already contain-fit, so the tap hides the header,
+ *  the score player and the bottom bar — it is a header/footer toggle, not a fit
+ *  change. "Full screen" / "Exit full screen" claimed a re-fit that never
+ *  happened. */
 export const IMMERSIVE_ENTER_LABEL = SCORE_EXPAND_LABEL;
-export const IMMERSIVE_EXIT_LABEL = 'Exit full screen';
+export const IMMERSIVE_EXIT_LABEL = 'Show header & footer';
 export const AUTO_TURN_TOGGLE_LABEL = 'Auto page-turn controls';
 
 export interface SheetFitInput {

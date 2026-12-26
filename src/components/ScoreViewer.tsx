@@ -51,15 +51,15 @@ import { usePageTurnSpeed } from '../hooks/usePageTurnSpeed';
 import { buildSheetViewerHtml, sheetThemeScript } from '../services/sheetViewerHtml';
 import {
   AUTO_TURN_TOGGLE_LABEL,
+  IMMERSIVE_ENTER_LABEL,
   IMMERSIVE_EXIT_LABEL,
   autoTurnChipLabel,
   autoTurnEndedAtLastPage,
 } from '../services/sheetViewerFit';
-// THE ONE WORD FOR "READ THIS BIGGER" (v43 slice 3, items E9/E10). The reader's
-// immersive toggle was already the app's full-screen sheet affordance; naming it
-// with the label every other notation surface uses means the same control is
-// called the same thing on the score card, the take, the PDF and the scan.
-import { SCORE_EXPAND_LABEL } from '../services/scoreExpand';
+// THE TOGGLE'S WORD (VC74 P1 #3). This button hides the header, the score player
+// and the bottom bar — the page is already contain-fit, so nothing is re-fitted.
+// It is named by the shared header/footer-toggle constant, and its exit twin is
+// IMMERSIVE_EXIT_LABEL ("Show header & footer").
 // THE SCORE READER'S OWN ORIENTATION LOCK (owner device pass, A2/A3). App.tsx pins
 // every handset to PORTRAIT_UP at startup and never releases it, so a reader that
 // takes no lock of its own can never rotate — turning the phone changes nothing.
@@ -418,7 +418,7 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
               style={styles.headerButton}
               onPress={() => setImmersive(true)}
               accessibilityRole="button"
-              accessibilityLabel={SCORE_EXPAND_LABEL}
+              accessibilityLabel={IMMERSIVE_ENTER_LABEL}
             >
               <Ionicons name="expand-outline" size={22} color={theme.text} />
             </TouchableOpacity>

@@ -34,6 +34,7 @@ import {
   SCORE_EXPAND_DOT,
   SCORE_EXPAND_HEADER_HEIGHT,
   SCORE_EXPAND_LABEL,
+  SCORE_EXPAND_MODAL_LABEL,
   SCORE_EXPAND_READONLY_LABEL,
   canExpandScore,
   fullScreenScoreBox,
@@ -178,13 +179,18 @@ function main(): void {
 
   // ── 4. THE ONE WORD ──────────────────────────────────────────────────────
   console.log('\nthe shared copy');
-  assertEq(SCORE_EXPAND_LABEL, 'Full screen', 'the affordance reads "Full screen"');
+  // VC74 P1 #3: the reader/PDF toggle hides the header & footer (it does not
+  // re-fit the page), so the shared toggle word says THAT; the full-screen
+  // MODAL expander keeps its own word.
+  assertEq(SCORE_EXPAND_MODAL_LABEL, 'Full screen', 'the modal expander still reads "Full screen"');
+  assertEq(SCORE_EXPAND_LABEL, 'Hide header & footer', 'the toggle reads what it does: hide header & footer');
+  assert(String(SCORE_EXPAND_LABEL) !== String(SCORE_EXPAND_MODAL_LABEL), 'the toggle and the modal expander do not share one claim');
   assertEq(
     IMMERSIVE_ENTER_LABEL,
     SCORE_EXPAND_LABEL,
     'the reader\'s immersive toggle is the SAME word (one affordance, one name)',
   );
-  assertEq(SCORE_EXPAND_READONLY_LABEL.indexOf(SCORE_EXPAND_LABEL), 0, 'the take editor\'s variant starts from the shared word');
+  assertEq(SCORE_EXPAND_READONLY_LABEL.indexOf(SCORE_EXPAND_MODAL_LABEL), 0, 'the take editor\'s variant starts from the modal word');
   assert(SCORE_EXPAND_CLOSE_LABEL.length > 0, 'the close control is announced');
 
   // ── 5. THE WIRING, ON THE REAL FILES ─────────────────────────────────────

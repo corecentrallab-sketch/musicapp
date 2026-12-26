@@ -115,6 +115,13 @@ export function parseCatalogPiece(raw: unknown): CatalogPiece | null {
       : null;
   const verifiedAt =
     clean(typeof r.verified_at === 'string' ? r.verified_at : undefined) ?? null;
+  // THE EDITION'S OWN SCOPE (VC74 P1 #2): what it is for and which edition it is.
+  // Both are served by /api/pieces and both stay null when the row carries none —
+  // the scope line then prints nothing rather than inventing a value.
+  const instrument =
+    clean(typeof r.instrument === 'string' ? r.instrument : undefined) ?? null;
+  const editionSource =
+    clean(typeof r.edition_source === 'string' ? r.edition_source : undefined) ?? null;
 
   return {
     id,
@@ -133,6 +140,8 @@ export function parseCatalogPiece(raw: unknown): CatalogPiece | null {
     isComplete,
     pageCount,
     verifiedAt,
+    instrument,
+    editionSource,
     sheetMusicAvailable: available,
     // The ONLY way a sheet URL survives parsing: the catalog says this piece has
     // a curated score. A URL on a `sheet_music_available: false` row (or a
@@ -281,6 +290,10 @@ export function catalogPieceToDetail(piece: CatalogPiece): DailyChallengePiece {
     isPublicDomain: piece.isPublicDomain,
     sheetMusicAvailable: piece.sheetMusicAvailable,
     catalog: piece.catalog,
+    // VC74 P1 #2: the edition's own scope travels to the piece page with the row,
+    // so the scope line can name what the score is for and which edition it is.
+    instrument: piece.instrument ?? null,
+    editionSource: piece.editionSource ?? null,
     // The row's own second retailer door (audit F2) travels with the payload, so
     // the piece page can render it under the primary CTA without asking again.
     affiliateFallbackUrl: piece.affiliateFallbackUrl ?? null,

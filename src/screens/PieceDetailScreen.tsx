@@ -223,6 +223,15 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
       (piece as unknown as { is_complete?: boolean | null }).is_complete ?? null,
     pageCount:
       (piece as unknown as { page_count?: number | null }).page_count ?? null,
+    // THE EDITION'S OWN SCOPE (VC74 P1 #2): the row's instrumentation and its
+    // edition source, whichever spelling the payload arrived in. Null stays null,
+    // and the scope line then prints the page count alone — nothing invented.
+    instrument:
+      (piece as unknown as { instrument?: string | null }).instrument ?? null,
+    editionSource:
+      (piece as unknown as { editionSource?: string | null }).editionSource ??
+      (piece as unknown as { edition_source?: string | null }).edition_source ??
+      null,
   });
   /**
    * THE PAGE'S ONE PRIMARY PILL, IN WORDS (VC73 P1). Derived from the same plan
