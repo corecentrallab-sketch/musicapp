@@ -5,6 +5,8 @@ import {
   ActivityIndicator,
   FlatList,
   Image,
+  PanResponder,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -25,6 +27,14 @@ import { FindPieceScreen } from './FindPieceScreen';
 // is made by any of it.
 import { FullScreenScore } from '../components/FullScreenScore';
 import { ExpandScoreButton } from '../components/ExpandScoreButton';
+import {
+  SCAN_PAGE_ZOOM_IN_LABEL,
+  SCAN_PAGE_ZOOM_OUT_LABEL,
+  pinchScanZoom,
+  scanPageFrame,
+  tapScanZoom,
+  touchDistance,
+} from '../services/scanPageZoom';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ScannedViewer'>;
 
@@ -61,6 +71,134 @@ export const SCANNED_NO_AUTOSCROLL_LINE =
  * document the app lays out itself, and the page-turn presets were built for it —
  * this is a per-surface decision, not the feature's removal.
  */
+/**
+ * ── THE FULL-SCREEN PAGE, AND THE TAP/PINCH THAT ENLARGES IT (vc74) ──────────
+ * THE OWNER'S REPORT: *"the page image is bounded by a large white header and
+ * footer top and bottom, so the music is not full screen, and tapping the page
+ * does not enlarge the image."*
+ *
+ * Two things were wrong with the full-screen scan and both are fixed here:
+ *
+ *   • IT WAS CONTAIN-FITTED IN A WHITE BOX. The page painted the surface white
+ *     and letterboxed the photo inside it, so a portrait photo on a tall phone
+ *     showed a white band above and below the music. Now the page is WIDTH-FIRST
+ *     (`scanPageFrame`): as wide as the window at zoom 1, its height from its own
+ *     aspect ratio, and anything it does not cover is the window's dark backdrop
+ *     — never a white slab. A page taller than the screen scrolls.
+ *   • NOTHING COULD ENLARGE IT. A tap toggles fit ↔ 2× (`tapScanZoom`) and a
+ *     two-finger pinch scales with the fingers' spread (`pinchScanZoom`, clamped
+ *     to the ceiling). The app ships no gesture library, so the pinch is a
+ *     `PanResponder` that claims the touch ONLY when two fingers are down.
+ *
+ * The enlargement is the SAME image at a bigger frame — the page is a photo the
+ * app cannot read, so there is no re-render, no fake sharpening and no claim.
+ */
+interface ScanZoomPageProps {
+  uri: string;
+  /** The window the page is shown in (the full-bleed modal body). */
+  width: number;
+  height: number;
+  /** The current enlargement; the screen owns it so paging can step aside. */
+  zoom: number;
+  onZoom: (zoom: number) => void;
+  testID?: string;
+}
+
+const ScanZoomPage: React.FC<ScanZoomPageProps> = ({ uri, width, height, zoom, onZoom, testID }) => {
+  // The photo's own size, once the platform has measured it (null = not yet / unreadable).
+  const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
+  // Refs so the PanResponder created ONCE always reads the live zoom and the live callback.
+  const liveZoom = useRef(zoom);
+  liveZoom.current = zoom;
+  const liveOnZoom = useRef(onZoom);
+  liveOnZoom.current = onZoom;
+  const pinchStart = useRef({ distance: 0, zoom: 1 });
+
+  useEffect(() => {
+    let cancelled = false;
+    setNatural(null);
+    Image.getSize(
+      uri,
+      (w, h) => {
+        if (!cancelled) setNatural({ width: w, height: h });
+      },
+      () => {
+        if (!cancelled) setNatural(null);
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [uri]);
+
+  const panResponder = useRef(
+    PanResponder.create({
+      // Claim the touch ONLY when a second finger lands: one finger stays the
+      // ScrollView's (pan) and the pager's (turn the page), and a tap stays a tap.
+      onStartShouldSetPanResponderCapture: (e) => e.nativeEvent.touches.length >= 2,
+      onMoveShouldSetPanResponderCapture: (e) => e.nativeEvent.touches.length >= 2,
+      onPanResponderGrant: (e) => {
+        pinchStart.current = {
+          distance: touchDistance(e.nativeEvent.touches),
+          zoom: liveZoom.current,
+        };
+      },
+      onPanResponderMove: (e) => {
+        const touches = e.nativeEvent.touches;
+        if (touches.length < 2) return;
+        liveOnZoom.current(
+          pinchScanZoom(
+            pinchStart.current.zoom,
+            pinchStart.current.distance,
+            touchDistance(touches),
+          ),
+        );
+      },
+      onPanResponderTerminationRequest: () => false,
+    }),
+  ).current;
+
+  const frame = scanPageFrame({
+    containerWidth: width,
+    containerHeight: height,
+    imageWidth: natural?.width,
+    imageHeight: natural?.height,
+    zoom,
+  });
+
+  const handleTap = () => liveOnZoom.current(tapScanZoom(liveZoom.current));
+
+  return (
+    <View style={[baseStyles.zoomViewport, { width, height }]} {...panResponder.panHandlers}>
+      <ScrollView
+        contentContainerStyle={baseStyles.zoomContent}
+        showsHorizontalScrollIndicator={false}
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+      >
+        {/* The tap target covers the whole viewport even when the page is shorter
+            than the screen, so a tap anywhere on the page enlarges it. */}
+        <Pressable
+          style={[
+            baseStyles.zoomTapTarget,
+            { width: Math.max(frame.width, width), height: Math.max(frame.height, height) },
+          ]}
+          onPress={handleTap}
+          accessibilityRole="button"
+          accessibilityLabel={zoom > 1 ? SCAN_PAGE_ZOOM_OUT_LABEL : SCAN_PAGE_ZOOM_IN_LABEL}
+          testID={testID}
+        >
+          <Image
+            source={{ uri }}
+            style={{ width: frame.width, height: frame.height }}
+            resizeMode="contain"
+          />
+        </Pressable>
+      </ScrollView>
+    </View>
+  );
+};
+
 export const ScannedViewerScreen: React.FC<Props> = ({ route, navigation }) => {
   const { styles, theme } = useThemedStyles(baseStyles);
   const { itemId } = route.params;
@@ -84,6 +222,9 @@ export const ScannedViewerScreen: React.FC<Props> = ({ route, navigation }) => {
   // The full-screen scan (v43 slice 3, item E12). It opens ON the page the user is
   // looking at, so expanding never loses their place.
   const [expandOpen, setExpandOpen] = useState(false);
+  // vc74: how far the full-screen page is enlarged (1 = the width-first fit). The
+  // screen owns it so an enlarged page can step the pager aside while it pans.
+  const [zoom, setZoom] = useState(1);
 
   const pages = item?.pageUris ?? [];
   const listRef = useRef<FlatList<string>>(null);
@@ -170,20 +311,29 @@ export const ScannedViewerScreen: React.FC<Props> = ({ route, navigation }) => {
         </View>
       </View>
 
-      {/* THE FULL-SCREEN SCAN (v43 slice 3, item E12). The SAME page images, in
-          the app's one full-screen window, contain-fit and paged — opened at the
-          page the user is already reading. */}
+      {/* THE FULL-SCREEN SCAN (v43 slice 3, item E12; vc74 full bleed). The SAME
+          page images, in the app's one full-screen window — opened at the page
+          the user is already reading. vc74: the window is FULL BLEED (no header
+          bar above the music; the 44pt close floats over the page), each page is
+          width-first on the window's dark backdrop, and a tap or a pinch
+          enlarges it. While enlarged the pager steps aside (`scrollEnabled`) so
+          the drag pans the page instead of turning it. */}
       <FullScreenScore
         visible={expandOpen}
-        onClose={() => setExpandOpen(false)}
+        onClose={() => {
+          setZoom(1);
+          setExpandOpen(false);
+        }}
         title={item?.title ?? 'Scanned score'}
         subtitle={`Page ${page} of ${pages.length}`}
+        immersive
       >
         <FlatList
           data={pages}
           keyExtractor={(uri, index) => `full-${index}-${uri}`}
           horizontal
           pagingEnabled
+          scrollEnabled={zoom <= 1}
           showsHorizontalScrollIndicator={false}
           initialScrollIndex={Math.min(page, pages.length) - 1}
           getItemLayout={(_, index) => ({
@@ -191,9 +341,18 @@ export const ScannedViewerScreen: React.FC<Props> = ({ route, navigation }) => {
             offset: width * index,
             index,
           })}
-          renderItem={({ item: uri }) => (
-            <View style={[styles.fullPage, { width }]}>
-              <Image source={{ uri }} style={styles.pageImage} resizeMode="contain" />
+          extraData={zoom}
+          onMomentumScrollEnd={() => setZoom(1)}
+          renderItem={({ item: uri, index }) => (
+            <View style={[styles.fullPage, { width, height }]}>
+              <ScanZoomPage
+                uri={uri}
+                width={width}
+                height={height}
+                zoom={zoom}
+                onZoom={setZoom}
+                testID={`scan-full-page-${index + 1}`}
+              />
             </View>
           )}
         />
@@ -258,12 +417,29 @@ const baseStyles = StyleSheet.create({
     top: spacing.s12,
     right: spacing.s12,
   },
-  /** One page inside the full-screen window (v43 slice 3, item E12). */
+  /**
+   * One page inside the full-screen window (v43 slice 3, item E12; vc74).
+   * NO BACKGROUND: this view used to paint `colors.bg.surface`, which is what
+   * put a white band above and below the photo ("a large white header and
+   * footer", owner device pass). With nothing painted here the window's own dark
+   * backdrop shows wherever the page does not reach.
+   */
   fullPage: {
-    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.bg.surface,
+  },
+  /** vc74: the page's own box inside the full-screen window. */
+  zoomViewport: {
+    flex: 1,
+  },
+  /** vc74: the scroll content — grows to the viewport so a fitted page sits centred. */
+  zoomContent: {
+    flexGrow: 1,
+  },
+  /** vc74: the tap target — the whole viewport, so a tap anywhere enlarges the page. */
+  zoomTapTarget: {
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   page: {
     flex: 1,

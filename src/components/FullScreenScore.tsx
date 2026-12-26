@@ -76,6 +76,19 @@ export interface FullScreenScoreProps {
   title?: string | null;
   /** The derived second line ("Transposed · Am → Bm"), or null for no chip. */
   subtitle?: string | null;
+  /**
+   * ── FULL BLEED (vc74, owner device pass) ──────────────────────────────────
+   * For a surface whose content IS the page — a scanned score photo — the
+   * window hands the WHOLE screen to it: no header bar above the music, no
+   * safe-area bands. The close control does not go away with the header: it
+   * floats over the content at the top-right, still 44×44 dp, still the same
+   * `SCORE_EXPAND_CLOSE_LABEL`, still the same testID, so it stays reachable
+   * over a white page and a dark one alike.
+   *
+   * The notation surfaces leave this false: their header carries the work's
+   * name and the transposition chip, which are part of reading them.
+   */
+  immersive?: boolean;
   /** THE SURFACE'S OWN RENDERER ELEMENT — handed in, never rebuilt here. */
   children?: React.ReactNode;
 }
@@ -85,6 +98,7 @@ export const FullScreenScore: React.FC<FullScreenScoreProps> = ({
   onClose,
   title,
   subtitle,
+  immersive = false,
   children,
 }) => {
   const { styles, theme } = useThemedStyles(baseStyles);
@@ -190,41 +204,53 @@ export const FullScreenScore: React.FC<FullScreenScoreProps> = ({
          rotated phone got a window drawn for the old one. */
       supportedOrientations={['portrait', 'landscape']}
     >
-      <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <View
-          style={[
-            styles.header,
-            { minHeight: chrome.headerHeight },
-            chrome.landscape && styles.headerLandscape,
-          ]}
-        >
-          <View style={styles.headerText}>
-            {/* ── D37: NO CLIPPED HEADER TEXT ─────────────────────────────────
-                Both of these were pinned to ONE line. A work's name plus the
-                "Transposed · Am → Bm" chip is more than one line on a phone in
-                landscape, so the title was ellipsised and the chip cut off —
-                text the user cannot read is text the window lost. They wrap
-                now, and the header grows to fit them. */}
-            <Text style={styles.title} numberOfLines={2}>
-              {title ?? 'Score'}
-            </Text>
-            {subtitle ? (
-              <View style={styles.chip}>
-                <Text style={styles.chipText}>{subtitle}</Text>
-              </View>
-            ) : null}
-          </View>
-          <Pressable
-            style={({ pressed }) => [styles.closeButton, pressed && styles.closeButtonPressed]}
-            onPress={onClose}
-            accessibilityRole="button"
-            accessibilityLabel={SCORE_EXPAND_CLOSE_LABEL}
-            testID="full-screen-score-close"
-            hitSlop={8}
+      <View
+        style={[
+          styles.root,
+          immersive
+            ? styles.rootImmersive
+            : { paddingTop: insets.top, paddingBottom: insets.bottom },
+        ]}
+      >
+        {/* vc74: a full-bleed window spends NO height on a header bar — the page
+            is the screen. The close control moves over the content (below)
+            instead of being deleted with the bar. */}
+        {immersive ? null : (
+          <View
+            style={[
+              styles.header,
+              { minHeight: chrome.headerHeight },
+              chrome.landscape && styles.headerLandscape,
+            ]}
           >
-            <Ionicons name="close" size={22} color={theme.text} />
-          </Pressable>
-        </View>
+            <View style={styles.headerText}>
+              {/* ── D37: NO CLIPPED HEADER TEXT ─────────────────────────────────
+                  Both of these were pinned to ONE line. A work's name plus the
+                  "Transposed · Am → Bm" chip is more than one line on a phone in
+                  landscape, so the title was ellipsised and the chip cut off —
+                  text the user cannot read is text the window lost. They wrap
+                  now, and the header grows to fit them. */}
+              <Text style={styles.title} numberOfLines={2}>
+                {title ?? 'Score'}
+              </Text>
+              {subtitle ? (
+                <View style={styles.chip}>
+                  <Text style={styles.chipText}>{subtitle}</Text>
+                </View>
+              ) : null}
+            </View>
+            <Pressable
+              style={({ pressed }) => [styles.closeButton, pressed && styles.closeButtonPressed]}
+              onPress={onClose}
+              accessibilityRole="button"
+              accessibilityLabel={SCORE_EXPAND_CLOSE_LABEL}
+              testID="full-screen-score-close"
+              hitSlop={8}
+            >
+              <Ionicons name="close" size={22} color={theme.text} />
+            </Pressable>
+          </View>
+        )}
         {/* THE BODY IS THE SCORE'S OWN BOX: flex 1, so the renderer the surface
             handed in lays out in the whole remaining rectangle. It is also where
             the window says WHO it is: the element handed in was built for a card
@@ -245,6 +271,26 @@ export const FullScreenScore: React.FC<FullScreenScoreProps> = ({
             )}
           </View>
         </ScoreWindowContext.Provider>
+        {/* vc74: THE CLOSE CONTROL, FULL BLEED. 44×44 dp over the page, under the
+            status bar's inset, on its own dark disc so a white scanned page
+            cannot hide it. Same label, same testID, same 44dp floor. */}
+        {immersive ? (
+          <Pressable
+            style={({ pressed }) => [
+              styles.closeButton,
+              styles.floatingClose,
+              { top: insets.top + 8 },
+              pressed && styles.closeButtonPressed,
+            ]}
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel={SCORE_EXPAND_CLOSE_LABEL}
+            testID="full-screen-score-close"
+            hitSlop={8}
+          >
+            <Ionicons name="close" size={22} color="#ffffff" />
+          </Pressable>
+        ) : null}
       </View>
     </Modal>
   );
@@ -252,6 +298,25 @@ export const FullScreenScore: React.FC<FullScreenScoreProps> = ({
 
 const baseStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#12122b' },
+  /** vc74: full bleed — no safe-area padding, the page runs under the bars. */
+  rootImmersive: { paddingTop: 0, paddingBottom: 0 },
+  /**
+   * vc74: the close control over a full-bleed page. Absolute, top-right, under
+   * the status-bar inset (set inline from `insets.top`), 44×44 dp with its own
+   * dark disc and hairline so it reads on a white page and a dark one.
+   */
+  floatingClose: {
+    position: 'absolute',
+    right: 12,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(18, 18, 43, 0.78)',
+    borderWidth: 1,
+    borderColor: '#0f3460',
+    zIndex: 2,
+    elevation: 4,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
