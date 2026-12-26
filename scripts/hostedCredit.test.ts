@@ -292,12 +292,21 @@ function screenTests(): void {
   assert(piece.indexOf('scorePlan.headline} — {scorePlan.line}') < 0, 'MUTATION: the old headline — line concatenation is gone from the piece screen');
   assert(piece.indexOf('scorePlan.credit') >= 0, 'PieceDetailScreen renders the CC BY credit');
   assert(piece.indexOf('licence:') >= 0, 'PieceDetailScreen feeds the licence into the plan');
+  // vc74 (lead probe, 2026-12-26): the reference check above was satisfied by
+  // `credit={scorePlan.credit}` even after the rendered Text line was deleted.
+  // Pin the rendered element itself.
+  const PIECE_CREDIT_RENDER = '<Text style={styles.creditLine}>{scorePlan.credit}</Text>';
+  assert(piece.indexOf(PIECE_CREDIT_RENDER) >= 0, 'PieceDetailScreen renders the credit in a Text line (not only a reference)');
 
   const editor = maskComments(readSrc(EDITOR_SCREEN));
   assert(editor.indexOf('{hostedPlan.sentence}') >= 0, 'NotationEditorScreen prints the deduped sentence');
   assert(editor.indexOf('hostedPlan.headline} — {hostedPlan.line}') < 0, 'MUTATION: the old concatenation is gone from the editor');
   assert(editor.indexOf('hostedPlan.credit') >= 0, 'NotationEditorScreen renders the CC BY credit');
   assert(editor.indexOf('hostedLicence') >= 0, 'the editor hands the licence to the reader');
+  assert(
+    editor.indexOf('<Text style={styles.scoreLengthLine}>{hostedPlan.credit}</Text>') >= 0,
+    'NotationEditorScreen renders the credit in a Text line (not only a reference)',
+  );
 
   const reader = maskComments(readSrc(READER_SCREEN));
   assert(reader.indexOf('openedHostedLicence') >= 0, 'the reader reads the hosted licence param');
@@ -307,10 +316,28 @@ function screenTests(): void {
   assert(viewer.indexOf('credit?: string | null;') >= 0, 'ScoreViewer takes an optional credit');
   assert(viewer.indexOf('{credit}') >= 0, 'ScoreViewer renders the credit text');
   assert(viewer.indexOf('styles.headerCredit') >= 0, 'the credit has its own quiet style');
+  assert(
+    /<Text style=\{styles\.headerCredit\}[^>]*>\s*\{credit\}\s*<\/Text>/.test(viewer),
+    'ScoreViewer renders {credit} inside its headerCredit Text (not only somewhere in the file)',
+  );
 
-  // MUTATION at source level: drop the credit from the piece screen → the scan fails.
-  const noCredit = piece.replace('scorePlan.credit', 'scorePlan.creditRemoved');
+  // MUTATION at source level: delete the rendered credit Text from the piece
+  // screen. The old reference-only scan still passes (the prop reference
+  // `credit={scorePlan.credit}` remains) — the rendered-element assertion fails.
+  const noCreditRender = piece.split(PIECE_CREDIT_RENDER).join('');
+  assert(noCreditRender !== piece, 'probe: the rendered credit line really was in the piece screen copy');
+  assert(
+    noCreditRender.indexOf(PIECE_CREDIT_RENDER) < 0,
+    'MUTATION: deleting the rendered credit line fails the rendered-element assertion',
+  );
+  assert(
+    noCreditRender.indexOf('scorePlan.credit') >= 0,
+    'probe: the reference-only scan would still have passed — that is the hole this closes',
+  );
+
+  const noCredit = piece.split('scorePlan.credit').join('scorePlanXremoved');
   assert(noCredit.indexOf('scorePlan.credit') < 0, 'MUTATION: the credit reference was removed from the piece screen copy');
+  assert(noCredit !== piece, 'probe: the credit reference really was in the piece screen copy');
 }
 
 function main(): void {
