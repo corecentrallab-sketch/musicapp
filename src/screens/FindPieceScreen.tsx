@@ -48,7 +48,7 @@
  */
 import { useThemedStyles } from '../services/themeStore';
 import { colors, radius, spacing } from '../theme/tokens';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -59,7 +59,18 @@ import {
   ActivityIndicator,
   Keyboard,
 } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { fetchPieceById, searchPieces } from '../services/api';
+import { PUBLIC_DOMAIN_ABC_SCORES } from '../data/abcScores';
+import { MelodyExcerptRow } from '../components/MelodyExcerptRow';
+import {
+  MELODY_EXCERPT_SECTION_HINT,
+  matchingMelodyExcerpts,
+  melodyExcerptResultsHeader,
+  melodyExcerptRows,
+  type MelodyExcerpt,
+} from '../services/melodyExcerpts';
 import {
   CATALOG_SEARCH_DEBOUNCE_MS,
   NO_MATCH_MESSAGE,
@@ -140,7 +151,7 @@ import {
   initialOcrPrefillState,
   ocrPrefillNote,
 } from '../services/ocrPrefill';
-import type { CatalogPiece, DailyChallengePiece } from '../types';
+import type { CatalogPiece, DailyChallengePiece, RootStackParamList } from '../types';
 
 type Status = 'prefill' | 'loading' | 'ready' | 'empty' | 'error';
 
@@ -306,6 +317,37 @@ export const FindPieceScreen: React.FC<FindPieceScreenProps> = ({
   // OFF: frontDoorBands.guitarContentAvailable is false until a screen surfaces
   // the audited PD guitar batch — an absent facet beats a "coming soon" chip).
   const facets = bandFacets(FRONT_DOOR_FACET_FLAGS);
+
+  // ─── Bundled melody excerpts (vc74 P1 #4) ────────────────────
+  //
+  // The eight ABC melodies built into the app (src/data/abcScores.ts) are NOT
+  // catalogue rows — the live catalogue holds none of "Twinkle", "Greensleeves",
+  // "Jingle Bells", "Happy Birthday" or "Anvil Chorus", so a search for them
+  // answered "No pieces match" while the excerpt sat in the app unfound. They
+  // are matched here from the user's own words (title or composer, accents
+  // folded) and drawn with the shared MelodyExcerptRow — every row labelled
+  // "Bundled melody excerpt — N bars. Not the whole piece.", never the
+  // catalogue's "Sheet music" badge. A tap opens the bundled score in the
+  // notation editor by its own id. On an empty query (the browse state) all
+  // eight are listed, so they are discoverable without knowing a title.
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const trimmedQuery = query.trim();
+  const melodyExcerpts = useMemo(
+    () =>
+      prefillPending
+        ? []
+        : trimmedQuery.length === 0
+          ? melodyExcerptRows(PUBLIC_DOMAIN_ABC_SCORES)
+          : matchingMelodyExcerpts(PUBLIC_DOMAIN_ABC_SCORES, trimmedQuery),
+    [prefillPending, trimmedQuery]
+  );
+
+  const handleOpenMelodyExcerpt = useCallback(
+    (excerpt: MelodyExcerpt) => {
+      navigation.navigate('NotationEditor', { sourcePieceId: excerpt.id });
+    },
+    [navigation]
+  );
 
   // Debounced catalog search: one request per settled query.
   useEffect(() => {
@@ -1008,7 +1050,7 @@ export const FindPieceScreen: React.FC<FindPieceScreenProps> = ({
           </View>
         ) : null}
 
-        {status === 'empty' ? (
+        {status === 'empty' && melodyExcerpts.length === 0 ? (
           /* ── THE ZERO-MATCH STATE (v49, owner report 11-03) ──────────────────
              It used to be one grey line: "No match — try another title or
              composer". For a song our free public-domain library will never hold
@@ -1083,6 +1125,31 @@ export const FindPieceScreen: React.FC<FindPieceScreenProps> = ({
             ) : null}
             {pieces.map((item) => (
               <View key={item.id}>{renderItem({ item })}</View>
+            ))}
+          </View>
+        ) : null}
+
+        {/* ── BUNDLED MELODY EXCERPTS (vc74 P1 #4) ─────────────────────────────
+            The app's own eight ABC melodies, found by the user's words (or all
+            eight on the browse state). Independent of `status`: a query that
+            matches only an excerpt ("twinkle") leaves the catalogue empty and
+            this block is the answer — which is why the "No pieces match" block
+            above is gated on there being no excerpt either. Every row is the
+            shared MelodyExcerptRow: labelled "Bundled melody excerpt — N bars.
+            Not the whole piece." and NEVER the catalogue's "Sheet music" badge.
+            A tap opens the bundled score in the notation editor by its own id. */}
+        {melodyExcerpts.length > 0 ? (
+          <View style={styles.excerptBlock} testID="melody-excerpt-results">
+            <Text style={styles.listHeader}>
+              {melodyExcerptResultsHeader(melodyExcerpts.length, trimmedQuery)}
+            </Text>
+            <Text style={styles.excerptHint}>{MELODY_EXCERPT_SECTION_HINT}</Text>
+            {melodyExcerpts.map((excerpt) => (
+              <MelodyExcerptRow
+                key={excerpt.id}
+                excerpt={excerpt}
+                onPress={handleOpenMelodyExcerpt}
+              />
             ))}
           </View>
         ) : null}
@@ -1527,5 +1594,17 @@ const baseStyles = StyleSheet.create({
   externalBlock: {
     paddingTop: spacing.s12,
     paddingBottom: 20,
+  },
+
+  // Bundled melody excerpts (vc74 P1 #4) — under the catalogue results and
+  // above the retailers, inside the same one scroller.
+  excerptBlock: {
+    paddingTop: spacing.s12,
+  },
+  excerptHint: {
+    color: colors.text.secondary,
+    fontSize: 12,
+    lineHeight: 17,
+    marginBottom: spacing.s12,
   },
 });

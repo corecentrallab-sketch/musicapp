@@ -7,6 +7,7 @@ import {
   Image,
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -27,6 +28,14 @@ import {
   renameLibraryItem,
 } from '../services/libraryStore';
 import { SampleBadge } from '../components/SampleBadge';
+import { MelodyExcerptRow } from '../components/MelodyExcerptRow';
+import { PUBLIC_DOMAIN_ABC_SCORES } from '../data/abcScores';
+import {
+  MELODY_EXCERPT_SECTION_HINT,
+  melodyExcerptRows,
+  melodyExcerptSectionTitle,
+  type MelodyExcerpt,
+} from '../services/melodyExcerpts';
 import { AddMusicSheet } from '../components/AddMusicSheet';
 import { LibraryHeaderActions } from '../components/LibraryHeaderActions';
 import { FindPieceScreen } from './FindPieceScreen';
@@ -339,6 +348,42 @@ export const LibraryScreen: React.FC = () => {
     await reload();
   }, [renameTarget, renameValue, reload]);
 
+  // ─── Bundled melody excerpts (vc74 P1 #4) ───────────────────
+  //
+  // The eight ABC melodies built into the app (src/data/abcScores.ts) listed
+  // here so they can be FOUND without first saving a transposed copy. Each row
+  // is labelled from the score itself ("Bundled melody excerpt — 16 bars. Not
+  // the whole piece.") by the shared MelodyExcerptRow, and a tap opens that
+  // bundled score in the notation editor by its own id. None of them is ever
+  // presented as a full score.
+  const excerptRows = useMemo(
+    () => melodyExcerptRows(PUBLIC_DOMAIN_ABC_SCORES),
+    []
+  );
+
+  const openMelodyExcerpt = useCallback(
+    (excerpt: MelodyExcerpt) => {
+      navigation.navigate('NotationEditor', { sourcePieceId: excerpt.id });
+    },
+    [navigation]
+  );
+
+  const renderMelodyExcerpts = () => (
+    <View style={styles.excerptSection} testID="library-melody-excerpts">
+      <Text style={styles.excerptHeading}>
+        {melodyExcerptSectionTitle(excerptRows.length)}
+      </Text>
+      <Text style={styles.excerptHint}>{MELODY_EXCERPT_SECTION_HINT}</Text>
+      {excerptRows.map((excerpt) => (
+        <MelodyExcerptRow
+          key={excerpt.id}
+          excerpt={excerpt}
+          onPress={openMelodyExcerpt}
+        />
+      ))}
+    </View>
+  );
+
   // ─── Render ────────────────────────────────────────────────
 
   const renderItem = useCallback(
@@ -441,21 +486,25 @@ export const LibraryScreen: React.FC = () => {
         </Text>
       </View>
       {sorted.length === 0 ? (
-        <View style={styles.empty}>
-          <Text style={styles.emptyIcon}>🎼</Text>
-          <Text style={styles.emptyTitle}>Your library is empty</Text>
-          <Text style={styles.emptySubtitle}>
-            Import a PDF, MusicXML, MIDI or Guitar Pro file, or scan a paper
-            score with your camera. Files are stored on your device and work
-            offline. Transposed copies you save from the Notation editor land
-            here too.
-          </Text>
-        </View>
+        <ScrollView contentContainerStyle={styles.emptyScroll}>
+          <View style={styles.empty}>
+            <Text style={styles.emptyIcon}>🎼</Text>
+            <Text style={styles.emptyTitle}>Your library is empty</Text>
+            <Text style={styles.emptySubtitle}>
+              Import a PDF, MusicXML, MIDI or Guitar Pro file, or scan a paper
+              score with your camera. Files are stored on your device and work
+              offline. Transposed copies you save from the Notation editor land
+              here too.
+            </Text>
+          </View>
+          {renderMelodyExcerpts()}
+        </ScrollView>
       ) : (
         <FlatList
           data={sorted}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
+          ListFooterComponent={renderMelodyExcerpts()}
           contentContainerStyle={styles.listContent}
         />
       )}
@@ -694,6 +743,30 @@ const baseStyles = StyleSheet.create({
     fontSize: 13,
     color: colors.text.secondary,
     lineHeight: 18,
+  },
+  /* The empty-library state scrolls so the bundled melody excerpts below it
+     stay reachable (vc74 P1 #4). */
+  emptyScroll: {
+    paddingBottom: spacing.s24,
+  },
+  /* The bundled melody excerpts section (vc74 P1 #4): heading, one honest line,
+     then the shared MelodyExcerptRow rows. */
+  excerptSection: {
+    paddingHorizontal: spacing.s16,
+    paddingTop: spacing.s16,
+    paddingBottom: spacing.s24,
+  },
+  excerptHeading: {
+    color: colors.text.primary,
+    fontSize: 15,
+    fontWeight: '700',
+    marginBottom: spacing.s4,
+  },
+  excerptHint: {
+    color: colors.text.secondary,
+    fontSize: 12,
+    lineHeight: 17,
+    marginBottom: spacing.s12,
   },
   /* THE RENDERED ROW MENU (vc69 F). Same shape language as the rename modal —
      a dimmed backdrop and one surface card — but the rows are the menu itself,

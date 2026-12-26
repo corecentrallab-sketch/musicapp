@@ -347,6 +347,8 @@
     "scripts/vc74P1Rectification.test.ts",
     "src/services/scanPageZoom.ts",
     "scripts/vc74ScanFullScreenZoom.test.ts",
-    "scripts/vc74P24SearchedRetailerHandoff.test.ts"
+    "scripts/vc74P24SearchedRetailerHandoff.test.ts",
+    "src/services/melodyExcerpts.ts",
+    "scripts/vc74P4MelodyExcerpts.test.ts"
   ]
 }
