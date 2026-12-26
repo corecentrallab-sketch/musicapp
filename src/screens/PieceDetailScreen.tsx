@@ -220,9 +220,13 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
     // The catalog fields arrive through `mergeCatalogIntoDetail`; a bare row has
     // none of them, which fails closed — no statement, no claim.
     isComplete:
-      (piece as unknown as { is_complete?: boolean | null }).is_complete ?? null,
+      (piece as unknown as { isComplete?: boolean | null }).isComplete ??
+      (piece as unknown as { is_complete?: boolean | null }).is_complete ??
+      null,
     pageCount:
-      (piece as unknown as { page_count?: number | null }).page_count ?? null,
+      (piece as unknown as { pageCount?: number | null }).pageCount ??
+      (piece as unknown as { page_count?: number | null }).page_count ??
+      null,
     // THE EDITION'S OWN SCOPE (VC74 P1 #2): the row's instrumentation and its
     // edition source, whichever spelling the payload arrived in. Null stays null,
     // and the scope line then prints the page count alone — nothing invented.

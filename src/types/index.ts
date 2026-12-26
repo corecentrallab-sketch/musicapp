@@ -680,6 +680,13 @@ export interface DailyChallengePiece {
    * line beside the hosted score.
    */
   licence?: string | null;
+  /**
+   * `pieces.page_count` and `pieces.is_complete` — the hosted edition's own
+   * page count and its explicit human verification statement, as the catalog
+   * row serves them. Null/absent = unmeasured: no claim, and no page count.
+   */
+  pageCount?: number | null;
+  isComplete?: boolean | null;
   /** The date this piece was featured for (YYYY-MM-DD). */
   challengeDate?: string;
   /**
