@@ -108,10 +108,10 @@ const ScanZoomPage: React.FC<ScanZoomPageProps> = ({ uri, width, height, zoom, o
   // The photo's own size, once the platform has measured it (null = not yet / unreadable).
   const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
   // Refs so the PanResponder created ONCE always reads the live zoom and the live callback.
-  const zoomRef = useRef(zoom);
-  zoomRef.current = zoom;
-  const onZoomRef = useRef(onZoom);
-  onZoomRef.current = onZoom;
+  const liveZoom = useRef(zoom);
+  liveZoom.current = zoom;
+  const liveOnZoom = useRef(onZoom);
+  liveOnZoom.current = onZoom;
   const pinchStart = useRef({ distance: 0, zoom: 1 });
 
   useEffect(() => {
@@ -140,13 +140,13 @@ const ScanZoomPage: React.FC<ScanZoomPageProps> = ({ uri, width, height, zoom, o
       onPanResponderGrant: (e) => {
         pinchStart.current = {
           distance: touchDistance(e.nativeEvent.touches),
-          zoom: zoomRef.current,
+          zoom: liveZoom.current,
         };
       },
       onPanResponderMove: (e) => {
         const touches = e.nativeEvent.touches;
         if (touches.length < 2) return;
-        onZoomRef.current(
+        liveOnZoom.current(
           pinchScanZoom(
             pinchStart.current.zoom,
             pinchStart.current.distance,
@@ -166,7 +166,7 @@ const ScanZoomPage: React.FC<ScanZoomPageProps> = ({ uri, width, height, zoom, o
     zoom,
   });
 
-  const handleTap = () => onZoomRef.current(tapScanZoom(zoomRef.current));
+  const handleTap = () => liveOnZoom.current(tapScanZoom(liveZoom.current));
 
   return (
     <View style={[baseStyles.zoomViewport, { width, height }]} {...panResponder.panHandlers}>
