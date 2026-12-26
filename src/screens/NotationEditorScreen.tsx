@@ -13,7 +13,7 @@
  */
 import { useThemedStyles } from '../services/themeStore';
 import { colors, radius, spacing } from '../theme/tokens';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -75,8 +75,9 @@ import { shareScorePdf } from '../services/scorePdfDevice';
 // melody and a title; `findHostedScore` asks the catalog which hosted edition the
 // same piece carries, so this surface can serve the whole score instead of the
 // 16-bar excerpt, and say which is which (services/fullScore.ts).
-import { findHostedScore } from '../services/hostedScore';
+import { findHostedScore, hostedEditionRef } from '../services/hostedScore';
 import type { HostedScoreRow } from '../services/hostedScore';
+import { excerptEdition } from '../services/scoreEdition';
 import { fullScorePlan } from '../services/fullScore';
 import { searchPieces } from '../services/api';
 
@@ -141,6 +142,8 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
    * state. A failed lookup never claims anything.
    */
   const [hosted, setHosted] = useState<HostedScoreRow | null>(null);
+  /** Which piece the held edition belongs to, so a re-render keeps it. */
+  const hostedPieceRef = useRef('');
   const [offset, setOffset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -228,10 +231,22 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
    */
   useEffect(() => {
     let cancelled = false;
-    setHosted(null);
-    if (!selected) return () => { cancelled = true; };
-    void findHostedScore({ title: selected.title, composer: selected.composer }, searchPieces).then((row) => {
-      if (!cancelled) setHosted(row);
+    if (!selected) {
+      setHosted(null);
+      return () => { cancelled = true; };
+    }
+    // A DIFFERENT PIECE starts with no known edition; the same piece keeps the
+    // verified-complete edition it already answered with (vc74 P0).
+    const pieceKey = `${selected.id}|${selected.title}`;
+    if (hostedPieceRef.current !== pieceKey) {
+      hostedPieceRef.current = pieceKey;
+      setHosted(null);
+    }
+    void findHostedScore({ title: selected.title, composer: selected.composer }, searchPieces).then((result) => {
+      if (cancelled) return;
+      // A MISS OR A NETWORK ERROR IS NOT AN ANSWER ABOUT THE PIECE: it never
+      // downgrades a verified-complete edition we already hold to an excerpt.
+      if (result.status === 'found') setHosted(result.row);
     });
     return () => {
       cancelled = true;
@@ -280,6 +295,15 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
     hosted?.url ?? null
   );
   const pdfCta = exportPlan.label || EDITOR_PDF_CTA;
+  /**
+   * THE EDITION THIS SURFACE EXPORTS (vc74 P0): `(pieceId, editionKind,
+   * scoreRevision)`. The hosted edition when that is what the plan chose, the
+   * ABC excerpt otherwise — never the title alone.
+   */
+  const pdfEdition =
+    exportPlan.target === 'hosted' && hosted
+      ? hostedEditionRef(hosted)
+      : excerptEdition(hosted?.pieceId ?? selected?.id ?? 'nopiece', transposedAbc);
 
   const step = useCallback(
     (delta: number) => {
@@ -352,6 +376,7 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
       hostedScoreUrl: hostedPlan.url,
       hostedPages: hosted?.pageCount ?? null,
       hostedComplete: hosted?.isComplete === true,
+      hostedEdition: hosted ? hostedEditionRef(hosted) : null,
       composer: selected.composer,
     });
   }, [hosted, hostedPlan.url, keyLabels, navigation, offset, selected, transposedAbc]);
@@ -390,6 +415,8 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
         offset,
         score: hosted ? { is_complete: hosted.isComplete === true } : { scope: selected.scope ?? undefined },
         hostedUrl: hosted?.url ?? null,
+        edition: pdfEdition,
+        pageCount: hosted?.pageCount ?? null,
       });
       if (outcome.status === 'shared') {
         Alert.alert(
@@ -408,7 +435,7 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
     } finally {
       setExportingPdf(false);
     }
-  }, [exportingPdf, hosted, keyLabels, offset, selected, transposedAbc]);
+  }, [exportingPdf, hosted, keyLabels, offset, pdfEdition, selected, transposedAbc]);
 
   const handleSave = useCallback(async () => {
     if (!selected) return;

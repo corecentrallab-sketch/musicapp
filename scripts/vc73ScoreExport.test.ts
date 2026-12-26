@@ -169,16 +169,22 @@ function section1(): void {
   assertEq(complete.notice, null, '…with nothing to apologise for');
 
   const completeNoUrl = scoreExportPlan(VERIFIED, null);
-  assertEq(completeNoUrl.target, 'abc', 'a verified edition whose hosted file is missing does NOT export a fragment as the work');
-  assertEq(completeNoUrl.label, SCORE_PDF_EXCERPT_CTA, '…it is labelled as an excerpt');
+  // vc74 P0 (owner direction 2026-12-22): a verified-complete piece must NEVER
+  // export the ABC excerpt. With no hosted file the export is BLOCKED.
+  assertEq(completeNoUrl.target, 'blocked', 'a verified edition whose hosted file is missing shares NOTHING — never a fragment');
+  assertEq(completeNoUrl.label, SCORE_PDF_FULL_CTA, '…the control still names what it was asked to share');
   assertEq(
     completeNoUrl.notice,
     SCORE_PDF_MISSING_HOSTED_NOTICE,
     '…and the surface is told to say the full edition is missing',
   );
+  assert(
+    completeNoUrl.notice !== null && completeNoUrl.notice.indexOf('excerpt') < 0,
+    '…and the notice no longer promises an excerpt instead',
+  );
 
   const badUrl = scoreExportPlan(VERIFIED, 'javascript:alert(1)');
-  assertEq(badUrl.target, 'abc', 'a non-http hosted value is not a score — it falls back honestly');
+  assertEq(badUrl.target, 'blocked', 'a non-http hosted value is not a score — the export is blocked, not downgraded');
   assertEq(badUrl.notice, SCORE_PDF_MISSING_HOSTED_NOTICE, '…and still says why');
 
   const excerpt = scoreExportPlan(EXCERPT_SCOPE, HOSTED_URL);
@@ -254,7 +260,7 @@ function section4(): void {
 
   // Trap 1: the hosted branch is removed, so a complete edition engraves ABC again.
   const noHosted = device.replace(
-    "  if (plan.target === 'hosted' && plan.url) {\n    return shareHostedScorePdf(input.title, plan.url);\n  }",
+    "  if (plan.target === 'hosted' && plan.url) {\n    return shareHostedScorePdf(\n      input.title,\n      plan.url,\n      input.edition ?? null,\n      input.pageCount ?? null,\n    );\n  }",
     '  // hosted branch removed',
   );
   assert(noHosted !== device, 'mutation probe A applied (the hosted branch is gone)');

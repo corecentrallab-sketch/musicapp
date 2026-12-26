@@ -52,6 +52,7 @@ import {
   type TakePdfStructureReport,
 } from './takeNotationPdf';
 import { scoreCompleteness, type ScoreCompleteness } from './scoreCompleteness';
+import { editionTag, type ScoreEditionRef } from './scoreEdition';
 
 // ─── The words the surfaces render ───────────────────────────────
 
@@ -107,11 +108,11 @@ export function scorePdfHint(score: unknown): string {
 // THE RULE, IN ONE PLACE (VC73 contract, lead-locked 2026-12-15):
 //   • `complete` AND a hosted URL  → export the hosted edition, byte-for-byte
 //   • `excerpt` / `unverified`     → export the ABC, labelled "Share excerpt PDF"
-//   • `complete` but NO hosted URL → export the ABC, labelled as an excerpt, and
-//                                    the surface says out loud that the full
-//                                    edition is missing. Never a silent
-//                                    fall-back to a fragment under a full-score
-//                                    claim.
+//   • `complete` but NO hosted URL → NOTHING IS SHARED. Owner direction
+//                                    2026-12-22 (vc74 P0): a piece the catalogue
+//                                    says is verified-complete must never export
+//                                    the ABC excerpt. The surface says the full
+//                                    edition is missing; the export is blocked.
 //
 // No surface types any of this: each one calls `scoreExportPlan` with the score
 // it is showing and prints `label` / `notice`.
@@ -122,7 +123,10 @@ export const SCORE_PDF_FULL_CTA = 'Share full score PDF';
 export const SCORE_PDF_EXCERPT_CTA = 'Share excerpt PDF';
 /** Said when a verified edition's hosted file is not reachable right now. */
 export const SCORE_PDF_MISSING_HOSTED_NOTICE =
-  'The hosted full edition is not available right now, so this shares the melody excerpt instead.';
+  'The hosted full edition is not available right now, so nothing can be shared from here. Please try again.';
+/** Said when the file that arrived is not the edition the page claimed. */
+export const SCORE_PDF_EDITION_MISMATCH_MESSAGE =
+  'The file we downloaded was not the edition this page claims, so nothing was shared. Please try again.';
 /** The confirmation once the hosted edition itself was handed over. */
 export const SCORE_PDF_HOSTED_HANDED_OVER =
   'Saved the hosted full score as a PDF and opened the share sheet.';
@@ -131,8 +135,12 @@ export const SCORE_PDF_HOSTED_FAILED_MESSAGE =
   'We could not fetch the hosted full score just now, so nothing was shared. Please try again.';
 
 export interface ScoreExportPlan {
-  /** What the share sheet receives: the hosted asset, or the ABC on screen. */
-  target: 'hosted' | 'abc';
+  /**
+   * What the share sheet receives: the hosted asset, the ABC on screen, or
+   * NOTHING — a verified-complete edition whose hosted file is missing is
+   * blocked rather than downgraded to an excerpt (vc74 P0, owner 2026-12-22).
+   */
+  target: 'hosted' | 'abc' | 'blocked';
   /** The hosted URL — non-null ONLY when `target` is `hosted`. */
   url: string | null;
   /** The control's own words. */
@@ -161,11 +169,22 @@ export function scoreExportPlan(score: unknown, hostedUrl?: unknown): ScoreExpor
   if (state === 'complete' && url) {
     return { target: 'hosted', url, label: SCORE_PDF_FULL_CTA, notice: null, state };
   }
+  if (state === 'complete') {
+    // VERIFIED COMPLETE, NO HOSTED FILE: share NOTHING. The ABC excerpt must
+    // never travel under this claim — the surface says why and stays blocked.
+    return {
+      target: 'blocked',
+      url: null,
+      label: SCORE_PDF_FULL_CTA,
+      notice: SCORE_PDF_MISSING_HOSTED_NOTICE,
+      state,
+    };
+  }
   return {
     target: 'abc',
     url: null,
     label: SCORE_PDF_EXCERPT_CTA,
-    notice: state === 'complete' ? SCORE_PDF_MISSING_HOSTED_NOTICE : null,
+    notice: null,
     state,
   };
 }
@@ -867,6 +886,8 @@ export function scorePdfFileName(input: {
   title: unknown;
   keyLabel: unknown;
   offset: unknown;
+  /** THE EDITION THIS FILE IS (vc74 P0): `(pieceId, editionKind, scoreRevision)`. */
+  edition?: ScoreEditionRef | null;
 }): string {
   const base = safeFileBase(input?.title, 'NoteSnap score');
   const keyRaw = asciiFold(input?.keyLabel).trim();
@@ -874,7 +895,20 @@ export function scorePdfFileName(input: {
   const rawOffset = Number(input?.offset);
   const offset = Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 0;
   const where = offset === 0 ? `original key ${key}` : `transposed ${key}`;
-  return `${base} (${where}) - NoteSnap.pdf`;
+  const tag = input?.edition ? ` [${editionTag(input.edition)}]` : '';
+  return `${base}${tag} (${where}) - NoteSnap.pdf`;
+}
+
+/**
+ * THE HOSTED EDITION'S FILE NAME — keyed by the tuple, never by the title alone
+ * (vc74 P0). `<title> [hosted <revision> <pieceId>] - NoteSnap.pdf`: the tag is
+ * what makes two editions of one piece, or two pieces of one title, different
+ * files — and the title stays only as the readable part.
+ */
+export function hostedScoreFileName(title: unknown, edition: ScoreEditionRef | null | undefined): string {
+  const base = safeFileBase(title, 'NoteSnap score');
+  const tag = edition ? ` [${editionTag(edition)}]` : '';
+  return `${base}${tag} - NoteSnap.pdf`;
 }
 
 // ─── Building the document ──────────────────────────────────────

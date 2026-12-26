@@ -426,6 +426,16 @@ export type RootStackParamList = {
     hostedScoreUrl?: string | null;
     hostedPages?: number | null;
     hostedComplete?: boolean;
+    /**
+     * THE HOSTED EDITION'S IDENTITY (vc74 P0): `(pieceId, editionKind,
+     * scoreRevision)`. The reader's share URI is keyed by it — never by the
+     * title — and the hosted export is refused without it.
+     */
+    hostedEdition?: {
+      pieceId: string;
+      editionKind: 'hosted' | 'excerpt';
+      scoreRevision: string;
+    } | null;
     /** The piece's composer, for the hosted score's own header. */
     composer?: string;
   };
@@ -532,6 +542,16 @@ export interface CatalogPiece {
   /** Human label ("Beginner" | "Intermediate" | "Advanced"), or null. */
   difficultyLabel: string | null;
   isPublicDomain: boolean;
+  /**
+   * `pieces.is_complete` as `/api/pieces` serves it (slice 5a, vc74 P0): TRUE
+   * only where a human verified THIS edition is the complete work. Null means
+   * unmeasured — never a claim, and never a denial.
+   */
+  isComplete?: boolean | null;
+  /** `pieces.page_count` — the row's own page count, or null when unmeasured. */
+  pageCount?: number | null;
+  /** `pieces.verified_at` — the date a human read this edition, or null. */
+  verifiedAt?: string | null;
   sheetMusicAvailable: boolean;
   sheetMusicUrl: string | null;
   albumArtUrl: string | null;

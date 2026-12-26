@@ -19,22 +19,25 @@ import * as Sharing from 'expo-sharing';
 import { midiBytesToBase64 } from './midiExport';
 import { takePdfReadBackProblem } from './takeNotationPdf';
 import {
+  SCORE_PDF_EDITION_MISMATCH_MESSAGE,
   SCORE_PDF_FAILED_MESSAGE,
   SCORE_PDF_HOSTED_FAILED_MESSAGE,
   SCORE_PDF_MIME_TYPE,
   SCORE_PDF_STRUCTURE_INVALID_MESSAGE,
   SCORE_PDF_UNAVAILABLE_MESSAGE,
   buildScorePdf,
+  hostedScoreFileName,
   scoreExportPlan,
   scorePdfFileName,
   validateScorePdf,
   type ScorePdfResult,
 } from './scorePdf';
+import { pdfEditionCheck, type ScoreEditionRef } from './scoreEdition';
 
 /** Where the exported PDFs are written (derived files — never the Library). */
 export const SCORE_PDF_DIR = `${FileSystem.cacheDirectory ?? ''}notesnap-pdfs/`;
 
-export type ScorePdfStatus = 'shared' | 'empty' | 'invalid' | 'unavailable' | 'failed';
+export type ScorePdfStatus = 'shared' | 'empty' | 'invalid' | 'unavailable' | 'failed' | 'blocked';
 
 export interface ScorePdfOutcome {
   status: ScorePdfStatus;
@@ -67,6 +70,19 @@ export interface ScorePdfShareInput {
    * the ABC (VC73 contract §3).
    */
   hostedUrl?: string | null;
+  /**
+   * THE EDITION THIS FILE IS (vc74 P0): `(pieceId, editionKind, scoreRevision)`.
+   * The share URI is keyed by it — never by the title — and a hosted export
+   * refuses to run without it, because a file that cannot name its own edition
+   * cannot be asserted to be that edition.
+   */
+  edition?: ScoreEditionRef | null;
+  /**
+   * The catalog row's own `page_count` for the hosted edition (null when the
+   * row has not been measured). The downloaded PDF's own page count must equal
+   * it before the file reaches the share sheet.
+   */
+  pageCount?: number | null;
 }
 
 /** Write the PDF bytes into the cache directory and return the file URI. */
@@ -109,15 +125,24 @@ async function shareSheetAvailable(): Promise<boolean> {
  * read back off disk, and refused unless it really is a PDF. The ABC engraver
  * is never consulted, so a fragment cannot be exported under a full-score claim.
  */
-async function shareHostedScorePdf(title: string, url: string): Promise<ScorePdfOutcome> {
+async function shareHostedScorePdf(
+  title: string,
+  url: string,
+  edition: ScoreEditionRef | null,
+  pageCount: number | null,
+): Promise<ScorePdfOutcome> {
+  // A FILE THAT CANNOT NAME ITS OWN EDITION IS NOT SHARED (vc74 P0). The
+  // surface claims a verified-complete edition; without the tuple there is
+  // nothing to assert that claim against.
+  if (!edition || edition.editionKind !== 'hosted') {
+    return { status: 'failed', message: SCORE_PDF_HOSTED_FAILED_MESSAGE, bars: 0 };
+  }
   const available = await shareSheetAvailable();
   if (!available) return { status: 'unavailable', message: SCORE_PDF_UNAVAILABLE_MESSAGE, bars: 0 };
 
-  const safeTitle = String(title ?? '')
-    .replace(/[\\/:*?"<>|]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const uri = `${SCORE_PDF_DIR}${safeTitle || 'NoteSnap score'} - full score - NoteSnap.pdf`;
+  // THE SHARE URI IS KEYED BY THE TUPLE, NEVER BY THE TITLE (vc74 P0): two
+  // editions of one piece, or two pieces of one title, can never share a path.
+  const uri = `${SCORE_PDF_DIR}${hostedScoreFileName(title, edition)}`;
 
   try {
     const info = await FileSystem.getInfoAsync(SCORE_PDF_DIR);
@@ -133,6 +158,20 @@ async function shareHostedScorePdf(title: string, url: string): Promise<ScorePdf
     const readBack = await readScorePdfBase64(uri);
     if (!readBack || !readBack.startsWith('JVBERi0')) {
       return { status: 'failed', message: SCORE_PDF_HOSTED_FAILED_MESSAGE, bars: 0 };
+    }
+    // THE EDITION ASSERTION (owner direction 2026-12-22): the file's own page
+    // count must be the catalog row's page count. A 1-page excerpt can never
+    // travel under a claim of a 4-page edition — nothing is shared instead.
+    const proof = pdfEditionCheck(pageCount, readBack);
+    if (!proof.ok) {
+      return {
+        status: 'failed',
+        message:
+          proof.problem === 'page-count-mismatch'
+            ? SCORE_PDF_EDITION_MISMATCH_MESSAGE
+            : SCORE_PDF_HOSTED_FAILED_MESSAGE,
+        bars: 0,
+      };
     }
     await Sharing.shareAsync(uri, {
       mimeType: SCORE_PDF_MIME_TYPE,
@@ -158,7 +197,21 @@ async function shareHostedScorePdf(title: string, url: string): Promise<ScorePdf
 export async function shareScorePdf(input: ScorePdfShareInput): Promise<ScorePdfOutcome> {
   const plan = scoreExportPlan(input.score, input.hostedUrl);
   if (plan.target === 'hosted' && plan.url) {
-    return shareHostedScorePdf(input.title, plan.url);
+    return shareHostedScorePdf(
+      input.title,
+      plan.url,
+      input.edition ?? null,
+      input.pageCount ?? null,
+    );
+  }
+  if (plan.target !== 'abc') {
+    // VERIFIED COMPLETE, NO HOSTED FILE: share NOTHING (vc74 P0). The ABC
+    // excerpt is not an acceptable stand-in for the edition this page claims.
+    return {
+      status: 'blocked',
+      message: plan.notice ?? SCORE_PDF_HOSTED_FAILED_MESSAGE,
+      bars: 0,
+    };
   }
 
   const result: ScorePdfResult | null = buildScorePdf({
@@ -194,6 +247,7 @@ export async function shareScorePdf(input: ScorePdfShareInput): Promise<ScorePdf
     title: input.title,
     keyLabel: input.keyLabel,
     offset: input.offset,
+    edition: input.edition ?? null,
   });
 
   try {
