@@ -37,6 +37,10 @@
  *   • Musicnotes (secondary, UX-only — no affiliate program; retired
  *     `/search/go?q=` route + `w=NoteSnap` tag are NEVER used again, see
  *     fc19fe16): `https://www.musicnotes.com/search?w=<q>`
+ *   • Virtual Sheet Music (vc74 #24 — THE SECOND RETAILER DOOR, the same signed
+ *     affiliate the piece page's money block carries): mirrors the backend's
+ *     `vsmSearchUrl()` — `/cgi-bin/search/search2.php?k=<q>&af=notesnap`. A
+ *     searched song now gets the two-retailer handoff a recognised one gets.
  *
  * The query is the shopper's own words — a title, a composer, or both, never a
  * catalogue/recording code (the owner's 09-22 "No Results" bug), and we never add
@@ -60,6 +64,21 @@ export const SMD_SEARCH_PATH = '/en-US/Search.aspx';
 export const SMD_SEARCH_QUERY_PARAM = 'query';
 /** Our approved SMD affiliate id (owner 09-14: PRIMARY paying retailer, 10%). */
 export const SMD_AFFILIATE_ID = '67650';
+
+/**
+ * Virtual Sheet Music origin — THE SECOND RETAILER DOOR (vc74 #24), the same
+ * signed affiliate the piece page's money block carries (`af=notesnap`). A
+ * SEARCHED song now gets the same two-retailer handoff a recognised one does.
+ */
+export const VSM_SEARCH_ORIGIN = 'https://www.virtualsheetmusic.com';
+/** VSM's LIVE search route — device-proven 2026-12-03 (site vsm-retailer.ts). */
+export const VSM_SEARCH_PATH = '/cgi-bin/search/search2.php';
+/** VSM's own search field (`k`, not `q`). */
+export const VSM_SEARCH_QUERY_PARAM = 'k';
+/** The signed VSM affiliate code (owner 11-27: the generator appends `af=`). */
+export const VSM_AFFILIATE_CODE = 'notesnap';
+/** VSM's affiliate parameter name. */
+export const VSM_AFFILIATE_PARAM = 'af';
 
 /** Musicnotes origin — the secondary CTA's host. */
 export const MUSICNOTES_SEARCH_ORIGIN = 'https://www.musicnotes.com';
@@ -135,6 +154,26 @@ export function musicnotesSearchUrl(raw: unknown): string | undefined {
   return `${MUSICNOTES_SEARCH_ORIGIN}${MUSICNOTES_SEARCH_PATH}?${MUSICNOTES_SEARCH_QUERY_PARAM}=${encodeURIComponent(q)}`;
 }
 
+/**
+ * The Virtual Sheet Music search link for a free-text query (the SECOND retailer
+ * door — vc74 #24), or undefined when there is nothing to search for.
+ *
+ * It MIRRORS the backend's `vsmSearchUrl()` (site repo, `src/services/vsm-retailer.ts`)
+ * exactly: the device-proven `/cgi-bin/search/search2.php` route, VSM's own `k`
+ * field, spaces as `+` (the owner's real search URL read `?k=fields+of+gold`),
+ * and the signed `af=notesnap` that makes the tap pay us. `scripts/vc74P24SearchedRetailerHandoff.test.ts`
+ * pins every piece of that shape against the backend's constants.
+ */
+export function vsmSearchUrl(raw: unknown): string | undefined {
+  const q = normalizeSearchQuery(raw);
+  if (q === '') return undefined;
+  const encoded = encodeURIComponent(q).replace(/%20/g, '+');
+  return (
+    `${VSM_SEARCH_ORIGIN}${VSM_SEARCH_PATH}?${VSM_SEARCH_QUERY_PARAM}=${encoded}` +
+    `&${VSM_AFFILIATE_PARAM}=${VSM_AFFILIATE_CODE}`
+  );
+}
+
 /** Everything the external section needs to render (or not) — pure data. */
 export interface ExternalSearchSection {
   /** True when the query is non-empty, i.e. when the section must render. */
@@ -145,6 +184,12 @@ export interface ExternalSearchSection {
   internalMatchCount: number;
   /** The PRIMARY licensed retailer link (Sheet Music Direct, affiliate 67650). */
   smdUrl?: string;
+  /**
+   * THE SECOND RETAILER DOOR (vc74 #24): the signed Virtual Sheet Music search
+   * (`af=notesnap`). A searched song gets the same two-retailer handoff the
+   * piece page's money block gives a recognised one. Undefined with no query.
+   */
+  vsmUrl?: string;
   /** The secondary Musicnotes search link (UX-only). */
   musicnotesUrl?: string;
   /** True when the secondary CTA is rendered (it must differ from the primary). */
@@ -168,6 +213,7 @@ export function externalSearchSection(
 ): ExternalSearchSection {
   const query = normalizeSearchQuery(rawQuery);
   const smdUrl = sheetMusicDirectSearchUrl(query);
+  const vsmUrl = vsmSearchUrl(query);
   const musicnotesUrl = musicnotesSearchUrl(query);
   const visible = query !== '' && !!smdUrl;
   const matches =
@@ -179,6 +225,7 @@ export function externalSearchSection(
     query,
     internalMatchCount: matches,
     smdUrl,
+    vsmUrl,
     musicnotesUrl,
     // "when it differs from the primary": the two retailers are different
     // destinations by construction, so the CTA renders whenever both links

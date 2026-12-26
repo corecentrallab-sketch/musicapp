@@ -204,6 +204,102 @@ export function historyScreenHasNoExternalSection(source: string): boolean {
 }
 
 /**
+ * Thesis 6a (VC74 P1 #24): a SEARCHED song gets the SAME second retailer door a
+ * recognised one does — the signed Virtual Sheet Music line the piece page's
+ * money block renders.
+ *
+ * The defect this pins: the searched-song section carried only the SMD card and
+ * the zero-commission Musicnotes backup, so the paying second door existed for a
+ * recognised song and nowhere for a typed one. What must hold, all in the
+ * component's own source:
+ *   • the door's URL comes from the shared decision (`const vsmUrl = section.vsmUrl;`)
+ *     — never built here;
+ *   • the render is GATED on that URL (`{vsmUrl ? … : null}`) — a condition flip to
+ *     an unconditional door is exactly the dead link this catches;
+ *   • the door is a pressable that carries the shared label (`VSM_FALLBACK_LABEL`)
+ *     and opens `onOpen(vsmUrl)` INSIDE its own onPress (tap-driven, same caller
+ *     as the SMD card → the screen's one in-app shell);
+ *   • nothing opens the app's own browser (`Linking.openURL`).
+ */
+export function searchedSongSectionCarriesSecondRetailerDoor(source: string): boolean {
+  const masked = maskComments(source);
+  if (masked.length < 800) return false;
+  if (!/const\s+vsmUrl\s*=\s*section\.vsmUrl\s*;/.test(masked)) return false;
+  if (!/\{\s*vsmUrl\s*\?/.test(masked)) return false;
+  if (/Linking\.openURL/.test(masked)) return false;
+  const labelAt = masked.indexOf('{VSM_FALLBACK_LABEL}');
+  if (labelAt < 0) return false;
+  const openAt = masked.lastIndexOf('<TouchableOpacity', labelAt);
+  const closeAt = masked.indexOf('</TouchableOpacity>', labelAt);
+  if (openAt < 0 || closeAt < 0 || closeAt < labelAt) return false;
+  const door = masked.slice(openAt, closeAt);
+  if (!/accessibilityRole="button"/.test(door)) return false;
+  if (!/onPress=\{/.test(door)) return false;
+  return door.indexOf('onOpen(vsmUrl)') >= 0;
+}
+
+/**
+ * Thesis 6b (VC74 P1 #24): the disclosure sits AFTER both retailer doors and
+ * OUTSIDE every tap target — the same placement the piece page's money block
+ * was rectified to (#20). Moving it back between the doors, or inside a door's
+ * pressable, is the defect.
+ */
+export function searchedSongDisclosureFollowsBothDoors(source: string): boolean {
+  const masked = maskComments(source);
+  if (masked.length < 800) return false;
+  const disclosureAt = masked.indexOf('{AFFILIATE_DISCLOSURE}');
+  if (disclosureAt < 0) return false;
+  const smdAt = masked.indexOf('onOpen(smdUrl)');
+  const vsmAt = masked.indexOf('{VSM_FALLBACK_LABEL}');
+  if (smdAt < 0 || vsmAt < 0) return false;
+  if (!(smdAt < vsmAt && vsmAt < disclosureAt)) return false;
+  // Outside every tap target: the nearest pressable that opened before the
+  // disclosure has already closed before it.
+  const openAt = masked.lastIndexOf('<TouchableOpacity', disclosureAt);
+  if (openAt < 0) return false;
+  const closeAt = masked.indexOf('</TouchableOpacity>', openAt);
+  if (closeAt < 0) return false;
+  return closeAt < disclosureAt;
+}
+
+/**
+ * Thesis 6c (VC74 P1 #24): the second door's URL keeps the LIVE, SIGNED VSM
+ * shape it mirrors from the backend (`site-fresh/src/services/vsm-retailer.ts`):
+ * the device-proven `/cgi-bin/search/search2.php` route, VSM's own `k` field,
+ * spaces as `+`, and `af=notesnap` so the tap pays us.
+ */
+export function searchedSongSecondDoorKeepsTheSignedRoute(source: string): boolean {
+  const masked = maskComments(source);
+  const needs: RegExp[] = [
+    /VSM_SEARCH_ORIGIN\s*=\s*'https:\/\/www\.virtualsheetmusic\.com'/,
+    /VSM_SEARCH_PATH\s*=\s*'\/cgi-bin\/search\/search2\.php'/,
+    /VSM_SEARCH_QUERY_PARAM\s*=\s*'k'/,
+    /VSM_AFFILIATE_PARAM\s*=\s*'af'/,
+    /VSM_AFFILIATE_CODE\s*=\s*'notesnap'/,
+    /replace\(\s*\/%20\/g\s*,\s*'\+'\s*\)/,
+    /\$\{VSM_SEARCH_ORIGIN\}\$\{VSM_SEARCH_PATH\}\?\$\{VSM_SEARCH_QUERY_PARAM\}/,
+    /&\$\{VSM_AFFILIATE_PARAM\}=\$\{VSM_AFFILIATE_CODE\}/,
+  ];
+  return needs.every((re) => re.test(masked));
+}
+
+/**
+ * Thesis 6d (VC74 P1 #24): the searched-song section still opens BOTH doors
+ * through the screen's ONE in-app shell opener, so the second door inherits the
+ * whole handoff (the alternate-retailer panel, the no-loop rule, the rendered
+ * page kept) that `retailerHandoff.test.ts` pins.
+ */
+export function searchedSongSectionOpensThroughTheScreensShell(source: string): boolean {
+  const masked = maskComments(source);
+  const at = masked.indexOf(EXTERNAL_SECTION_COMPONENT);
+  if (at < 0) return false;
+  const end = masked.indexOf('/>', at);
+  if (end < 0) return false;
+  const tag = masked.slice(at, end + 2);
+  return /onOpen=\{handleOpenRetailer\}/.test(tag);
+}
+
+/**
  * Thesis 4b: the zero-match state points at the retailers.
  *
  * "No pieces match — try another title or composer" alone is a wall for a song we
