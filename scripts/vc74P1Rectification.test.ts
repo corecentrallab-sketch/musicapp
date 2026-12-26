@@ -55,6 +55,7 @@ import {
   MONEY_CTA_DOOR_COUNT,
   blockSpan,
   moneyCtaBlockHasNoRowSibling,
+  moneyCtaDoorsAreLive,
   resolveUnscoredMoneyCta,
 } from '../src/services/v471bMoneyCta';
 import { maskComments } from '../src/services/modalBackContract';
@@ -395,6 +396,10 @@ function groupedDoorsTests(): void {
   assert(inner.length > 200, 'the money block span was really read');
 
   assert(moneyCtaBlockHasNoRowSibling(component), 'the block holds exactly the TWO retailer doors and the disclosure');
+  assert(
+    moneyCtaDoorsAreLive(component),
+    'both doors\' own conditions are live (the block is skipped with no URL, the second door is gated on `fallback`)',
+  );
   assert(blockCarriesBothDoors(inner), 'both doors\' labels and the format cue are rendered INSIDE the one block');
   assert(
     bothDoorsBeforeSmallPrint(inner),
@@ -471,6 +476,42 @@ function groupedDoorsTests(): void {
   assert(
     !blockCarriesBothDoors(blockInner(localCopy)),
     'MUTATION: a pill that stops rendering PARTNER_STORE_CTA FAILS the guard',
+  );
+
+  // (f) THE CONDITION FLIP (the hole the owner found, 12-26): `{fallback ? (`
+  // becomes `{false ? (` — both `accessibilityRole="button"` tags are still in
+  // source, but the second door never renders. This MUST fail loudly.
+  const flippedDoor = component.replace('{fallback ? (', '{false ? (');
+  assert(flippedDoor !== component, 'probe: the second door\'s condition was flipped to `false`');
+  assert(
+    !moneyCtaDoorsAreLive(flippedDoor),
+    'MUTATION: a flipped second-door condition (`{false ? (`) FAILS the doors-are-live guard',
+  );
+  assert(
+    !moneyCtaBlockHasNoRowSibling(flippedDoor),
+    'MUTATION: a flipped second-door condition FAILS the #20 two-doors guard itself',
+  );
+
+  // (g) the whole-block guard is flipped so a row with no URL still renders.
+  const flippedNone = component.replace(
+    "if (cta.kind === 'none' || !cta.url) return null;",
+    'if (false) return null;',
+  );
+  assert(flippedNone !== component, 'probe: the no-destination guard was flipped');
+  assert(
+    !moneyCtaDoorsAreLive(flippedNone),
+    'MUTATION: a flipped no-destination early return FAILS the doors-are-live guard',
+  );
+
+  // (h) the primary pill is hidden behind a constant condition.
+  const hiddenPill = component.replace(
+    '<TouchableOpacity\n        style={styles.moneyCtaBtn}',
+    '{false ? (\n      <TouchableOpacity\n        style={styles.moneyCtaBtn}',
+  );
+  assert(hiddenPill !== component, 'probe: the primary door was put behind `{false ? (`');
+  assert(
+    !moneyCtaDoorsAreLive(hiddenPill),
+    'MUTATION: a primary door behind a constant condition FAILS the doors-are-live guard',
   );
 }
 
