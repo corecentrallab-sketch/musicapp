@@ -349,6 +349,7 @@
     "scripts/vc74ScanFullScreenZoom.test.ts",
     "scripts/vc74P24SearchedRetailerHandoff.test.ts",
     "src/services/melodyExcerpts.ts",
-    "scripts/vc74P4MelodyExcerpts.test.ts"
+    "scripts/vc74P4MelodyExcerpts.test.ts",
+    "scripts/hostedCredit.test.ts"
   ]
 }

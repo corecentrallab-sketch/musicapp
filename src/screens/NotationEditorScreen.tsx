@@ -261,6 +261,10 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
     sheetMusicUrl: hosted?.url ?? null,
     pageCount: hosted?.pageCount ?? null,
     isComplete: hosted?.isComplete ?? null,
+    // THE HOSTED EDITION'S LICENCE AND SOURCE (vc74 CC-BY credit line): a CC BY
+    // edition prints its attribution beside the score; anything else prints none.
+    licence: hosted?.licence ?? null,
+    editionSource: hosted?.editionSource ?? null,
   });
   const excerptPlan = fullScorePlan({
     abc: transposedAbc,
@@ -377,6 +381,10 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
       hostedPages: hosted?.pageCount ?? null,
       hostedComplete: hosted?.isComplete === true,
       hostedEdition: hosted ? hostedEditionRef(hosted) : null,
+      // THE HOSTED EDITION'S LICENCE AND SOURCE (vc74 CC-BY credit line): the
+      // reader serves the hosted PDF, so the credit must travel with it.
+      hostedLicence: hosted?.licence ?? null,
+      hostedEditionSource: hosted?.editionSource ?? null,
       composer: selected.composer,
     });
   }, [hosted, hostedPlan.url, keyLabels, navigation, offset, selected, transposedAbc]);
@@ -633,8 +641,13 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
             explanation". */}
         {hostedPlan.mode === 'hosted' ? (
           <Text style={styles.scoreLengthLine}>
-            {hostedPlan.headline} — {hostedPlan.line} Open it with the button below.
+            {hostedPlan.sentence} Open it with the button below.
           </Text>
+        ) : null}
+        {/* THE CC BY CREDIT (vc74 CC-BY attribution) beside the hosted score —
+            non-null ONLY for a CC BY edition, nothing for any other licence. */}
+        {hostedPlan.mode === 'hosted' && hostedPlan.credit ? (
+          <Text style={styles.scoreLengthLine}>{hostedPlan.credit}</Text>
         ) : null}
         {excerptPlan.mode === 'excerpt' ? (
           <Text style={styles.scoreLengthLine}>{excerptPlan.line}</Text>

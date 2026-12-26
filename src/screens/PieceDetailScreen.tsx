@@ -220,9 +220,13 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
     // The catalog fields arrive through `mergeCatalogIntoDetail`; a bare row has
     // none of them, which fails closed — no statement, no claim.
     isComplete:
-      (piece as unknown as { is_complete?: boolean | null }).is_complete ?? null,
+      (piece as unknown as { isComplete?: boolean | null }).isComplete ??
+      (piece as unknown as { is_complete?: boolean | null }).is_complete ??
+      null,
     pageCount:
-      (piece as unknown as { page_count?: number | null }).page_count ?? null,
+      (piece as unknown as { pageCount?: number | null }).pageCount ??
+      (piece as unknown as { page_count?: number | null }).page_count ??
+      null,
     // THE EDITION'S OWN SCOPE (VC74 P1 #2): the row's instrumentation and its
     // edition source, whichever spelling the payload arrived in. Null stays null,
     // and the scope line then prints the page count alone — nothing invented.
@@ -232,6 +236,11 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
       (piece as unknown as { editionSource?: string | null }).editionSource ??
       (piece as unknown as { edition_source?: string | null }).edition_source ??
       null,
+    // THE EDITION'S LICENCE (vc74 CC-BY credit line): the row's own `licence`
+    // ("CC BY 3.0" / "Public Domain"). A CC BY edition prints its credit line
+    // beside the hosted score; every other licence prints nothing.
+    licence:
+      (piece as unknown as { licence?: string | null }).licence ?? null,
   });
   /**
    * THE PAGE'S ONE PRIMARY PILL, IN WORDS (VC73 P1). Derived from the same plan
@@ -590,14 +599,23 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
       </View>
 
       {/* WHICH SCORE THIS PAGE HAS JUST OFFERED (owner brief 2026-12-13). For a
-          piece with a hosted edition it says so ("Full score — The complete
-          edition — 4 pages."); for a piece with none it names the melody and its
-          bar count instead of leaving the excerpt unlabelled. Outside the action
-          row on purpose (the v46 red-bar arithmetic owns that row). */}
+          piece with a hosted edition it says so ("Full score — 4 pages · IMSLP
+          #249954 — typeset …."); for a piece with none it names the melody and
+          its bar count instead of leaving the excerpt unlabelled. Outside the
+          action row on purpose (the v46 red-bar arithmetic owns that row).
+          `sentence` is the headline and the scope line as ONE line, with the
+          completeness clause the headline already states never repeated. */}
       {scorePlan.mode !== 'none' ? (
-        <Text style={styles.description}>
-          {scorePlan.headline} — {scorePlan.line}
-        </Text>
+        <Text style={styles.description}>{scorePlan.sentence}</Text>
+      ) : null}
+
+      {/* THE CC BY CREDIT (vc74 CC-BY attribution): CC BY requires attribution to
+          accompany distribution and the hosted PDFs carry none, so the row's own
+          licence + edition_source print beside the score. Non-null ONLY for a
+          hosted score whose licence is CC BY — every other piece prints nothing
+          here. */}
+      {scorePlan.credit ? (
+        <Text style={styles.creditLine}>{scorePlan.credit}</Text>
       ) : null}
 
       {/* -- SAVE TO LIBRARY (v37 item 4) --
@@ -766,6 +784,9 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
           audioSource={scoreAudio.source}
           audioLabel={scoreAudio.label}
           itemId={piece.id}
+          // CC BY attribution travels INTO the reader, so it is on screen with
+          // the score it credits (null for every non-CC-BY edition).
+          credit={scorePlan.credit}
         />
       )}
 
@@ -855,6 +876,15 @@ const baseStyles = StyleSheet.create({
     color: colors.text.secondary,
     textAlign: 'center',
     lineHeight: 21,
+  },
+  // The CC BY credit beside a hosted score (vc74 CC-BY attribution): quieter
+  // than the scope sentence above it — attribution, not a claim.
+  creditLine: {
+    fontSize: 12,
+    color: colors.text.secondary,
+    textAlign: 'center',
+    lineHeight: 18,
+    marginTop: spacing.s4,
   },
   actions: {
     flexDirection: 'row',

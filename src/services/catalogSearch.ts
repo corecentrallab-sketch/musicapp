@@ -122,6 +122,11 @@ export function parseCatalogPiece(raw: unknown): CatalogPiece | null {
     clean(typeof r.instrument === 'string' ? r.instrument : undefined) ?? null;
   const editionSource =
     clean(typeof r.edition_source === 'string' ? r.edition_source : undefined) ?? null;
+  // THE EDITION'S LICENCE (vc74 CC-BY credit line): `/api/pieces` serves
+  // `licence` ("CC BY 3.0" / "Public Domain"); a CC BY row must carry its
+  // attribution beside the hosted score. Absent → null, and no credit prints.
+  const licence =
+    clean(typeof r.licence === 'string' ? r.licence : undefined) ?? null;
 
   return {
     id,
@@ -142,6 +147,7 @@ export function parseCatalogPiece(raw: unknown): CatalogPiece | null {
     verifiedAt,
     instrument,
     editionSource,
+    licence,
     sheetMusicAvailable: available,
     // The ONLY way a sheet URL survives parsing: the catalog says this piece has
     // a curated score. A URL on a `sheet_music_available: false` row (or a
@@ -294,6 +300,13 @@ export function catalogPieceToDetail(piece: CatalogPiece): DailyChallengePiece {
     // so the scope line can name what the score is for and which edition it is.
     instrument: piece.instrument ?? null,
     editionSource: piece.editionSource ?? null,
+    // THE ROW'S OWN COMPLETENESS FACTS AND LICENCE (vc74 scope copy + CC-BY
+    // credit). Without these the piece page could never print the verified
+    // "Full score — 4 pages" scope it was fed, nor the CC BY attribution the
+    // hosted edition requires. Null stays null.
+    isComplete: piece.isComplete ?? null,
+    pageCount: piece.pageCount ?? null,
+    licence: piece.licence ?? null,
     // The row's own second retailer door (audit F2) travels with the payload, so
     // the piece page can render it under the primary CTA without asking again.
     affiliateFallbackUrl: piece.affiliateFallbackUrl ?? null,
