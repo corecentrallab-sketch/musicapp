@@ -13,11 +13,13 @@
  * money CTA sharing that row with the Share button is squeezed to its padding
  * minimum the moment a third, intrinsically-sized child lands beside it — the
  * accent pill collapses to a 32dp sliver with its label clipped to nothing.
- * This block is `alignSelf: 'stretch'`, a COLUMN, and holds exactly ONE
- * pressable. `moneyCtaBlockIsFullWidth()` + `moneyCtaBlockHasNoRowSibling()`
+ * This block is `alignSelf: 'stretch'`, a COLUMN, and holds exactly TWO
+ * pressables — the two retailer doors (VC74 P1 #20: the Sheet Music Direct pill
+ * and the quieter Virtual Sheet Music row, grouped in ONE sale block, never a
+ * third control). `moneyCtaBlockIsFullWidth()` + `moneyCtaBlockHasNoRowSibling()`
  * fail the gate if either property is lost.
  *
- * HONEST COPY: the disclosure under the button is the shared
+ * HONEST COPY: the disclosure at the foot of the block is the shared
  * `AFFILIATE_DISCLOSURE` constant — commission, no extra cost, opens in the
  * in-app browser. No urgency, no "recommended by", no claim the retailer's page
  * is ours.
@@ -71,42 +73,33 @@ export const OfficialEditionsCta: React.FC<OfficialEditionsCtaProps> = ({
   if (cta.kind === 'none' || !cta.url) return null;
   const url = cta.url;
   return (
-    <>
-      <View style={styles.moneyCtaBlock}>
-        <TouchableOpacity
-          style={styles.moneyCtaBtn}
-          onPress={() => onOpen(url)}
-          activeOpacity={0.8}
-          accessibilityRole="button"
-          accessibilityLabel={PARTNER_STORE_CTA}
-          accessibilityHint="Opens the licensed retailer inside NoteSnap"
-        >
-          {/* VC73 P2 — THE OWNER'S CTA, verbatim: "Get sheet music". The label is
-              the partner-store constant, not a local string, so the page's card,
-              its CTA and the guard that checks them cannot drift apart. */}
-          <Text style={styles.moneyCtaBtnText}>{PARTNER_STORE_CTA}</Text>
-          {cta.query ? (
-            <Text style={styles.moneyCtaQuery} numberOfLines={1}>
-              “{cta.query}”
-            </Text>
-          ) : null}
-        </TouchableOpacity>
-        {/* THE DISCLOSURE COMES FIRST, directly under the button (v47.1): the
-            gate pins that its previous JSX sibling IS the pressable, so the
-            small print sits attached to the control it qualifies. The format
-            cue follows it, still OUTSIDE the tap target. */}
-        <Text style={styles.moneyCtaDisclosure}>{AFFILIATE_DISCLOSURE}</Text>
-        {/* The format/edition cues the brief asks for (digital/printable, sold by
-            our partner stores) — OUTSIDE the tap target, like the disclosure. */}
-        <Text style={styles.moneyCtaFormats}>{PARTNER_STORE_FORMATS}</Text>
-      </View>
+    <View style={styles.moneyCtaBlock}>
+      <TouchableOpacity
+        style={styles.moneyCtaBtn}
+        onPress={() => onOpen(url)}
+        activeOpacity={0.8}
+        accessibilityRole="button"
+        accessibilityLabel={PARTNER_STORE_CTA}
+        accessibilityHint="Opens the licensed retailer inside NoteSnap"
+      >
+        {/* VC73 P2 — THE OWNER'S CTA, verbatim: "Get sheet music". The label is
+            the partner-store constant, not a local string, so the page's card,
+            its CTA and the guard that checks them cannot drift apart. */}
+        <Text style={styles.moneyCtaBtnText}>{PARTNER_STORE_CTA}</Text>
+        {cta.query ? (
+          <Text style={styles.moneyCtaQuery} numberOfLines={1}>
+            “{cta.query}”
+          </Text>
+        ) : null}
+      </TouchableOpacity>
       {/*
         THE SECOND RETAILER DOOR — a quiet text line, not a second accent pill.
-        It sits OUTSIDE `moneyCtaBlock` on purpose: that block is guarded to hold
-        exactly ONE pressable (services/v471bMoneyCta.ts, predicate 3), and this
-        is the page's second door, not a second primary CTA. Same `onOpen` as the
-        button above, so it lands in the page's one in-app shell and inherits its
-        offline/error notices. The disclosure above stays outside this tap target.
+        VC74 P1 #20: it is GROUPED with the pill in the SAME sale block, so a
+        page with no hosted score offers both retailers in one place instead of
+        a small print paragraph wedged between them. It is the second door, not
+        a second primary CTA: no fill, no border, a quieter word. Same `onOpen`
+        as the button above, so it lands in the page's one in-app shell and
+        inherits its offline/error notices. No URL → no line at all.
       */}
       {fallback ? (
         <TouchableOpacity
@@ -120,7 +113,15 @@ export const OfficialEditionsCta: React.FC<OfficialEditionsCtaProps> = ({
           <Text style={styles.vsmFallbackText}>{VSM_FALLBACK_LABEL}</Text>
         </TouchableOpacity>
       ) : null}
-    </>
+      {/* THE SMALL PRINT COMES AFTER BOTH DOORS (VC74 P1 #20): it no longer
+          interrupts the sale flow, and it is still OUTSIDE every tap target.
+          Its previous JSX element sibling is still the primary pressable, which
+          the placement gate pins. The format cue follows it. */}
+      <Text style={styles.moneyCtaDisclosure}>{AFFILIATE_DISCLOSURE}</Text>
+      {/* The format/edition cues the brief asks for (digital/printable, sold by
+          our partner stores) — OUTSIDE the tap target, like the disclosure. */}
+      <Text style={styles.moneyCtaFormats}>{PARTNER_STORE_FORMATS}</Text>
+    </View>
   );
 };
 
@@ -171,9 +172,10 @@ const baseStyles = StyleSheet.create({
   },
   // THE SECOND RETAILER DOOR — quieter than the pill above it: no fill, no
   // border, the anchor colour on the page surface, a full 44 pt tap target.
+  // It now lives INSIDE `moneyCtaBlock`, which already carries the page gutter,
+  // so it adds no horizontal margin of its own.
   vsmFallbackBtn: {
     alignSelf: 'stretch',
-    marginHorizontal: 20,
     marginTop: 6,
     minHeight: 44,
     paddingVertical: 10,

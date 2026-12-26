@@ -226,7 +226,7 @@ function liveScanTests(): void {
   assertEq(
     moneyCtaBlockHasNoRowSibling(component),
     true,
-    'the primary block still holds exactly ONE pressable (the door sits outside it)',
+    'the block holds exactly the TWO retailer doors (VC74 P1 #20), no third control',
   );
   assertEq(
     moneyCtaBlockIsFullWidth(component),

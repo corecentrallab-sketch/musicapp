@@ -8,10 +8,10 @@
  *    "View Sheet Music" pill in v46. A primary money CTA that shares a row with
  *    another control gets squeezed to its padding when a third, intrinsically
  *    sized block lands beside it. The fix is structural, not cosmetic: the money
- *    CTA is its OWN full-width block, it is the only control in that block, and
- *    nothing can be laid out on the same row. `scripts/v471bMoneyCta.test.ts`
+ *    CTA is its OWN full-width block, the block holds only its two retailer
+ *    doors (VC74 P1 #20), and nothing can be laid out on the same row. `scripts/v471bMoneyCta.test.ts`
  *    reads the REAL component and fails if the block stops being full-width or
- *    if a second control ever joins it.
+ *    if a third control ever joins it.
  *
  * 2. THE D0 CLASS (v47 Part A): an affiliate URL whose query silently drops the
  *    affiliate id. Every URL built here goes through the ONE builder
@@ -224,11 +224,20 @@ export function moneyCtaBlockIsFullWidth(source: string): boolean {
   return true;
 }
 
+/** How many pressables the money block holds: THE TWO RETAILER DOORS (VC74 P1 #20). */
+export const MONEY_CTA_DOOR_COUNT = 2;
+
 /**
  * PREDICATE 3 — NOTHING SITS ON THE SAME ROW AS THE MONEY CTA.
- * The block holds EXACTLY ONE pressable. That is the difference between the
- * shipped fix and the defect: the defect was a money CTA sharing `styles.actions`
- * with the Share button, so a third child could squeeze both.
+ *
+ * VC74 P1 #20: the block GROUPS BOTH RETAILER DOORS — the Sheet Music Direct
+ * pill ("Get sheet music") and the quieter Virtual Sheet Music row — so it
+ * holds EXACTLY TWO pressables, and those two ARE the doors: both labels are
+ * rendered inside the block and both taps go through the page's one shell
+ * opener (`onOpen`). A THIRD control is the defect this rule was written for:
+ * the money CTA sharing `styles.actions` with the Share button, so a third
+ * child could squeeze both. The block stays a COLUMN, and the disclosure is
+ * plain text inside it — never a pressable.
  */
 export function moneyCtaBlockHasNoRowSibling(source: string): boolean {
   const masked = maskComments(source);
@@ -237,8 +246,13 @@ export function moneyCtaBlockHasNoRowSibling(source: string): boolean {
   const inner = masked.slice(span.start, span.end);
   if (/flexDirection:\s*'row'/.test(inner)) return false;
   const controls = inner.match(/accessibilityRole="button"/g);
-  if (!controls || controls.length !== 1) return false;
-  // The disclosure is a plain Text under the button — it must not be pressable.
+  if (!controls || controls.length !== MONEY_CTA_DOOR_COUNT) return false;
+  // The two pressables are the two DOORS, not any two controls.
+  if (inner.indexOf('PARTNER_STORE_CTA') < 0) return false;
+  if (inner.indexOf('VSM_FALLBACK_LABEL') < 0) return false;
+  const taps = inner.match(/onPress=\{\(\)\s*=>\s*onOpen\(/g);
+  if (!taps || taps.length !== MONEY_CTA_DOOR_COUNT) return false;
+  // The disclosure is a plain Text in the block — it must not be pressable.
   if (inner.indexOf('{AFFILIATE_DISCLOSURE}') < 0) return false;
   return true;
 }
