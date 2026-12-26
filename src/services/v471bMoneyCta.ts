@@ -227,6 +227,60 @@ export function moneyCtaBlockIsFullWidth(source: string): boolean {
 /** How many pressables the money block holds: THE TWO RETAILER DOORS (VC74 P1 #20). */
 export const MONEY_CTA_DOOR_COUNT = 2;
 
+/** The early return that hides the whole block when no primary URL resolved. */
+export const MONEY_CTA_NONE_GUARD =
+  "if (cta.kind === 'none' || !cta.url) return null;";
+
+/** The primary door's URL, bound from the resolved CTA (never a placeholder). */
+export const MONEY_CTA_PRIMARY_URL_BINDING = 'const url = cta.url;';
+
+/** The second door's ternary condition, gated on the RESOLVED fallback URL. */
+export const MONEY_CTA_SECOND_DOOR_CONDITION = '{fallback ? (';
+
+/**
+ * PREDICATE 3a — THE DOOR CONDITIONS THEMSELVES ARE LIVE (VC74 #20 hardening,
+ * owner 12-26). The two-doors scan counts `accessibilityRole="button"` tags,
+ * which still sees both doors when a condition flips to `{false ? (` — the
+ * markup is in source while the door never renders. So pin the conditions:
+ *   • the whole block is skipped when no primary destination resolved
+ *     (`if (cta.kind === 'none' || !cta.url) return null;`) and its URL comes
+ *     from `cta.url`;
+ *   • the second door is gated on `{fallback ? (` exactly once, its guarded span
+ *     holds the VSM pressable + its `onOpen(fallback)` tap, closed `) : null}`;
+ *   • the primary door is rendered unconditionally — its pressable starts
+ *     before the second door's ternary with no conditional in front of it;
+ *   • no literal/constant ternary (`{false ?`, `{true ?`, `{0 ?` …) appears in
+ *     the block at all.
+ */
+export function moneyCtaDoorsAreLive(source: string): boolean {
+  const masked = maskComments(source);
+  if (masked.length < 500) return false;
+  const span = blockSpan(masked, MONEY_CTA_BLOCK_STYLE);
+  if (!span) return false;
+  const inner = masked.slice(span.start, span.end);
+  if (masked.indexOf(MONEY_CTA_NONE_GUARD) < 0) return false;
+  if (masked.indexOf(MONEY_CTA_PRIMARY_URL_BINDING) < 0) return false;
+  const condition = MONEY_CTA_SECOND_DOOR_CONDITION;
+  const at = inner.indexOf(condition);
+  if (at < 0) return false;
+  if (inner.indexOf(condition, at + condition.length) >= 0) return false;
+  const close = inner.indexOf(') : null}', at + condition.length);
+  if (close < 0) return false;
+  const guarded = inner.slice(at + condition.length, close);
+  if (guarded.indexOf('<TouchableOpacity') < 0) return false;
+  if (guarded.indexOf('onPress={() => onOpen(fallback)}') < 0) return false;
+  if (guarded.indexOf('{VSM_FALLBACK_LABEL}') < 0) return false;
+  const pill = inner.indexOf('style={styles.moneyCtaBtn}');
+  if (pill < 0 || pill > at) return false;
+  const openEnd = inner.indexOf('>');
+  if (openEnd < 0 || openEnd > pill) return false;
+  const beforePill = inner.slice(openEnd + 1, pill);
+  if (beforePill.indexOf('<TouchableOpacity') < 0) return false;
+  if (/[?&]/.test(beforePill)) return false;
+  if (/\{\s*(?:false|true|null|undefined|0|1)\s*\?/.test(inner)) return false;
+  return true;
+}
+
 /**
  * PREDICATE 3 — NOTHING SITS ON THE SAME ROW AS THE MONEY CTA.
  *
@@ -254,6 +308,9 @@ export function moneyCtaBlockHasNoRowSibling(source: string): boolean {
   if (!taps || taps.length !== MONEY_CTA_DOOR_COUNT) return false;
   // The disclosure is a plain Text in the block — it must not be pressable.
   if (inner.indexOf('{AFFILIATE_DISCLOSURE}') < 0) return false;
+  // The doors' own conditions are live: a flipped condition hides a door while
+  // leaving its markup in source, which the tag count above cannot see.
+  if (!moneyCtaDoorsAreLive(source)) return false;
   return true;
 }
 
