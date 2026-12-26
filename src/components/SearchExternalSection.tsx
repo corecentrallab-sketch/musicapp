@@ -36,6 +36,9 @@ import {
 } from '../services/searchExternal';
 import { trackAffiliateCta, type AffiliateCtaSurface } from '../services/affiliateCtaEvents';
 import { AFFILIATE_DISCLOSURE } from '../services/v471bMoneyCta';
+// THE SECOND RETAILER DOOR'S OWN WORDS (vc74 #24): the same quiet line the piece
+// page's money block renders, so the two surfaces cannot drift apart.
+import { VSM_FALLBACK_LABEL } from '../services/vsmFallbackDoor';
 
 interface SearchExternalSectionProps {
   /** The pure decision from `externalSearchSection(query, internalMatches)`. */
@@ -70,6 +73,10 @@ export const SearchExternalSection: React.FC<SearchExternalSectionProps> = ({
   if (!section.visible) return null;
   const smdUrl = section.smdUrl;
   if (!smdUrl) return null;
+  // THE SECOND RETAILER DOOR (vc74 #24). The pure decision already built the
+  // signed VSM search (`af=notesnap`); a query with no URL renders no line at
+  // all — never a disabled link, never a placeholder.
+  const vsmUrl = section.vsmUrl;
   return (
     <View style={styles.wrap}>
       <Text style={styles.title}>{EXTERNAL_SECTION_TITLE}</Text>
@@ -102,8 +109,36 @@ export const SearchExternalSection: React.FC<SearchExternalSectionProps> = ({
         <Text style={styles.cardChevron}>›</Text>
       </TouchableOpacity>
 
-      {/* v47.1 Part B item 3: the disclosure sits under the affiliate card it
-          belongs to, in the shared words (services/v471bMoneyCta.ts). */}
+      {/* THE SECOND RETAILER DOOR (vc74 #24) — the same quiet Virtual Sheet Music
+          line the piece page's money block carries, so a SEARCHED song gets the
+          two-retailer handoff a recognised one gets. It is the second door, not a
+          second primary: no fill, no border, a quieter word, a full 44 pt tap
+          target. Its URL is the shared builder's signed VSM search
+          (af=notesnap); no URL means no line at all. It opens through the same
+          caller `onOpen` as the card above (the screen's one in-app shell), and
+          only on a tap. */}
+      {vsmUrl ? (
+        <TouchableOpacity
+          style={styles.vsmDoorBtn}
+          activeOpacity={0.7}
+          onPress={() => {
+            // affiliate_cta_clicked — the second retailer door was TAPPED, fired
+            // beside the real work (handing the VSM URL to the in-app shell).
+            trackAffiliateCta(surface, 'clicked');
+            onOpen(vsmUrl);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={VSM_FALLBACK_LABEL}
+          accessibilityHint="Searches Virtual Sheet Music inside NoteSnap"
+        >
+          <Text style={styles.vsmDoorText}>{VSM_FALLBACK_LABEL}</Text>
+        </TouchableOpacity>
+      ) : null}
+
+      {/* v47.1 Part B item 3: the disclosure sits under the affiliate cards it
+          belongs to, in the shared words (services/v471bMoneyCta.ts). VC74 #24:
+          it now follows BOTH retailer doors and stays outside every tap target —
+          tapping the small print buys nothing. */}
       <Text style={styles.disclosure}>{AFFILIATE_DISCLOSURE}</Text>
 
       {/* SECONDARY — Musicnotes (UX-only: no affiliate program, owner 09-28).
@@ -168,6 +203,24 @@ const baseStyles = StyleSheet.create({
   cardQuery: { fontSize: 13, color: '#4ecdc4', marginTop: 2 },
   cardHint: { fontSize: 11, color: '#8a8aa3', marginTop: 4 },
   cardChevron: { fontSize: 22, color: '#8a8aa3', marginLeft: 8 },
+  /* THE SECOND RETAILER DOOR (vc74 #24) — the quiet Virtual Sheet Music line,
+     mirroring the piece page's money block: no fill, no border, a full 44 pt
+     target, centred under the primary card. */
+  vsmDoorBtn: {
+    alignSelf: 'stretch',
+    marginTop: 6,
+    minHeight: 44,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  vsmDoorText: {
+    color: '#4ecdc4',
+    fontSize: 13,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
   secondaryBtn: {
     marginTop: 10,
     paddingVertical: 11,
