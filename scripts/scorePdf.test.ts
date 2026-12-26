@@ -238,7 +238,7 @@ assertEq(noButton !== readerSource, true, 'mutation probe B applied (the export 
 assertEq(readerHasPrintPdfControl(noButton), false, '…and the control guard FAILS on it (a dead surface is caught)');
 
 const typedName = deviceSource.replace(
-  "const name = scorePdfFileName({\n    title: input.title,\n    keyLabel: input.keyLabel,\n    offset: input.offset,\n  });",
+  "const name = scorePdfFileName({\n    title: input.title,\n    keyLabel: input.keyLabel,\n    offset: input.offset,\n    edition: input.edition ?? null,\n  });",
   "const name = `${input.title}.pdf`;",
 );
 assertEq(typedName !== deviceSource, true, 'mutation probe C applied (the file name is typed instead of built)');

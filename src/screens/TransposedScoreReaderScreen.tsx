@@ -60,6 +60,7 @@ import { AbcScoreView } from '../components/AbcScoreView';
 // PDF reader — never the bundled melody standing in for it.
 import { ScoreViewer } from '../components/ScoreViewer';
 import { fullScorePlan } from '../services/fullScore';
+import { excerptEdition } from '../services/scoreEdition';
 // vc69 D: the reader's root IS the shared frame, so its sticky footer (and the
 // "free through launch" line at the bottom of it) is laid out above the system
 // navigation bar's band instead of under it.
@@ -171,6 +172,12 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
   const openedHostedUrl = route.params.hostedScoreUrl ?? null;
   const openedHostedPages = route.params.hostedPages ?? null;
   const openedHostedComplete = route.params.hostedComplete === true;
+  /**
+   * THE HOSTED EDITION'S IDENTITY (vc74 P0): `(pieceId, editionKind,
+   * scoreRevision)`, handed over by the notation editor's catalog lookup. The
+   * share URI and the file name are keyed by it — never by the title.
+   */
+  const openedHostedEdition = route.params.hostedEdition ?? null;
   const openedComposer = route.params.composer ?? '';
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -253,6 +260,15 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
    */
   const exportPlan = scoreExportPlan({ is_complete: openedHostedComplete }, hostedScoreUrl);
   const pdfCta = exportPlan.label || SCORE_PDF_CTA;
+  /**
+   * THE EDITION THIS WINDOW EXPORTS (vc74 P0). The hosted edition when that is
+   * what the plan chose; the ABC excerpt — keyed by the ABC on screen, so a
+   * re-keyed score is a new revision — otherwise. Never the title alone.
+   */
+  const pdfEdition =
+    exportPlan.target === 'hosted' && openedHostedEdition
+      ? openedHostedEdition
+      : excerptEdition(openedHostedEdition?.pieceId ?? 'nopiece', abc);
   /** True while the reader holds a key change that is not in the Library. */
   const dirty = readerIsDirty({ offset, initialOffset: openedOffset, savedOffset });
 
@@ -382,6 +398,8 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
         title,
         keyLabel,
         offset,
+        edition: pdfEdition,
+        pageCount: openedHostedPages,
       });
       if (outcome.status === 'shared') {
         Alert.alert(
@@ -398,7 +416,7 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
     } finally {
       setExportingPdf(false);
     }
-  }, [abc, exportingPdf, hostedScoreUrl, keyLabel, offset, openedHostedComplete, title]);
+  }, [abc, exportingPdf, hostedScoreUrl, keyLabel, offset, openedHostedComplete, openedHostedPages, pdfEdition, title]);
 
   /** Leave the reader, with the guard already told that this pop is intended. */
   const leaveReader = useCallback(() => {

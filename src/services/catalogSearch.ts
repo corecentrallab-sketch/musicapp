@@ -103,6 +103,18 @@ export function parseCatalogPiece(raw: unknown): CatalogPiece | null {
     typeof r.sheet_music_url === 'string' ? r.sheet_music_url : undefined,
   );
   const available = r.sheet_music_available === true;
+  // THE ROW'S OWN COMPLETENESS FACTS (vc74 P0). `/api/pieces` has served these
+  // since slice 5a, but this parser dropped them — so every consumer of a
+  // catalog SEARCH row saw `is_complete: undefined`, and the hosted edition it
+  // carries could never be read as verified complete. That is what made the
+  // vc73 full-score export fall back to the ABC excerpt on the device.
+  const isComplete = typeof r.is_complete === 'boolean' ? r.is_complete : null;
+  const pageCount =
+    typeof r.page_count === 'number' && Number.isFinite(r.page_count) && r.page_count > 0
+      ? Math.round(r.page_count)
+      : null;
+  const verifiedAt =
+    clean(typeof r.verified_at === 'string' ? r.verified_at : undefined) ?? null;
 
   return {
     id,
@@ -118,6 +130,9 @@ export function parseCatalogPiece(raw: unknown): CatalogPiece | null {
       clean(typeof r.difficulty_label === 'string' ? r.difficulty_label : undefined) ??
       null,
     isPublicDomain: r.is_public_domain === true,
+    isComplete,
+    pageCount,
+    verifiedAt,
     sheetMusicAvailable: available,
     // The ONLY way a sheet URL survives parsing: the catalog says this piece has
     // a curated score. A URL on a `sheet_music_available: false` row (or a
