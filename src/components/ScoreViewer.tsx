@@ -108,6 +108,13 @@ interface ScoreViewerProps {
    * is the honest behaviour: an unknown piece never inherits another's speed.
    */
   itemId?: string | null;
+  /**
+   * THE CC BY ATTRIBUTION for this score (vc74 CC-BY credit line), from
+   * `fullScorePlan(...).credit`. Printed in the header, under the composer, so
+   * the credit is on screen with the score it credits. Absent/null → no line
+   * at all (every Public Domain and unmeasured edition).
+   */
+  credit?: string | null;
 }
 
 export const ScoreViewer: React.FC<ScoreViewerProps> = ({
@@ -118,6 +125,7 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
   audioSource,
   audioLabel,
   itemId,
+  credit,
 }) => {
   const { styles, theme } = useThemedStyles(baseStyles);
   const [loading, setLoading] = useState(true);
@@ -413,6 +421,13 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
               <Text style={styles.headerComposer} numberOfLines={1}>
                 {composer}
               </Text>
+              {/* THE CC BY CREDIT (vc74 CC-BY attribution): present only when the
+                  hosted edition's licence requires attribution. */}
+              {credit ? (
+                <Text style={styles.headerCredit} numberOfLines={2}>
+                  {credit}
+                </Text>
+              ) : null}
             </View>
             <TouchableOpacity
               style={styles.headerButton}
@@ -665,6 +680,14 @@ const baseStyles = StyleSheet.create({
   headerComposer: {
     color: '#a0a0b8',
     fontSize: 13,
+    textAlign: 'center',
+    marginTop: 2,
+  },
+  // The CC BY credit under the composer (vc74 CC-BY attribution) — quieter than
+  // the title, never a claim about the work.
+  headerCredit: {
+    color: '#a0a0b8',
+    fontSize: 11,
     textAlign: 'center',
     marginTop: 2,
   },

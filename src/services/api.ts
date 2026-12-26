@@ -433,6 +433,18 @@ export async function fetchPieceById(
           : undefined,
       catalog: p.catalog ? String(p.catalog) : null,
       abc: p.abc ? String(p.abc) : null,
+      // THE HOSTED EDITION'S OWN FACTS (vc74 scope copy + CC-BY credit): the
+      // same row fields `/api/pieces` serves, so a piece opened from History
+      // reads the same scope sentence and the same CC BY credit as one opened
+      // from search. Absent stays null — nothing is invented.
+      pageCount:
+        typeof p.page_count === "number" && Number.isFinite(p.page_count) && p.page_count > 0
+          ? Math.round(p.page_count)
+          : null,
+      isComplete: typeof p.is_complete === "boolean" ? p.is_complete : null,
+      instrument: p.instrument ? String(p.instrument) : null,
+      editionSource: p.edition_source ? String(p.edition_source) : null,
+      licence: p.licence ? String(p.licence) : null,
     };
   } catch {
     return null;

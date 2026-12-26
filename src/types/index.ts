@@ -436,6 +436,14 @@ export type RootStackParamList = {
       editionKind: 'hosted' | 'excerpt';
       scoreRevision: string;
     } | null;
+    /**
+     * THE HOSTED EDITION'S LICENCE AND SOURCE (vc74 CC-BY credit line): the
+     * catalog row's `licence` and `edition_source`, looked up by the notation
+     * editor alongside the hosted URL. A CC BY edition prints its credit line
+     * over the hosted score; absent/null prints nothing.
+     */
+    hostedLicence?: string | null;
+    hostedEditionSource?: string | null;
     /** The piece's composer, for the hosted score's own header. */
     composer?: string;
   };
@@ -559,6 +567,12 @@ export interface CatalogPiece {
   instrument?: string | null;
   /** `pieces.edition_source` — which edition this is, or null (VC74 P1 #2). */
   editionSource?: string | null;
+  /**
+   * `pieces.licence` — the hosted edition's licence as `/api/pieces` serves it
+   * ("CC BY 3.0", "Public Domain"), or null when the row carries none. A CC BY
+   * row earns the credit line on the piece page (`hostedScoreCredit`).
+   */
+  licence?: string | null;
   sheetMusicAvailable: boolean;
   sheetMusicUrl: string | null;
   albumArtUrl: string | null;
@@ -660,6 +674,12 @@ export interface DailyChallengePiece {
   instrument?: string | null;
   /** `pieces.edition_source` — which edition is hosted, or null (VC74 P1 #2). */
   editionSource?: string | null;
+  /**
+   * `pieces.licence` — the hosted edition's licence ("CC BY 3.0", "Public
+   * Domain"), or null when the row carries none. A CC BY row earns the credit
+   * line beside the hosted score.
+   */
+  licence?: string | null;
   /** The date this piece was featured for (YYYY-MM-DD). */
   challengeDate?: string;
   /**

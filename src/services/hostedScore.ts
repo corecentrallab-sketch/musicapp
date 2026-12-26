@@ -60,6 +60,13 @@ export interface HostedScoreRow {
   isComplete: boolean;
   /** `pieces.verified_at` — the date a human read this edition (or null). */
   verifiedAt: string | null;
+  /**
+   * `pieces.licence` — the hosted edition's licence ("CC BY 3.0" / "Public
+   * Domain") or null. A CC BY row earns the credit line beside the score.
+   */
+  licence: string | null;
+  /** `pieces.edition_source` — which edition this is, or null. */
+  editionSource: string | null;
   /** Always 'hosted': this row IS the edition the catalogue hosts. */
   editionKind: 'hosted';
   /** Stable revision of this edition's own facts (services/scoreEdition.ts). */
@@ -99,6 +106,12 @@ function rowIsComplete(row: Record<string, unknown>): boolean {
 
 function rowVerifiedAt(row: Record<string, unknown>): string | null {
   const raw = row.verifiedAt ?? row.verified_at;
+  return typeof raw === 'string' && raw.trim().length > 0 ? raw.trim() : null;
+}
+
+/** A trimmed string field, whichever spelling the payload used — or null. */
+function rowText(row: Record<string, unknown>, camel: string, snake: string): string | null {
+  const raw = row[camel] ?? row[snake];
   return typeof raw === 'string' && raw.trim().length > 0 ? raw.trim() : null;
 }
 
@@ -158,6 +171,11 @@ export function pickHostedRow(rows: unknown, input: HostedScoreLookup): HostedSc
       pageCount,
       isComplete,
       verifiedAt,
+      // THE EDITION'S LICENCE AND SOURCE (vc74 CC-BY credit line): carried so the
+      // reader and the notation editor can print the CC BY attribution beside the
+      // hosted score. Absent → null, and no credit prints.
+      licence: rowText(row, 'licence', 'licence'),
+      editionSource: rowText(row, 'editionSource', 'edition_source'),
       editionKind: 'hosted',
       scoreRevision: editionRevision({ url, pageCount, isComplete, verifiedAt }),
     });

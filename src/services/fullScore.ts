@@ -48,6 +48,13 @@ export interface FullScorePiece {
   instrument?: string | null;
   /** `pieces.edition_source` — which edition this is, or null (VC74 P1 #2). */
   editionSource?: string | null;
+  /**
+   * `pieces.licence` — the hosted edition's licence as the row serves it
+   * ("CC BY 3.0", "Public Domain"). A CC BY edition must carry its attribution
+   * wherever we distribute the score, so this is what earns the credit line
+   * (`hostedScoreCredit`). Null/absent prints nothing.
+   */
+  licence?: string | null;
 }
 
 /** A trimmed, single-spaced scope value, or null when there is nothing to say. */
@@ -69,6 +76,19 @@ export interface FullScorePlan {
   headline: string;
   /** One honest sentence naming what the score is and how long it is. */
   line: string;
+  /**
+   * THE ONE SENTENCE A SURFACE PRINTS: headline + scope line, with a leading
+   * clause the headline already states never repeated (`scoreScopeSentence`).
+   * "Full score — 4 pages · IMSLP #249954 — …", never
+   * "Full score — The complete edition — 4 pages · …".
+   */
+  sentence: string;
+  /**
+   * THE CC BY ATTRIBUTION (vc74 CC-BY credit line): non-null ONLY for a hosted
+   * score whose licence requires attribution — the licence name plus the row's
+   * own `edition_source`. Null for every other state, so nothing else changes.
+   */
+  credit: string | null;
 }
 
 /** The headline a hosted score may carry when the edition is NOT verified. */
@@ -114,6 +134,97 @@ export function excerptLine(bars: number): string {
 }
 
 /**
+ * THE HOSTED LINE'S LEADING CLAUSE — the half that restates the headline.
+ *
+ * `hostedScoreLine` opens with "The complete edition" / "The edition we host"
+ * because it is also read on its own; printed after the headline it doubles
+ * ("Full score — The complete edition — 4 pages."). `scoreScopeSentence` drops
+ * exactly these two clauses and nothing else.
+ */
+const HOSTED_SCOPE_BODIES = ['The complete edition', 'The edition we host'] as const;
+
+/**
+ * THE SCOPE SENTENCE, DEDUPED (vc74 CC-BY / scope copy).
+ *
+ * The piece page and the notation editor print the headline and the scope line
+ * as ONE sentence. Before this, a verified complete edition read
+ *
+ *   "Full score — The complete edition — 4 pages · IMSLP #249954 — typeset …"
+ *
+ * — the completeness claim twice and three dashes in a row. Now the leading
+ * clause is dropped when it is one the headline already made:
+ *
+ *   "Full score — 4 pages · IMSLP #249954 — typeset …"
+ *   "Full score."                                (complete, no pages measured)
+ *   "Hosted score — 4 pages."                    (unverified)
+ *
+ * Any other line (an excerpt's "Bundled melody excerpt — 16 bars. …") is
+ * joined unchanged. Pure.
+ */
+export function scoreScopeSentence(headline: string, line: string): string {
+  const head = scopeText(headline) ?? '';
+  const body = scopeText(line) ?? '';
+  if (head === '') return body;
+  if (body === '') return head;
+  let rest = body;
+  for (const clause of HOSTED_SCOPE_BODIES) {
+    if (body === `${clause}.`) {
+      rest = '';
+      break;
+    }
+    if (body.startsWith(`${clause} — `)) {
+      rest = body.slice(clause.length + 3);
+      break;
+    }
+  }
+  return rest === '' ? `${head}.` : `${head} — ${rest}`;
+}
+
+/**
+ * THE CC BY LICENCE NAME, from the row's own licence value — or null.
+ *
+ * Only a plain Creative Commons Attribution licence earns a credit line: the
+ * `CC BY <version>` form ("CC BY 3.0", "CC BY 4.0"). Share-alike, non-commercial
+ * and no-derivatives variants do NOT match (CC-BY-SA is out of NoteSnap
+ * everywhere), and neither does "Public Domain" or any unmeasured value — so the
+ * credit line fails closed on everything but an attribution licence.
+ */
+export function ccByLicenceName(licence: unknown): string | null {
+  const text = scopeText(licence);
+  if (text === null) return null;
+  const match = /^cc[\s-]*by[\s-]+(\d+(?:\.\d+)?)$/i.exec(text);
+  if (!match) return null;
+  return `Creative Commons Attribution ${match[1]}`;
+}
+
+/**
+ * THE CREDIT LINE for a hosted score whose licence requires attribution.
+ *
+ * CC BY requires attribution to accompany distribution, and the hosted PDFs
+ * carry no licence text of their own — so the app prints it beside the score:
+ * the licence as the row serves it, its full name, and the row's own
+ * `edition_source` (who to credit).
+ *
+ *   "Credit: CC BY 3.0 (Creative Commons Attribution 3.0) · IMSLP #249954 — typeset …"
+ *
+ * Returns null for any licence that is not CC BY (a Public Domain row prints
+ * nothing) and for a null/blank licence. Pure.
+ */
+export function hostedScoreCredit(
+  licence: unknown,
+  editionSource: unknown,
+): string | null {
+  const name = ccByLicenceName(licence);
+  if (name === null) return null;
+  const served = scopeText(licence) ?? name;
+  const source = scopeText(editionSource);
+  const licencePart = `${served} (${name})`;
+  return source === null
+    ? `Credit: ${licencePart}`
+    : `Credit: ${licencePart} · ${source}`;
+}
+
+/**
  * THE DECISION. A hosted score wins over any ABC on the surface; an ABC with no
  * hosted score is an excerpt and says so; nothing at all is its own state.
  */
@@ -121,39 +232,53 @@ export function fullScorePlan(piece: FullScorePiece | null | undefined): FullSco
   const url = hostedScoreUrl(piece?.sheetMusicUrl);
   if (url) {
     const complete = piece?.isComplete === true;
+    // The claim comes from the verified-complete gate, never from the URL.
+    const headline = complete ? scoreHeadline({ is_complete: true }) : HOSTED_SCORE_HEADLINE;
+    const line = hostedScoreLine(piece?.pageCount, complete, {
+      instrument: piece?.instrument,
+      editionSource: piece?.editionSource,
+    });
     return {
       mode: 'hosted',
       url,
       abc: null,
       bars: 0,
-      // The claim comes from the verified-complete gate, never from the URL.
-      headline: complete ? scoreHeadline({ is_complete: true }) : HOSTED_SCORE_HEADLINE,
-      line: hostedScoreLine(piece?.pageCount, complete, {
-        instrument: piece?.instrument,
-        editionSource: piece?.editionSource,
-      }),
+      headline,
+      line,
+      sentence: scoreScopeSentence(headline, line),
+      // CC BY attribution accompanies the hosted score; every other licence
+      // prints no credit line at all.
+      credit: hostedScoreCredit(piece?.licence, piece?.editionSource),
     };
   }
 
   const abc = typeof piece?.abc === 'string' ? piece.abc : '';
   if (abc.trim().length > 0) {
     const bars = countAbcBars(abc);
+    const headline = scoreHeadline({ scope: piece?.scope ?? undefined });
+    const line = excerptLine(bars);
     return {
       mode: 'excerpt',
       url: null,
       abc,
       bars,
-      headline: scoreHeadline({ scope: piece?.scope ?? undefined }),
-      line: excerptLine(bars),
+      headline,
+      line,
+      sentence: scoreScopeSentence(headline, line),
+      credit: null,
     };
   }
 
+  const headline = 'Score';
+  const line = 'No hosted score for this piece.';
   return {
     mode: 'none',
     url: null,
     abc: null,
     bars: 0,
-    headline: 'Score',
-    line: 'No hosted score for this piece.',
+    headline,
+    line,
+    sentence: scoreScopeSentence(headline, line),
+    credit: null,
   };
 }

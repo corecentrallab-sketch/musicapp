@@ -60,6 +60,17 @@ export interface CatalogPieceInfo {
   sheetMusicAvailable?: boolean | null;
   catalog?: string | null;
   abc?: string | null;
+  /**
+   * THE HOSTED EDITION'S OWN FACTS (vc74 scope copy + CC-BY credit): the
+   * catalog row's `page_count`, `is_complete`, `instrument`, `edition_source`
+   * and `licence`. All optional — absent means the catalog said nothing, and
+   * the piece page then claims nothing and prints no credit.
+   */
+  pageCount?: number | null;
+  isComplete?: boolean | null;
+  instrument?: string | null;
+  editionSource?: string | null;
+  licence?: string | null;
 }
 
 /** A non-empty, trimmed string — or undefined. Never returns empty whitespace. */
@@ -138,6 +149,18 @@ export function mergeCatalogIntoDetail(
     typeof info.sheetMusicAvailable === 'boolean'
       ? info.sheetMusicAvailable
       : base.sheetMusicAvailable;
+  // THE HOSTED EDITION'S OWN FACTS (vc74 scope copy + CC-BY credit): only a
+  // value the catalog actually carries wins; otherwise the base stands.
+  const pageCountRaw = grade(info.pageCount);
+  const pageCount =
+    pageCountRaw !== null && pageCountRaw > 0
+      ? Math.round(pageCountRaw)
+      : base.pageCount ?? null;
+  const isComplete =
+    typeof info.isComplete === 'boolean' ? info.isComplete : base.isComplete ?? null;
+  const instrument = clean(info.instrument) ?? base.instrument ?? null;
+  const editionSource = clean(info.editionSource) ?? base.editionSource ?? null;
+  const licence = clean(info.licence) ?? base.licence ?? null;
 
   return {
     ...base,
@@ -148,6 +171,11 @@ export function mergeCatalogIntoDetail(
     abc,
     isPublicDomain,
     sheetMusicAvailable,
+    pageCount,
+    isComplete,
+    instrument,
+    editionSource,
+    licence,
     // Straight from the SAVED piece — never from the catalog response.
     purchaseUrls: base.purchaseUrls ?? null,
   };

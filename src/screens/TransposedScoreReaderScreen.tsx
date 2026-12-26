@@ -178,6 +178,13 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
    * share URI and the file name are keyed by it — never by the title.
    */
   const openedHostedEdition = route.params.hostedEdition ?? null;
+  /**
+   * THE HOSTED EDITION'S LICENCE AND SOURCE (vc74 CC-BY credit line), handed
+   * over by the notation editor's catalog lookup. A CC BY edition prints its
+   * credit line over the hosted score; absent/null prints nothing.
+   */
+  const openedHostedLicence = route.params.hostedLicence ?? null;
+  const openedHostedEditionSource = route.params.hostedEditionSource ?? null;
   const openedComposer = route.params.composer ?? '';
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -239,6 +246,10 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
     isComplete: openedHostedComplete,
     abc,
     scope: isSample ? 'sample' : undefined,
+    // THE HOSTED EDITION'S LICENCE AND SOURCE (vc74 CC-BY credit line): a CC BY
+    // edition prints its attribution over the hosted score.
+    licence: openedHostedLicence,
+    editionSource: openedHostedEditionSource,
   });
   /**
    * THE HOSTED SCORE THIS WINDOW SERVES, if the piece carries one. It travels to
@@ -492,6 +503,9 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
           title={title}
           composer={openedComposer}
           onClose={handleCloseHostedScore}
+          // THE CC BY CREDIT (vc74 CC-BY attribution) travels onto the hosted
+          // score itself; null for every non-CC-BY edition.
+          credit={scorePlan.credit}
         />
       ) : null}
       {/* THE STICKY HEADER — it is a sibling of the scroller, so the key control
