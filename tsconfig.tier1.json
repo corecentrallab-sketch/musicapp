@@ -350,6 +350,8 @@
     "scripts/vc74P24SearchedRetailerHandoff.test.ts",
     "src/services/melodyExcerpts.ts",
     "scripts/vc74P4MelodyExcerpts.test.ts",
+    "src/services/vc75PiecePagePdfContract.ts",
+    "scripts/vc75PiecePagePdf.test.ts",
     "scripts/hostedCredit.test.ts"
   ]
 }

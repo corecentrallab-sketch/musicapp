@@ -19,13 +19,13 @@ import * as Sharing from 'expo-sharing';
 import { midiBytesToBase64 } from './midiExport';
 import { takePdfReadBackProblem } from './takeNotationPdf';
 import {
-  SCORE_PDF_EDITION_MISMATCH_MESSAGE,
   SCORE_PDF_FAILED_MESSAGE,
   SCORE_PDF_HOSTED_FAILED_MESSAGE,
   SCORE_PDF_MIME_TYPE,
   SCORE_PDF_STRUCTURE_INVALID_MESSAGE,
   SCORE_PDF_UNAVAILABLE_MESSAGE,
   buildScorePdf,
+  hostedPdfFileProblem,
   hostedScoreFileName,
   scoreExportPlan,
   scorePdfFileName,
@@ -153,26 +153,27 @@ async function shareHostedScorePdf(
     if (!download || download.status !== 200) {
       return { status: 'failed', message: SCORE_PDF_HOSTED_FAILED_MESSAGE, bars: 0 };
     }
-    // THE SAME READ-BACK PROOF THE ABC EXPORT OWNS (v40 fix K): the file we are
-    // about to hand over is the file on disk, and it starts with %PDF.
+    // THE FILE PROOF BEFORE THE SHARE INTENT (vc75 Check 2): the hosted PDF
+    // must be on disk, non-empty, a real PDF, and — when the catalogue row
+    // states one — exactly the page count the page claims (Für Elise: 4 pages).
+    // A missing file, 0 bytes, or a fragment is refused out loud; the share
+    // sheet is never opened with nothing attached.
+    const fileInfo = await FileSystem.getInfoAsync(uri, { size: true });
     const readBack = await readScorePdfBase64(uri);
-    if (!readBack || !readBack.startsWith('JVBERi0')) {
-      return { status: 'failed', message: SCORE_PDF_HOSTED_FAILED_MESSAGE, bars: 0 };
+    const problem = hostedPdfFileProblem(fileInfo, readBack, pageCount);
+    if (problem) {
+      return { status: 'failed', message: problem, bars: 0 };
     }
-    // THE EDITION ASSERTION (owner direction 2026-12-22): the file's own page
-    // count must be the catalog row's page count. A 1-page excerpt can never
-    // travel under a claim of a 4-page edition — nothing is shared instead.
+    // THE EDITION ASSERTION (owner direction 2026-12-22, kept beside the file
+    // proof): the file's own page count must be the catalog row's page count.
     const proof = pdfEditionCheck(pageCount, readBack);
     if (!proof.ok) {
-      return {
-        status: 'failed',
-        message:
-          proof.problem === 'page-count-mismatch'
-            ? SCORE_PDF_EDITION_MISMATCH_MESSAGE
-            : SCORE_PDF_HOSTED_FAILED_MESSAGE,
-        bars: 0,
-      };
+      return { status: 'failed', message: SCORE_PDF_HOSTED_FAILED_MESSAGE, bars: 0 };
     }
+    // THE HAND-OVER: expo-sharing wraps the local `file://` URI in a FileProvider
+    // `content://` URI and starts ACTION_SEND with EXTRA_STREAM and
+    // FLAG_GRANT_READ_URI_PERMISSION, so the receiving app (Gmail) can read the
+    // bytes we just proved.
     await Sharing.shareAsync(uri, {
       mimeType: SCORE_PDF_MIME_TYPE,
       dialogTitle: `${title} — full score (PDF)`,
