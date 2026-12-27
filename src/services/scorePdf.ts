@@ -52,7 +52,7 @@ import {
   type TakePdfStructureReport,
 } from './takeNotationPdf';
 import { scoreCompleteness, type ScoreCompleteness } from './scoreCompleteness';
-import { editionTag, type ScoreEditionRef } from './scoreEdition';
+import { editionTag, pdfEditionCheck, type ScoreEditionRef } from './scoreEdition';
 
 // ─── The words the surfaces render ───────────────────────────────
 
@@ -133,6 +133,12 @@ export const SCORE_PDF_HOSTED_HANDED_OVER =
 /** Said when the hosted edition could not be fetched — nothing is shared. */
 export const SCORE_PDF_HOSTED_FAILED_MESSAGE =
   'We could not fetch the hosted full score just now, so nothing was shared. Please try again.';
+/**
+ * Said when the hosted edition's file is missing on disk or holds 0 bytes
+ * (vc75 Check 2) — the share sheet is never opened with nothing attached.
+ */
+export const SCORE_PDF_HOSTED_EMPTY_MESSAGE =
+  'The hosted full score file was missing or empty, so nothing was shared. Please try again.';
 
 export interface ScoreExportPlan {
   /**
@@ -187,6 +193,50 @@ export function scoreExportPlan(score: unknown, hostedUrl?: unknown): ScoreExpor
     notice: null,
     state,
   };
+}
+
+// ─── THE FILE PROOF BEFORE THE SHARE INTENT (vc75 Check 2) ──────
+//
+// THE DEFECT THIS CLOSES. On vc74 the piece page's Share control opened the OS
+// share sheet with a sentence and NO attachment — Gmail opened with an empty
+// message. The share intent now receives the 4-page hosted PDF, and it is only
+// launched once the file is proven to be on disk, non-empty and the edition the
+// page claims.
+
+/** What the device read off disk about the file it just downloaded. */
+export interface HostedPdfFileFacts {
+  /** `FileSystem.getInfoAsync(uri)` — did the file land on disk? */
+  exists?: boolean | null;
+  /** …and how many bytes does it hold? */
+  size?: number | null;
+}
+
+/**
+ * THE FILE PROOF. Returns the sentence to show INSTEAD of sharing, or null when
+ * the file may be handed to the share intent:
+ *   • the file exists on disk and holds more than 0 bytes;
+ *   • it is a real PDF (`%PDF` at byte 0) and its own page count is readable;
+ *   • when the catalogue row states a page count, the file's own count equals it
+ *     (Für Elise: 4 pages — a fragment can never travel under that claim).
+ * Pure: the device half reads the facts and calls this.
+ */
+export function hostedPdfFileProblem(
+  info: HostedPdfFileFacts | null | undefined,
+  base64: string | null | undefined,
+  claimedPages: unknown,
+): string | null {
+  if (!info || info.exists !== true) return SCORE_PDF_HOSTED_EMPTY_MESSAGE;
+  const size = typeof info.size === 'number' && Number.isFinite(info.size) ? info.size : 0;
+  if (size <= 0) return SCORE_PDF_HOSTED_EMPTY_MESSAGE;
+  const bytes = typeof base64 === 'string' ? base64.replace(/[^A-Za-z0-9+/=]/g, '') : '';
+  if (bytes.length === 0) return SCORE_PDF_HOSTED_EMPTY_MESSAGE;
+  const proof = pdfEditionCheck(claimedPages, base64);
+  if (!proof.ok) {
+    return proof.problem === 'page-count-mismatch'
+      ? SCORE_PDF_EDITION_MISMATCH_MESSAGE
+      : SCORE_PDF_HOSTED_FAILED_MESSAGE;
+  }
+  return null;
 }
 
 /** THE HONEST FOOTER, printed at the foot of every page. */

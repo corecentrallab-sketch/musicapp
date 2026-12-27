@@ -24,6 +24,18 @@ import { ScoreViewer } from '../components/ScoreViewer';
 // between the hosted complete score and the bundled melody excerpt, and supplies
 // the honest sentence for whichever it is (services/fullScore.ts).
 import { fullScorePlan } from '../services/fullScore';
+// THE 4-PAGE HOSTED PDF, HANDED TO THE SHARE SHEET (vc75 Check 2). The page's
+// Share control exports the hosted edition through the SAME device path the
+// reader and the editor use — download, prove the file (exists, non-empty, the
+// page count the row claims), then expo-sharing's FileProvider hand-over — and
+// says why out loud when it cannot.
+import { shareScorePdf } from '../services/scorePdfDevice';
+import {
+  SCORE_PDF_HOSTED_FAILED_MESSAGE,
+  SCORE_PDF_HOSTED_HANDED_OVER,
+  scoreExportPlan,
+} from '../services/scorePdf';
+import { editionRevision } from '../services/scoreEdition';
 import { SampleBadge } from '../components/SampleBadge';
 import { piecePageLibraryState } from '../services/sampleBadge';
 import { resolvePieceAbc } from '../services/pieceAbc';
@@ -212,21 +224,30 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
    * for a piece with no hosted score it names the melody we do have and its own
    * bar count, so a bundled excerpt can never read as a broken full score.
    */
+  /**
+   * THE ROW'S OWN EDITION FACTS, read once (VC73 P1 / vc75 Check 2). The
+   * catalog fields arrive through `mergeCatalogIntoDetail`; a bare row has none
+   * of them, which fails closed — no statement, no claim, no hosted export.
+   */
+  const pieceIsComplete: boolean | null =
+    (piece as unknown as { isComplete?: boolean | null }).isComplete ??
+    (piece as unknown as { is_complete?: boolean | null }).is_complete ??
+    null;
+  const piecePageCount: number | null =
+    (piece as unknown as { pageCount?: number | null }).pageCount ??
+    (piece as unknown as { page_count?: number | null }).page_count ??
+    null;
+  const pieceVerifiedAt: string | null =
+    (piece as unknown as { verifiedAt?: string | null }).verifiedAt ??
+    (piece as unknown as { verified_at?: string | null }).verified_at ??
+    null;
   const scorePlan = fullScorePlan({
     sheetMusicUrl: piece.sheetMusicUrl,
     abc: pieceExcerptAbc,
     // The row's own verification statement, so "Full score" can be earned here
     // (VC73 P1: the pill says "Open full score" ONLY for a complete edition).
-    // The catalog fields arrive through `mergeCatalogIntoDetail`; a bare row has
-    // none of them, which fails closed — no statement, no claim.
-    isComplete:
-      (piece as unknown as { isComplete?: boolean | null }).isComplete ??
-      (piece as unknown as { is_complete?: boolean | null }).is_complete ??
-      null,
-    pageCount:
-      (piece as unknown as { pageCount?: number | null }).pageCount ??
-      (piece as unknown as { page_count?: number | null }).page_count ??
-      null,
+    isComplete: pieceIsComplete,
+    pageCount: piecePageCount,
     // THE EDITION'S OWN SCOPE (VC74 P1 #2): the row's instrumentation and its
     // edition source, whichever spelling the payload arrived in. Null stays null,
     // and the scope line then prints the page count alone — nothing invented.
@@ -250,6 +271,32 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
    * (that page's action is the partner-store CTA below).
    */
   const primaryAction = piecePrimaryAction(scorePlan);
+  /**
+   * WHAT THE SHARE CONTROL HANDS OVER (vc75 Check 2, owner device pass
+   * 2026-12-26). For a piece whose hosted edition is verified complete, Share
+   * exports THAT 4-page PDF — the same file the reader and the editor export,
+   * through the same device path (`shareScorePdf`). Every other piece keeps the
+   * announcement sentence: nothing here invents a score to attach.
+   */
+  const sharePlan = scoreExportPlan(
+    { is_complete: pieceIsComplete === true },
+    scorePlan.url,
+  );
+  /**
+   * THE EDITION THIS FILE IS (vc74 P0): `(pieceId, editionKind, scoreRevision)`,
+   * built from the row's own facts — never from the title. The share URI and the
+   * file name are keyed by it, so the exported file names its own edition.
+   */
+  const hostedEdition = {
+    pieceId: piece.id,
+    editionKind: 'hosted' as const,
+    scoreRevision: editionRevision({
+      url: scorePlan.url,
+      pageCount: piecePageCount,
+      isComplete: pieceIsComplete === true,
+      verifiedAt: pieceVerifiedAt,
+    }),
+  };
   /**
    * The unscored page's money action is resolved INSIDE `OfficialEditionsCta`
    * from this row's own composer + title (services/v471bMoneyCta.ts), so the
@@ -404,8 +451,36 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
   const scoreAudio = scoreAudioDecision(piece);
 
   const handleShare = useCallback(async () => {
+    if (sharing) return;
     setSharing(true);
     try {
+      // THE 4-PAGE HOSTED PDF ATTACHES (vc75 Check 2). On vc74 this control
+      // opened the share sheet with a sentence and NO file, so Gmail arrived
+      // empty. A verified-complete hosted edition now leaves through the same
+      // device path the reader and editor use: download the hosted PDF, prove
+      // it exists on disk, is non-empty and is the page count the row claims,
+      // then hand it to the share sheet (expo-sharing → FileProvider, read
+      // grant). A failure says why instead of looking like a share.
+      if (Platform.OS !== 'web' && sharePlan.target === 'hosted' && sharePlan.url) {
+        const outcome = await shareScorePdf({
+          abc: pieceExcerptAbc,
+          score: { is_complete: pieceIsComplete === true },
+          hostedUrl: sharePlan.url,
+          title: piece.title,
+          keyLabel: '',
+          offset: 0,
+          edition: hostedEdition,
+          pageCount: piecePageCount,
+        });
+        if (outcome.status === 'shared') {
+          Alert.alert('PDF', SCORE_PDF_HOSTED_HANDED_OVER);
+        } else {
+          // Never a silent dead tap: the export says what went wrong.
+          Alert.alert('PDF', outcome.message ?? SCORE_PDF_HOSTED_FAILED_MESSAGE);
+        }
+        return;
+      }
+
       // v47.1 Part B / D3: the share sentence carries the URL the app can
       // actually serve — the ONE constant in services/shareCardShare.ts. The old
       // literal pointed at a parked host whose TLS handshake fails, so every
@@ -426,7 +501,7 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
     } finally {
       setSharing(false);
     }
-  }, [piece]);
+  }, [piece, sharing, sharePlan, hostedEdition, pieceExcerptAbc, pieceIsComplete, piecePageCount]);
 
   const handleViewSheetMusic = () => {
     if (piece.sheetMusicUrl) {
