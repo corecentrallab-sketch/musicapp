@@ -207,19 +207,34 @@ export function ccByLicenceName(licence: unknown): string | null {
  *
  *   "Credit: CC BY 3.0 (Creative Commons Attribution 3.0) · IMSLP #249954 — typeset …"
  *
+ * Called with `alreadyPrinted` (the scope sentence the surface shows beside the
+ * credit) it drops the edition source when that sentence already names it, so
+ * the typeset string is never printed twice (vc75 Check 13):
+ *
+ *   "Credit: CC BY 3.0 (Creative Commons Attribution 3.0)"
+ *
  * Returns null for any licence that is not CC BY (a Public Domain row prints
  * nothing) and for a null/blank licence. Pure.
  */
 export function hostedScoreCredit(
   licence: unknown,
   editionSource: unknown,
+  alreadyPrinted?: string | null,
 ): string | null {
   const name = ccByLicenceName(licence);
   if (name === null) return null;
   const served = scopeText(licence) ?? name;
   const source = scopeText(editionSource);
   const licencePart = `${served} (${name})`;
-  return source === null
+  // vc75 Check 13: the edition source is already IN the scope sentence printed
+  // beside the score ("Full score — 4 pages · IMSLP #249954 — typeset …"), so
+  // the credit line must not print that same typeset string a second time.
+  // `alreadyPrinted` is the sentence the surface shows with the credit; when it
+  // already names the edition source, the credit carries the licence alone.
+  const printed = scopeText(alreadyPrinted);
+  const sourceAlreadyPrinted =
+    source !== null && printed !== null && printed.indexOf(source) >= 0;
+  return source === null || sourceAlreadyPrinted
     ? `Credit: ${licencePart}`
     : `Credit: ${licencePart} · ${source}`;
 }
@@ -238,6 +253,7 @@ export function fullScorePlan(piece: FullScorePiece | null | undefined): FullSco
       instrument: piece?.instrument,
       editionSource: piece?.editionSource,
     });
+    const sentence = scoreScopeSentence(headline, line);
     return {
       mode: 'hosted',
       url,
@@ -245,10 +261,11 @@ export function fullScorePlan(piece: FullScorePiece | null | undefined): FullSco
       bars: 0,
       headline,
       line,
-      sentence: scoreScopeSentence(headline, line),
+      sentence,
       // CC BY attribution accompanies the hosted score; every other licence
-      // prints no credit line at all.
-      credit: hostedScoreCredit(piece?.licence, piece?.editionSource),
+      // prints no credit line at all. The sentence beside it already names the
+      // edition source, so the credit never repeats that string (vc75 Check 13).
+      credit: hostedScoreCredit(piece?.licence, piece?.editionSource, sentence),
     };
   }
 

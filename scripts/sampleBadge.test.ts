@@ -247,10 +247,13 @@ function mutate(source: string, needle: string, replacement: string): string {
   const gutted = mutate(PIECE, '<SampleBadge', '<SamplePill');
   assert(gutted !== PIECE, 'the mutation really changed the piece page’s source');
   assertEq(sampleBadgeIsRenderedOn(gutted), false, 'MUTATION FAILS THE GUARD — the Today card silently stops badging the excerpt');
-  const withoutTheScore = mutate(PIECE, '<SampleBadge\n              abc={', '<SampleBadge\n              score="');
+  // vc75 Check 13 moved the piece page's badge out of the primary pill, so the
+  // two badges on that page no longer share one indentation — every badge's
+  // `abc=` prop is renamed here, whatever column it starts in.
+  const withoutTheScore = PIECE.replace(/<SampleBadge(\s+)abc=\{/g, '<SampleBadge$1score="');
   assert(withoutTheScore !== PIECE, 'the mutation really changed the score prop name');
   assertEq(sampleBadgeIsRenderedOn(withoutTheScore), false, 'MUTATION FAILS THE GUARD — the badge loses the score it derives from');
-  const withACopy = mutate(PIECE, '<SampleBadge\n              abc={', '<SampleBadge\n              label="Sample · 4-bar excerpt"\n              abc={');
+  const withACopy = PIECE.replace(/<SampleBadge(\s+)abc=\{/g, '<SampleBadge$1label="Sample · 4-bar excerpt"$1abc={');
   assert(withACopy !== PIECE, 'the mutation really injected a copy string');
   assertEq(sampleBadgeTakesNoCopy(withACopy), false, 'MUTATION FAILS THE GUARD — the words passed in as a string again');
   const lying = mutate(PIECE, 'libraryState={piecePageLibraryState(', 'libraryState="full-score-opens-on-tap"');
