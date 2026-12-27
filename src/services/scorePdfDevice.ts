@@ -32,7 +32,7 @@ import {
   validateScorePdf,
   type ScorePdfResult,
 } from './scorePdf';
-import type { ScoreEditionRef } from './scoreEdition';
+import { pdfEditionCheck, type ScoreEditionRef } from './scoreEdition';
 
 /** Where the exported PDFs are written (derived files — never the Library). */
 export const SCORE_PDF_DIR = `${FileSystem.cacheDirectory ?? ''}notesnap-pdfs/`;
@@ -163,6 +163,12 @@ async function shareHostedScorePdf(
     const problem = hostedPdfFileProblem(fileInfo, readBack, pageCount);
     if (problem) {
       return { status: 'failed', message: problem, bars: 0 };
+    }
+    // THE EDITION ASSERTION (owner direction 2026-12-22, kept beside the file
+    // proof): the file's own page count must be the catalog row's page count.
+    const proof = pdfEditionCheck(pageCount, readBack);
+    if (!proof.ok) {
+      return { status: 'failed', message: SCORE_PDF_HOSTED_FAILED_MESSAGE, bars: 0 };
     }
     // THE HAND-OVER: expo-sharing wraps the local `file://` URI in a FileProvider
     // `content://` URI and starts ACTION_SEND with EXTRA_STREAM and
