@@ -31,6 +31,7 @@ import {
   TouchableOpacity,
   Modal,
   ActivityIndicator,
+  Alert,
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -78,6 +79,23 @@ import type { ScoreAudioSource } from '../hooks/useScoreAudio';
 // sheet music". The copy is NOT the offline copy: the internet is not what broke.
 import { DisconnectedNotice } from './DisconnectedNotice';
 import { SCORE_OPEN_ERROR, webViewFailureDetail } from '../services/errorSurfaces';
+// ── vc75 CHECK 3: THE READER'S OWN EXPORT CONTROL ─────────────────────────────
+// The reader had no share/export control at all. It now carries a 44dp control
+// in its chrome that hands the SAME hosted 4-page edition to the SAME device
+// path the piece page and the notation editor use (`shareScorePdf`), gated on
+// the ONE export decision (`readerExportDecision` → `scoreExportPlan`) and on
+// the catalogue row the notation editor already resolves (`findHostedScore`).
+// Stale/fragment states are refused with a sentence, never a silent dead tap.
+import { searchPieces } from '../services/api';
+import {
+  findHostedScore,
+  hostedEditionRef,
+  type HostedScoreLookupResult,
+  type HostedScoreRow,
+} from '../services/hostedScore';
+import { readerExportDecision } from '../services/scoreReaderPdf';
+import { SCORE_PDF_CTA, SCORE_PDF_HOSTED_FAILED_MESSAGE, SCORE_PDF_HOSTED_HANDED_OVER } from '../services/scorePdf';
+import { shareScorePdf } from '../services/scorePdfDevice';
 
 interface ScoreViewerProps {
   /** URL to the PDF or MusicXML file. */
@@ -259,6 +277,90 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
   // v39 feature; this is only its missing host.
   const speedProfiles = usePageTurnSpeed(itemId ?? null, autoScroll);
 
+  // ── vc75 CHECK 3: THE READER'S EXPORT ──────────────────────────────────────
+  // WHICH EDITION IS ON SCREEN. The reader is handed a URL and a piece name; the
+  // catalogue row that names this hosted edition (page count, verification
+  // statement, edition tuple) is resolved through the SAME lookup the notation
+  // editor uses, and cached by the service (a found edition is remembered; a
+  // miss never is). It decides whether the export may run — never the title.
+  const [hosted, setHosted] = useState<HostedScoreRow | null>(null);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const hostedLookupRef = useRef<Promise<HostedScoreLookupResult> | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setHosted(null);
+    // The query is the TITLE + COMPOSER, exactly as the notation editor resolves
+    // it: the catalogue's search does not index ids (measured 2026-12-27:
+    // `/api/pieces?q=<piece-id>` returns 0 rows), so asking by id would always
+    // miss. The stale guard then proves the row found IS the sheet on screen —
+    // its hosted path must equal the reader's URL's path.
+    const pending = findHostedScore({ title, composer }, searchPieces);
+    hostedLookupRef.current = pending;
+    void pending.then((result) => {
+      if (!cancelled && result.status === 'found') setHosted(result.row);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [itemId, title, composer]);
+
+  /**
+   * THE EXPORT: the hosted edition, through the device half (`shareScorePdf` →
+   * download → prove the file on disk → expo-sharing). The decision is the pure
+   * `readerExportDecision` (the ONE export decision + the stale/fragment guards),
+   * so a fragment, a stale edition or a page that has not loaded is refused with
+   * a sentence instead of a dead tap or an empty share sheet. Every outcome is
+   * spoken — success and failure alike.
+   */
+  const handleSharePdf = useCallback(async () => {
+    if (exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      // A tap during the catalogue lookup WAITS for that lookup rather than
+      // refusing on a row that simply had not arrived yet.
+      const lookup = await (hostedLookupRef.current ??
+        findHostedScore({ title, composer }, searchPieces));
+      const row = lookup.status === 'found' ? lookup.row : hosted;
+      const decision = readerExportDecision({
+        url,
+        loading,
+        error,
+        hosted: row
+          ? {
+              url: row.url,
+              pageCount: row.pageCount,
+              isComplete: row.isComplete,
+              edition: hostedEditionRef(row),
+            }
+          : null,
+      });
+      if (decision.action !== 'share') {
+        Alert.alert('PDF', decision.message);
+        return;
+      }
+      const outcome = await shareScorePdf({
+        abc: '',
+        title,
+        composer,
+        keyLabel: '',
+        offset: 0,
+        score: { is_complete: row?.isComplete === true },
+        hostedUrl: decision.url,
+        edition: decision.edition,
+        pageCount: decision.pageCount,
+      });
+      if (outcome.status === 'shared') {
+        Alert.alert('PDF', SCORE_PDF_HOSTED_HANDED_OVER);
+      } else {
+        Alert.alert('PDF', outcome.message ?? SCORE_PDF_HOSTED_FAILED_MESSAGE);
+      }
+    } catch {
+      Alert.alert('PDF', SCORE_PDF_HOSTED_FAILED_MESSAGE);
+    } finally {
+      setExportingPdf(false);
+    }
+  }, [composer, error, exportingPdf, hosted, loading, title, url]);
+
   // A tap on the page asks the viewer to decide (the document's tap zones post
   // {type:'tapPage'} and turn nothing themselves):
   //   • auto-turn running/paused → pause/resume and NO page turn (a tap can
@@ -429,14 +531,34 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
                 </Text>
               ) : null}
             </View>
-            <TouchableOpacity
-              style={styles.headerButton}
-              onPress={() => setImmersive(true)}
-              accessibilityRole="button"
-              accessibilityLabel={IMMERSIVE_ENTER_LABEL}
-            >
-              <Ionicons name="expand-outline" size={22} color={theme.text} />
-            </TouchableOpacity>
+            {/* vc75 CHECK 3: THE READER'S EXPORT CONTROL — 44×44 dp, the same
+                `headerButton` box as close and expand, in the header chrome. It
+                hands the hosted edition to the share sheet through the same
+                device path the piece page and editor use. */}
+            <View style={styles.headerActions}>
+              <TouchableOpacity
+                style={styles.headerButton}
+                onPress={handleSharePdf}
+                accessibilityRole="button"
+                accessibilityLabel={SCORE_PDF_CTA}
+                testID="score-viewer-share-pdf"
+                disabled={exportingPdf}
+              >
+                {exportingPdf ? (
+                  <ActivityIndicator size="small" color={theme.text} />
+                ) : (
+                  <Ionicons name="share-outline" size={22} color={theme.text} />
+                )}
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.headerButton}
+                onPress={() => setImmersive(true)}
+                accessibilityRole="button"
+                accessibilityLabel={IMMERSIVE_ENTER_LABEL}
+              >
+                <Ionicons name="expand-outline" size={22} color={theme.text} />
+              </TouchableOpacity>
+            </View>
           </View>
         )}
 
@@ -508,15 +630,33 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
                 </Text>
               </TouchableOpacity>
 
-              <TouchableOpacity
-                style={[styles.floatingButton, styles.floatingExit]}
-                onPress={() => setImmersive(false)}
-                accessibilityRole="button"
-                accessibilityLabel={IMMERSIVE_EXIT_LABEL}
-                hitSlop={8}
-              >
-                <Ionicons name="contract-outline" size={18} color={theme.text} />
-              </TouchableOpacity>
+              {/* vc75 CHECK 3: the export control stays reachable in immersive
+                  mode too — 44×44 dp, over the page, beside the exit control. */}
+              <View style={styles.immersiveActions}>
+                <TouchableOpacity
+                  style={[styles.floatingButton, styles.floatingShare]}
+                  onPress={handleSharePdf}
+                  accessibilityRole="button"
+                  accessibilityLabel={SCORE_PDF_CTA}
+                  testID="score-viewer-share-pdf-immersive"
+                  disabled={exportingPdf}
+                >
+                  {exportingPdf ? (
+                    <ActivityIndicator size="small" color={theme.text} />
+                  ) : (
+                    <Ionicons name="share-outline" size={18} color={theme.text} />
+                  )}
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.floatingButton, styles.floatingExit]}
+                  onPress={() => setImmersive(false)}
+                  accessibilityRole="button"
+                  accessibilityLabel={IMMERSIVE_EXIT_LABEL}
+                  hitSlop={8}
+                >
+                  <Ionicons name="contract-outline" size={18} color={theme.text} />
+                </TouchableOpacity>
+              </View>
             </View>
           )}
         </View>
@@ -661,6 +801,12 @@ const baseStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // vc75 CHECK 3: the share + expand pair, each its own 44×44 dp target.
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   closeBtnText: {
     color: '#a0a0b8',
     fontSize: 20,
@@ -734,6 +880,18 @@ const baseStyles = StyleSheet.create({
   floatingExit: {
     width: 36,
     height: 36,
+  },
+  // vc75 CHECK 3: the immersive-mode pair (export + exit) — the export keeps the
+  // 44 dp floor the header control has.
+  immersiveActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  floatingShare: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
   },
 
   // Loading overlay (native fallback)
