@@ -154,10 +154,18 @@ function creditTests(): void {
     licence: parsed?.licence,
   });
   assertEq(plan.mode, 'hosted', 'a CC BY hosted score is the hosted score');
+  // vc75 Check 13: the scope sentence beside the credit already names the
+  // edition source, so the credit line carries the licence alone — the typeset
+  // string is never printed twice on the piece page.
+  assertEq(
+    plan.sentence.indexOf(CC_BY_ROW.edition_source) >= 0,
+    true,
+    'the scope sentence names the edition source',
+  );
   assertEq(
     plan.credit,
-    'Credit: CC BY 3.0 (Creative Commons Attribution 3.0) · IMSLP #249954 — typeset Jonathan Faiman (Faiman Music, ASCAP), 2012',
-    'the piece page plan carries the credit (row → parse → detail → plan)',
+    'Credit: CC BY 3.0 (Creative Commons Attribution 3.0)',
+    'the piece page plan carries the credit without repeating the typeset string',
   );
 
   const mutopia = parseCatalogPiece(MUTOPIA_ROW) as CatalogPiece | null;
@@ -169,9 +177,14 @@ function creditTests(): void {
     licence: mutopia?.licence,
   });
   assertEq(
+    mutopiaPlan.sentence.indexOf('Mutopia 1654') >= 0,
+    true,
+    'the Mutopia scope sentence names its own edition source',
+  );
+  assertEq(
     mutopiaPlan.credit,
-    'Credit: CC BY 3.0 (Creative Commons Attribution 3.0) · Mutopia 1654',
-    'a Mutopia CC BY row credits its own edition source',
+    'Credit: CC BY 3.0 (Creative Commons Attribution 3.0)',
+    'a Mutopia CC BY row credits the licence, the sentence beside it names the edition source',
   );
 
   const pd = parseCatalogPiece(PD_ROW) as CatalogPiece | null;

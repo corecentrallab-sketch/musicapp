@@ -355,6 +355,8 @@
     "src/services/scoreReaderPdf.ts",
     "src/services/vc75ReaderPdfContract.ts",
     "scripts/vc75ReaderPdf.test.ts",
-    "scripts/hostedCredit.test.ts"
+    "scripts/hostedCredit.test.ts",
+    "src/services/vc75Check13Contract.ts",
+    "scripts/vc75Check13.test.ts"
   ]
 }

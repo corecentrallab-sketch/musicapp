@@ -37,7 +37,10 @@ import {
 } from '../services/scorePdf';
 import { editionRevision } from '../services/scoreEdition';
 import { SampleBadge } from '../components/SampleBadge';
-import { piecePageLibraryState } from '../services/sampleBadge';
+import {
+  piecePageLibraryState,
+  SAMPLE_LIBRARY_STATE_UNVERIFIED,
+} from '../services/sampleBadge';
 import { resolvePieceAbc } from '../services/pieceAbc';
 import { ShareCard } from '../components/ShareCard';
 import { CoachPracticeCard } from '../components/CoachPracticeCard';
@@ -571,15 +574,6 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
                 otherwise — so the button can never claim more than the score it
                 opens (services/piecePrimaryAction.ts). */}
             <Text style={styles.viewSheetText}>{primaryAction.label}</Text>
-            {/* The badge sits INSIDE this control on purpose: tapping it really
-                opens the full curated score, which is what earns the
-                "tap for the full piece" half of the copy (services/sampleBadge.ts
-                owns that rule). It is a plain badge, not a control. */}
-            <SampleBadge
-              abc={pieceExcerptAbc}
-              libraryState={piecePageLibraryState(piece)}
-              style={styles.sheetBadge}
-            />
           </TouchableOpacity>
         ) : sheetCard ? (
           /* THE sheet-music card (owner 10-01, messages a/b/c). This piece has
@@ -672,6 +666,24 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
           </Text>
         </TouchableOpacity>
       </View>
+
+      {/* THE EXCERPT BADGE — OUTSIDE THE PRIMARY PILL (vc75 Check 13, owner
+          device pass vc74 2026-12-26). It used to sit INSIDE the crimson "Open
+          full score" TouchableOpacity, which made it a control nested in a
+          control and squeezed its label to "Sample · 4-bar excerpt · tap f…".
+          It is now its own block under the two-CTA row, which still holds exactly
+          its two `flex: 1` pills (services/v46RedLineRail.ts).
+          Its state is the claim-free one on purpose: "· tap for the full piece"
+          may only appear where tapping the element that carries the badge opens
+          the full score (services/sampleBadge.ts) — the badge is plain text now,
+          and the pill above it is the thing that opens the score. */}
+      {piece.sheetMusicUrl && primaryAction ? (
+        <SampleBadge
+          abc={pieceExcerptAbc}
+          libraryState={SAMPLE_LIBRARY_STATE_UNVERIFIED}
+          style={styles.sheetBadge}
+        />
+      ) : null}
 
       {/* WHICH SCORE THIS PAGE HAS JUST OFFERED (owner brief 2026-12-13). For a
           piece with a hosted edition it says so ("Full score — 4 pages · IMSLP
@@ -972,6 +984,9 @@ const baseStyles = StyleSheet.create({
     borderRadius: radius.pill,
     padding: spacing.s16,
     alignItems: 'center',
+    // vc75 Check 13: the two pills are the same height in the row, so each label
+    // sits in the middle of its own pill instead of at the top of a stretched one.
+    justifyContent: 'center',
   },
   viewSheetText: {
     color: colors.bg.surface,
@@ -1076,6 +1091,11 @@ const baseStyles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 2,
     borderColor: colors.border.control,
+    // vc75 Check 13: the Share pill used to carry its label at the top with a
+    // large empty interior below it (it stretched to the tallest child in the
+    // row, which was the primary pill while the excerpt badge sat inside it).
+    // The badge is out of the row now, and the label is centred in its pill.
+    justifyContent: 'center',
   },
   shareBtnDisabled: {
     opacity: 0.6,

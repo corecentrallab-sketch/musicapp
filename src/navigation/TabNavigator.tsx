@@ -56,9 +56,10 @@ export const TabNavigator: React.FC = () => {
         tabBarActiveTintColor: theme.accent,
         tabBarInactiveTintColor: theme.subtext,
         tabBarLabelStyle: {
-          // Six tabs now (VC73 P1 added "Find a Piece"), and two of the labels are
-          // two words: 10 pt is the largest size at which "Find a Piece" and
-          // "My Library" fit their slot on a 393 dp phone without ellipsis.
+          // Six tabs now (VC73 P1 added "Find a Piece"). 10 pt keeps every slot's
+          // label on one line — and since vc75 Check 13 the two two-word screens
+          // carry a short tabBarLabel ("Find", "Library"), because at 10 pt a
+          // two-word label still ellipsized on a 393 dp phone ("Find …", "M…").
           fontSize: 10,
           fontWeight: '600',
         },
@@ -89,6 +90,10 @@ export const TabNavigator: React.FC = () => {
         component={FindPieceScreen}
         options={{
           title: 'Find a Piece',
+          // vc75 Check 13: six tabs share a 393dp phone's bar (~65dp a slot), so
+          // a two-word label ellipsized to "Find …" / "M…". The screen keeps its
+          // full title; the TAB label is the short word that fits its slot.
+          tabBarLabel: 'Find',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="search" size={size} color={color} />
           ),
@@ -99,6 +104,7 @@ export const TabNavigator: React.FC = () => {
         component={LibraryScreen}
         options={{
           title: 'My Library',
+          tabBarLabel: 'Library',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="library" size={size} color={color} />
           ),
