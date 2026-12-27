@@ -352,6 +352,9 @@
     "scripts/vc74P4MelodyExcerpts.test.ts",
     "src/services/vc75PiecePagePdfContract.ts",
     "scripts/vc75PiecePagePdf.test.ts",
+    "src/services/scoreReaderPdf.ts",
+    "src/services/vc75ReaderPdfContract.ts",
+    "scripts/vc75ReaderPdf.test.ts",
     "scripts/hostedCredit.test.ts"
   ]
 }
