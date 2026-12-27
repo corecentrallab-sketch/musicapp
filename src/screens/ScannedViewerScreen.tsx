@@ -13,6 +13,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import type { GestureResponderEvent } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../types';
@@ -30,11 +31,17 @@ import { ExpandScoreButton } from '../components/ExpandScoreButton';
 import {
   SCAN_PAGE_ZOOM_IN_LABEL,
   SCAN_PAGE_ZOOM_OUT_LABEL,
+  clampScanPan,
   pinchScanZoom,
+  pinchZoomScanPan,
   scanPageFrame,
   tapScanZoom,
+  tapZoomScanPan,
   touchDistance,
+  touchMidpoint,
+  touchPoint,
 } from '../services/scanPageZoom';
+import type { ScanPagePan } from '../services/scanPageZoom';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ScannedViewer'>;
 
@@ -107,12 +114,24 @@ interface ScanZoomPageProps {
 const ScanZoomPage: React.FC<ScanZoomPageProps> = ({ uri, width, height, zoom, onZoom, testID }) => {
   // The photo's own size, once the platform has measured it (null = not yet / unreadable).
   const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
-  // Refs so the PanResponder created ONCE always reads the live zoom and the live callback.
+  // vc75: WHERE THE ENLARGED PAGE SITS INSIDE THE VIEWPORT. The screen owns the
+  // zoom (so the pager can step aside); this page owns the pan, because the pan
+  // is a position of THIS page inside THIS viewport.
+  const [pan, setPan] = useState<ScanPagePan>({ x: 0, y: 0 });
+  // Refs so the PanResponder created ONCE always reads the live zoom, pan, size,
+  // photo and callback — the handlers run outside a render and would otherwise
+  // close over the first render's values (and two moves in one frame would read
+  // a stale pan).
   const liveZoom = useRef(zoom);
   liveZoom.current = zoom;
   const liveOnZoom = useRef(onZoom);
   liveOnZoom.current = onZoom;
-  const pinchStart = useRef({ distance: 0, zoom: 1 });
+  const liveNatural = useRef(natural);
+  liveNatural.current = natural;
+  const liveSize = useRef({ width, height });
+  liveSize.current = { width, height };
+  const pinchStart = useRef({ distance: 0, zoom: 1, pan: { x: 0, y: 0 } });
+  const lastTouch = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     let cancelled = false;
@@ -131,33 +150,6 @@ const ScanZoomPage: React.FC<ScanZoomPageProps> = ({ uri, width, height, zoom, o
     };
   }, [uri]);
 
-  const panResponder = useRef(
-    PanResponder.create({
-      // Claim the touch ONLY when a second finger lands: one finger stays the
-      // ScrollView's (pan) and the pager's (turn the page), and a tap stays a tap.
-      onStartShouldSetPanResponderCapture: (e) => e.nativeEvent.touches.length >= 2,
-      onMoveShouldSetPanResponderCapture: (e) => e.nativeEvent.touches.length >= 2,
-      onPanResponderGrant: (e) => {
-        pinchStart.current = {
-          distance: touchDistance(e.nativeEvent.touches),
-          zoom: liveZoom.current,
-        };
-      },
-      onPanResponderMove: (e) => {
-        const touches = e.nativeEvent.touches;
-        if (touches.length < 2) return;
-        liveOnZoom.current(
-          pinchScanZoom(
-            pinchStart.current.zoom,
-            pinchStart.current.distance,
-            touchDistance(touches),
-          ),
-        );
-      },
-      onPanResponderTerminationRequest: () => false,
-    }),
-  ).current;
-
   const frame = scanPageFrame({
     containerWidth: width,
     containerHeight: height,
@@ -166,35 +158,159 @@ const ScanZoomPage: React.FC<ScanZoomPageProps> = ({ uri, width, height, zoom, o
     zoom,
   });
 
-  const handleTap = () => liveOnZoom.current(tapScanZoom(liveZoom.current));
+  // THE PAN ACTUALLY DRAWN (vc75): clamped to the page's own scaled edges, so a
+  // pan left over from a zoom change can never leave a gap or throw the music
+  // off screen — and a fitted page is centred on the axis it does not fill.
+  const shownPan = clampScanPan({
+    panX: pan.x,
+    panY: pan.y,
+    viewportWidth: width,
+    viewportHeight: height,
+    contentWidth: frame.width,
+    contentHeight: frame.height,
+  });
+  const livePan = useRef(shownPan);
+  livePan.current = shownPan;
+
+  // vc75: TAP-TO-FIT RESETS THE PAN. A fitted page has nothing to pan; clearing
+  // the pan means the next enlargement starts from the fit, never from where
+  // the last one was left.
+  useEffect(() => {
+    if (zoom <= 1) {
+      livePan.current = { x: 0, y: 0 };
+      setPan({ x: 0, y: 0 });
+    }
+  }, [zoom]);
+
+  const panResponder = useRef(
+    PanResponder.create({
+      // TWO FINGERS ARE ALWAYS THE PINCH. ONE finger stays the pager's (turn the
+      // page) while the page is fitted, and becomes the PAN once the page is
+      // enlarged (vc75) — claimed on MOVE, never on touch-down, so a tap is
+      // still a tap and the tap-to-fit control still fires.
+      onStartShouldSetPanResponderCapture: (e) => e.nativeEvent.touches.length >= 2,
+      onMoveShouldSetPanResponderCapture: (e, g) =>
+        e.nativeEvent.touches.length >= 2 ||
+        (liveZoom.current > 1 && (Math.abs(g.dx) > 2 || Math.abs(g.dy) > 2)),
+      onPanResponderGrant: (e) => {
+        const touches = e.nativeEvent.touches;
+        if (touches.length >= 2) {
+          pinchStart.current = {
+            distance: touchDistance(touches),
+            zoom: liveZoom.current,
+            pan: livePan.current,
+          };
+        }
+        lastTouch.current = touchPoint(touches[0] ?? e.nativeEvent);
+      },
+      onPanResponderMove: (e) => {
+        const touches = e.nativeEvent.touches;
+        const size = liveSize.current;
+        const image = liveNatural.current;
+        if (touches.length >= 2) {
+          // PINCH (vc74): the zoom follows the fingers' spread. PINCH (vc75): the
+          // pan keeps the point under the fingers anchored under the fingers.
+          const nextZoom = pinchScanZoom(
+            pinchStart.current.zoom,
+            pinchStart.current.distance,
+            touchDistance(touches),
+          );
+          const focal = touchMidpoint(touches);
+          const nextPan = pinchZoomScanPan({
+            tapX: focal.x,
+            tapY: focal.y,
+            fromZoom: pinchStart.current.zoom,
+            toZoom: nextZoom,
+            panX: pinchStart.current.pan.x,
+            panY: pinchStart.current.pan.y,
+            containerWidth: size.width,
+            containerHeight: size.height,
+            imageWidth: image?.width,
+            imageHeight: image?.height,
+          });
+          livePan.current = nextPan;
+          setPan(nextPan);
+          liveOnZoom.current(nextZoom);
+          return;
+        }
+        if (liveZoom.current <= 1) return;
+        // DRAG (vc75): one finger moves the enlarged page in two dimensions,
+        // within its own scaled edges — the way back to any part of the music.
+        const point = touchPoint(touches[0] ?? e.nativeEvent);
+        const moved = { x: point.x - lastTouch.current.x, y: point.y - lastTouch.current.y };
+        lastTouch.current = point;
+        const box = scanPageFrame({
+          containerWidth: size.width,
+          containerHeight: size.height,
+          imageWidth: image?.width,
+          imageHeight: image?.height,
+          zoom: liveZoom.current,
+        });
+        const nextPan = clampScanPan({
+          panX: livePan.current.x + moved.x,
+          panY: livePan.current.y + moved.y,
+          viewportWidth: size.width,
+          viewportHeight: size.height,
+          contentWidth: box.width,
+          contentHeight: box.height,
+        });
+        livePan.current = nextPan;
+        setPan(nextPan);
+      },
+      onPanResponderTerminationRequest: () => false,
+    }),
+  ).current;
+
+  const handleTap = (event: GestureResponderEvent) => {
+    const from = liveZoom.current;
+    const to = tapScanZoom(from);
+    if (to > 1) {
+      // vc75: ENLARGE ON THE TAPPED POINT — the music the user tapped comes to
+      // the middle of the window at 2×, instead of the page growing from a
+      // corner (the "off-centre" of the owner's device pass).
+      const size = liveSize.current;
+      const image = liveNatural.current;
+      const nextPan = tapZoomScanPan({
+        tapX: event.nativeEvent.locationX,
+        tapY: event.nativeEvent.locationY,
+        fromZoom: from,
+        toZoom: to,
+        panX: livePan.current.x,
+        panY: livePan.current.y,
+        containerWidth: size.width,
+        containerHeight: size.height,
+        imageWidth: image?.width,
+        imageHeight: image?.height,
+      });
+      livePan.current = nextPan;
+      setPan(nextPan);
+    }
+    liveOnZoom.current(to);
+  };
 
   return (
     <View style={[baseStyles.zoomViewport, { width, height }]} {...panResponder.panHandlers}>
-      <ScrollView
-        contentContainerStyle={baseStyles.zoomContent}
-        showsHorizontalScrollIndicator={false}
-        showsVerticalScrollIndicator={false}
-        bounces={false}
-      >
-        {/* The tap target covers the whole viewport even when the page is shorter
-            than the screen, so a tap anywhere on the page enlarges it. */}
-        <Pressable
-          style={[
-            baseStyles.zoomTapTarget,
-            { width: Math.max(frame.width, width), height: Math.max(frame.height, height) },
-          ]}
-          onPress={handleTap}
-          accessibilityRole="button"
-          accessibilityLabel={zoom > 1 ? SCAN_PAGE_ZOOM_OUT_LABEL : SCAN_PAGE_ZOOM_IN_LABEL}
-          testID={testID}
-        >
-          <Image
-            source={{ uri }}
-            style={{ width: frame.width, height: frame.height }}
-            resizeMode="contain"
-          />
-        </Pressable>
-      </ScrollView>
+      {/* vc75: THE PAGE, DRAWN AT ITS ZOOMED FRAME AND PANNED INSIDE THE VIEWPORT.
+          There is no ScrollView any more: the pan is this page's own — clamped to
+          the page's scaled edges, 2D, and driven by the same responder after the
+          double-tap and after a pinch — so the pager cannot steal the drag. */}
+      <View pointerEvents="none" style={[baseStyles.zoomPageBox, { left: shownPan.x, top: shownPan.y }]}>
+        <Image
+          source={{ uri }}
+          style={{ width: frame.width, height: frame.height }}
+          resizeMode="contain"
+        />
+      </View>
+      {/* The tap target covers the whole viewport even when the page is shorter
+          than the screen, so a tap anywhere on the page enlarges it — and a
+          second tap fits it again. */}
+      <Pressable
+        style={[baseStyles.zoomTapTarget, { width, height }]}
+        onPress={handleTap}
+        accessibilityRole="button"
+        accessibilityLabel={zoom > 1 ? SCAN_PAGE_ZOOM_OUT_LABEL : SCAN_PAGE_ZOOM_IN_LABEL}
+        testID={testID}
+      />
     </View>
   );
 };
@@ -428,18 +544,24 @@ const baseStyles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  /** vc74: the page's own box inside the full-screen window. */
+  /**
+   * vc74: the page's own box inside the full-screen window.
+   * vc75: it CLIPS — an enlarged page is panned inside this box, so nothing may
+   * spill past it onto the neighbouring page or under the floating close.
+   */
   zoomViewport: {
     flex: 1,
+    overflow: 'hidden',
   },
-  /** vc74: the scroll content — grows to the viewport so a fitted page sits centred. */
-  zoomContent: {
-    flexGrow: 1,
+  /** vc75: the panned page box — positioned by the pan, at its zoomed frame size. */
+  zoomPageBox: {
+    position: 'absolute',
   },
   /** vc74: the tap target — the whole viewport, so a tap anywhere enlarges the page. */
   zoomTapTarget: {
-    alignItems: 'center',
-    justifyContent: 'center',
+    position: 'absolute',
+    left: 0,
+    top: 0,
   },
   page: {
     flex: 1,
