@@ -83,9 +83,9 @@ export function excerptBadgeIsOutsideTheScorePressable(source: string): boolean 
  * PREDICATE 2 — THE BADGE THAT MOVED OUT MAKES NO TAP CLAIM.
  * The honest-copy rule (services/sampleBadge.ts): "· tap for the full piece" may
  * appear ONLY where tapping the element that CARRIES the badge opens the full
- * score. The chip is plain text now, so no badge on the page may be handed the
- * `full-score-opens-on-tap` state, and the page's excerpt badge states the
- * claim-free `unverified` state explicitly.
+ * score. The badge opens the EXCERPT (vc76 item 1), never the full piece, so no
+ * badge on the page may be handed the `full-score-opens-on-tap` state, and the
+ * page's hosted-score badge states the claim-free `unverified` state explicitly.
  */
 export function excerptBadgeMakesNoTapClaim(source: string): boolean {
   const src = maskComments(source);

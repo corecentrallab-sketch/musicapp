@@ -24,7 +24,7 @@
  * CTA per screen) and it repaints correctly in light mode.
  */
 import React from 'react';
-import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { StyleProp, StyleSheet, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useThemedStyles } from '../services/themeStore';
 import { sampleBadgeLabel, type SampleLibraryState } from '../services/sampleBadge';
@@ -44,6 +44,13 @@ export interface SampleBadgeProps {
    * the library — the only safe default.
    */
   libraryState?: SampleLibraryState | null;
+  /**
+   * vc76 item 1: what a tap on the badge does. Omitted on surfaces where the
+   * badge is plain text (the reader, the editor, Library); supplied by the piece
+   * page where the excerpt can really be opened. NEVER a copy prop — the words
+   * stay derived from the score.
+   */
+  onPress?: () => void;
   /** Layout only (margin/alignment). Never copy. */
   style?: StyleProp<ViewStyle>;
 }
@@ -53,14 +60,37 @@ export const SampleBadge: React.FC<SampleBadgeProps> = ({
   abc,
   isSample,
   libraryState,
+  onPress,
   style,
 }) => {
   const { styles, theme } = useThemedStyles(baseStyles);
   const label = sampleBadgeLabel({ abc, isSample, libraryState });
   if (label === null) return null;
+  const pill = (
+    <View style={[styles.badge, { backgroundColor: theme.chipBg, borderColor: theme.border }]}>
+      <Ionicons name="information-circle-outline" size={13} color={theme.accent} />
+      <Text style={[styles.text, { color: theme.chipText }]} numberOfLines={2}>
+        {label}
+      </Text>
+    </View>
+  );
+  if (typeof onPress === 'function') {
+    return (
+      <TouchableOpacity
+        style={[styles.tapTarget, style]}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityHint="Opens this excerpt in the notation editor"
+        testID="sample-excerpt-badge"
+      >
+        {pill}
+      </TouchableOpacity>
+    );
+  }
   return (
     <View
-      style={[styles.badge, { backgroundColor: theme.chipBg, borderColor: theme.border }, style]}
+      style={[styles.badge, styles.standalone, { backgroundColor: theme.chipBg, borderColor: theme.border }, style]}
       accessibilityRole="text"
       accessibilityLabel={label}
       testID="sample-excerpt-badge"
@@ -78,11 +108,24 @@ const baseStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    alignSelf: 'flex-start',
     borderWidth: 1,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 4,
+    maxWidth: '100%',
+  },
+  /** Plain-text badge: hugs the start of its column, as before vc76. */
+  standalone: {
+    alignSelf: 'flex-start',
+  },
+  /** vc76 item 1: the tappable badge keeps its pill look inside a 44 pt target. */
+  tapTarget: {
+    minHeight: 44,
+    minWidth: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
     maxWidth: '100%',
   },
   text: {

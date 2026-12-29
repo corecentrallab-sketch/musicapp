@@ -18,7 +18,9 @@ import {
   Alert,
   ScrollView,
 } from 'react-native';
-import type { DailyChallengePiece } from '../types';
+import type { DailyChallengePiece, RootStackParamList } from '../types';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ScoreViewer } from '../components/ScoreViewer';
 // WHICH SCORE THIS PAGE IS OFFERING (owner brief 2026-12-13). One resolver decides
 // between the hosted complete score and the bundled melody excerpt, and supplies
@@ -42,6 +44,7 @@ import {
   SAMPLE_LIBRARY_STATE_UNVERIFIED,
 } from '../services/sampleBadge';
 import { resolvePieceAbc } from '../services/pieceAbc';
+import { excerptTapPlan } from '../services/excerptTap';
 import { ShareCard } from '../components/ShareCard';
 import { CoachPracticeCard } from '../components/CoachPracticeCard';
 import { StreakNudgeCard } from '../components/StreakNudgeCard';
@@ -210,16 +213,40 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
    * describe a score the app does not have. '' when there is none (a modern song),
    * which renders no badge at all.
    */
-  const pieceExcerptAbc = useMemo(
+  const pieceExcerpt = useMemo(
     () =>
       resolvePieceAbc({
         abc: piece.abc,
         title: piece.title,
         composer: piece.composer,
         pieceId: piece.id,
-      }).abc,
+      }),
     [piece]
   );
+  const pieceExcerptAbc = pieceExcerpt.abc;
+  /**
+   * WHAT A TAP ON THE EXCERPT BADGE DOES (vc76 item 1). The badge was plain
+   * text with no press handler (owner device pass vc75, 2026-12-26). A tap now
+   * opens the excerpt playback in the Notation Editor — the same door
+   * FindPieceScreen uses for a melody excerpt — but ONLY when
+   * `excerptTapPlan` proves the editor can open this excerpt by its own seed
+   * id; with no openable excerpt the badge stays plain text and offers no tap
+   * (services/excerptTap.ts).
+   */
+  const excerptTap = useMemo(
+    () =>
+      excerptTapPlan({
+        abc: pieceExcerpt.abc,
+        seedPieceId: pieceExcerpt.seed?.pieceId ?? null,
+      }),
+    [pieceExcerpt]
+  );
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const openExcerpt = useCallback(() => {
+    const id = excerptTap.sourcePieceId;
+    if (!id) return;
+    navigation.navigate('NotationEditor', { sourcePieceId: id });
+  }, [excerptTap, navigation]);
   /**
    * WHAT THIS PAGE IS OFFERING, IN WORDS (owner brief 2026-12-13). The page's
    * "View Sheet Music" button already opens the hosted PDF — the complete 4-page
@@ -647,10 +674,12 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
             <Text style={styles.noScoreFormats}>{PARTNER_STORE_FORMATS}</Text>
             {/* No hosted score for this piece, and this page HAS the catalog
                 payload that proves it — so the badge may say the excerpt is the
-                whole of it, and claims no tap. */}
+                whole of it. vc76 item 1: it is a control when the excerpt can
+                be opened (excerptTap.state === 'open'), plain text otherwise. */}
             <SampleBadge
               abc={pieceExcerptAbc}
               libraryState={piecePageLibraryState(piece)}
+              onPress={excerptTap.state === 'open' ? openExcerpt : undefined}
               style={styles.sheetBadge}
             />
           </View>
@@ -675,12 +704,14 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
           its two `flex: 1` pills (services/v46RedLineRail.ts).
           Its state is the claim-free one on purpose: "· tap for the full piece"
           may only appear where tapping the element that carries the badge opens
-          the full score (services/sampleBadge.ts) — the badge is plain text now,
-          and the pill above it is the thing that opens the score. */}
+          the full score (services/sampleBadge.ts). vc76 item 1: the badge is now
+          a 44 pt control that opens the EXCERPT playback in the Notation Editor
+          (excerptTap.state === 'open'); it never claims the full piece. */}
       {piece.sheetMusicUrl && primaryAction ? (
         <SampleBadge
           abc={pieceExcerptAbc}
           libraryState={SAMPLE_LIBRARY_STATE_UNVERIFIED}
+          onPress={excerptTap.state === 'open' ? openExcerpt : undefined}
           style={styles.sheetBadge}
         />
       ) : null}
