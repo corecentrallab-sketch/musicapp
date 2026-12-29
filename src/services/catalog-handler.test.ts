@@ -30,8 +30,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
+  CATALOG_CACHE_CONTROL,
   PIECE_COLUMNS,
   buildCatalogWhere,
+  catalogResponseHeaders,
   handleCatalogDetail,
   handleCatalogList,
   serializePiece,
@@ -404,5 +406,42 @@ describe.skipIf(!LIVE)("LIVE /api/pieces — catalog numbers and nicknames (opt-
     expect(body.piece?.id).toBe(id!);
     expect(body.piece).toHaveProperty("genre");
     expect(Array.isArray(body.piece?.sheet_music_sources)).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Edge cache for the public catalog (owner 2026-12-29, NEON-SPEND-ALERT).
+// The catalog is static data: a 200 response is edge-cacheable (s-maxage=300)
+// so a page view or an app catalogue load does not run a query and wake Neon.
+// Errors must never be cached.
+// ---------------------------------------------------------------------------
+describe("edge cache — catalog 200 responses are cacheable, errors are not", () => {
+  test("CATALOG_CACHE_CONTROL is public, 300s at the edge, browser revalidates", () => {
+    const lower = CATALOG_CACHE_CONTROL.toLowerCase();
+    expect(lower).toContain("public");
+    expect(lower).toContain("s-maxage=300");
+    expect(/max-age=0(\D|$)/.test(lower)).toBe(true);
+    expect(lower).not.toContain("immutable");
+    expect(lower).not.toContain("31536000");
+  });
+
+  test("catalogResponseHeaders adds Cache-Control only when cacheable", () => {
+    const cached = catalogResponseHeaders(true);
+    expect(cached["Cache-Control"]).toBe(CATALOG_CACHE_CONTROL);
+    expect(cached["Access-Control-Allow-Origin"]).toBe("*");
+    const plain = catalogResponseHeaders(false);
+    expect(plain["Cache-Control"]).toBeUndefined();
+    expect(plain["Access-Control-Allow-Origin"]).toBe("*");
+  });
+
+  test("both 200 paths pass cacheable=true and no error path does (source scan)", () => {
+    const src = readFileSync(new URL("./catalog-handler.ts", import.meta.url), "utf8");
+    const listFn = src.slice(src.indexOf("export async function handleCatalogList"));
+    const detailFn = src.slice(src.indexOf("export async function handleCatalogDetail"));
+    expect(listFn).toMatch(/return corsJson\(\s*\{\s*success: true,[\s\S]*?\},\s*200,\s*true,\s*\);/);
+    expect(detailFn).toMatch(/return corsJson\(\s*\{\s*success: true,[\s\S]*?\},\s*200,\s*true,\s*\);/);
+    const errorCalls = src.match(/corsJson\(\s*\{\s*success: false[^;]*;/g) ?? [];
+    expect(errorCalls.length).toBeGreaterThan(0);
+    for (const call of errorCalls) expect(call).not.toContain("true");
   });
 });

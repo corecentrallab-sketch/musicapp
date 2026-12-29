@@ -83,6 +83,30 @@ const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Headers": "Content-Type, Accept",
 };
 
+/**
+ * EDGE CACHE FOR THE PUBLIC CATALOG (owner 2026-12-29, NEON-SPEND-ALERT).
+ *
+ * Before this, `/api/pieces` answered `cache-control: public, max-age=0,
+ * must-revalidate` with `x-vercel-cache: MISS` on every call, so every library
+ * page view and every app catalogue load ran a SQL query and woke Neon compute
+ * (~5.3 compute hours/day on a 595-row catalogue). The catalogue is static
+ * data — it changes only when a piece is added. The Vercel edge may keep a
+ * response for 300s and serve it stale for up to 600s while it revalidates;
+ * the browser still revalidates every time (max-age=0).
+ *
+ * Applied ONLY to the 200 success responses (handleCatalogList and
+ * handleCatalogDetail). A 4xx/5xx must never be cached at the edge.
+ */
+export const CATALOG_CACHE_CONTROL =
+  "public, max-age=0, s-maxage=300, stale-while-revalidate=600";
+
+/** Response headers for a catalog JSON reply: CORS always, Cache-Control when cacheable. */
+export function catalogResponseHeaders(cacheable: boolean): Record<string, string> {
+  return cacheable
+    ? { ...CORS_HEADERS, "Cache-Control": CATALOG_CACHE_CONTROL }
+    : { ...CORS_HEADERS };
+}
+
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;
 /**
@@ -179,8 +203,8 @@ interface SheetSourceRow {
   created_at: Date | string;
 }
 
-function corsJson(body: Record<string, unknown>, status = 200): Response {
-  return Response.json(body, { status, headers: CORS_HEADERS });
+function corsJson(body: Record<string, unknown>, status = 200, cacheable = false): Response {
+  return Response.json(body, { status, headers: catalogResponseHeaders(cacheable) });
 }
 
 /** Escape LIKE wildcards so user input matches literally, never as patterns. */
@@ -492,13 +516,18 @@ export async function handleCatalogList(req: Request): Promise<Response> {
       [...params, limit, offset],
     )) as unknown as PieceRow[];
 
-    return corsJson({
-      success: true,
-      total,
-      offset,
-      limit,
-      pieces: rows.map(serializePiece),
-    });
+    // 200 success only: edge-cacheable (s-maxage=300, see CATALOG_CACHE_CONTROL).
+    return corsJson(
+      {
+        success: true,
+        total,
+        offset,
+        limit,
+        pieces: rows.map(serializePiece),
+      },
+      200,
+      true,
+    );
   } catch (err) {
     console.error("[catalog] search failed:", err);
     return corsJson({ success: false, error: "catalog unavailable" }, 503);
@@ -544,13 +573,18 @@ export async function handleCatalogDetail(req: Request): Promise<Response> {
       [id],
     )) as unknown as SheetSourceRow[];
 
-    return corsJson({
-      success: true,
-      piece: {
-        ...serializePiece(rows[0]),
-        sheet_music_sources: sources.map(serializeSource),
+    // 200 success only: edge-cacheable (s-maxage=300, see CATALOG_CACHE_CONTROL).
+    return corsJson(
+      {
+        success: true,
+        piece: {
+          ...serializePiece(rows[0]),
+          sheet_music_sources: sources.map(serializeSource),
+        },
       },
-    });
+      200,
+      true,
+    );
   } catch (err) {
     console.error("[catalog] detail lookup failed:", err);
     return corsJson({ success: false, error: "catalog unavailable" }, 503);
