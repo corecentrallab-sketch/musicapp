@@ -108,9 +108,12 @@ export function hostedPdfProvedBeforeShare(source: string): boolean {
   const infoAt = host.indexOf('FileSystem.getInfoAsync(uri, { size: true })');
   const readAt = host.indexOf('readScorePdfBase64(uri)');
   const proofAt = host.indexOf('hostedPdfFileProblem(fileInfo, readBack, pageCount)');
-  const shareAt = host.indexOf('Sharing.shareAsync(uri, {');
+  // vc77 item 1: the hand-over is the NoteSnap share module's FileProvider path
+  // (ClipData + read grant to resolved targets and Gmail), never expo-sharing.
+  const shareAt = host.indexOf('shareFile(uri, SCORE_PDF_MIME_TYPE,');
   if (infoAt < 0 || readAt < 0 || proofAt < 0 || shareAt < 0) return false;
   if (!(infoAt < proofAt && readAt < proofAt && proofAt < shareAt)) return false;
+  if (host.indexOf('Sharing.shareAsync(') >= 0) return false;
 
   // THE REFUSAL: a problem returns the failed outcome (with its message) and
   // the share intent below is never launched.
@@ -119,10 +122,10 @@ export function hostedPdfProvedBeforeShare(source: string): boolean {
     return false;
   }
 
-  // THE HAND-OVER is the FileProvider path, as a PDF.
+  // THE HAND-OVER carries the PDF mime type and a dialog title naming the score.
   const shareCall = host.slice(shareAt, shareAt + 240);
-  if (!/mimeType: SCORE_PDF_MIME_TYPE/.test(shareCall)) return false;
-  return /UTI: 'com\.adobe\.pdf'/.test(shareCall);
+  if (!/SCORE_PDF_MIME_TYPE/.test(shareCall)) return false;
+  return /full score \(PDF\)/.test(shareCall);
 }
 
 /**

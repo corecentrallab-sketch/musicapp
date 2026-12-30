@@ -477,7 +477,7 @@ function deviceAssertsEditionBeforeShare(source: string): boolean {
   if (end < 0) return false;
   const body = s.slice(helper, end);
   const proofAt = body.indexOf('pdfEditionCheck(');
-  const shareAt = body.indexOf('Sharing.shareAsync(');
+  const shareAt = body.indexOf('shareFile(uri, SCORE_PDF_MIME_TYPE,');
   if (proofAt < 0 || shareAt < 0 || proofAt > shareAt) return false;
   // The share URI comes from the tuple, never a title-built string.
   if (body.indexOf('hostedScoreFileName(title, edition)') < 0) return false;

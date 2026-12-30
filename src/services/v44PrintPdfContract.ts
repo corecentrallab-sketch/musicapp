@@ -89,8 +89,11 @@ export function pdfIsValidatedAndShared(source: string): boolean {
   if (src.length < 3000) return false;
   if (src.indexOf('validateScorePdf(') < 0) return false;
   if (src.indexOf('takePdfReadBackProblem(') < 0) return false;
-  if (src.indexOf('Sharing.shareAsync(') < 0) return false;
-  if (src.indexOf('mimeType: SCORE_PDF_MIME_TYPE') < 0) return false;
+  // vc77 item 1: the hand-over goes through the NoteSnap share module (ClipData +
+  // read grant to resolved targets and Gmail), never expo-sharing's shareAsync.
+  if (src.indexOf('shareFile(uri, SCORE_PDF_MIME_TYPE,') < 0) return false;
+  if (src.indexOf('Sharing.shareAsync(') >= 0) return false;
+  if (src.indexOf('SCORE_PDF_MIME_TYPE') < 0) return false;
   // The name comes from the ONE honest builder, never a typed string.
   if (src.indexOf('scorePdfFileName(') < 0) return false;
   return true;

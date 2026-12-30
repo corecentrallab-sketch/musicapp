@@ -130,7 +130,7 @@ function deviceExportsTheHostedFile(source: string): boolean {
   if (end < 0) return false;
   const body = s.slice(helper, end);
   if (body.indexOf('downloadAsync(') < 0) return false;
-  if (body.indexOf('Sharing.shareAsync(') < 0) return false;
+  if (body.indexOf('shareFile(uri, SCORE_PDF_MIME_TYPE,') < 0) return false;
   // A hosted export never engraves: the ABC builder is not in this helper.
   if (body.indexOf('buildScorePdf(') >= 0) return false;
   return true;

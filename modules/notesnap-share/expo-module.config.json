@@ -1,0 +1,7 @@
+{
+  "name": "notesnap-share",
+  "platforms": ["android"],
+  "android": {
+    "modules": ["expo.modules.notesnapshare.NoteSnapShareModule"]
+  }
+}

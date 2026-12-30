@@ -361,6 +361,8 @@
     "scripts/vc75ScanZoomPan.test.ts",
     "src/services/excerptTap.ts",
     "src/services/vc76ExcerptTapContract.ts",
-    "scripts/vc76ExcerptTap.test.ts"
+    "scripts/vc76ExcerptTap.test.ts",
+    "src/services/vc77GmailShareContract.ts",
+    "scripts/vc77GmailShare.test.ts"
   ]
 }

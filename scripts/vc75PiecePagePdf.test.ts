@@ -229,11 +229,15 @@ assert(
   'the device half reads the file size off disk before sharing',
 );
 assert(
-  device.indexOf('Sharing.shareAsync(uri, {') >= 0,
-  'the file is handed to expo-sharing (its FileProvider path), not to a bare intent',
+  device.indexOf('shareFile(uri, SCORE_PDF_MIME_TYPE,') >= 0,
+  'the file is handed to the NoteSnap share module (FileProvider path), not a bare intent',
 );
 assert(
-  device.indexOf('hostedPdfFileProblem(') < device.indexOf('Sharing.shareAsync(uri, {'),
+  device.indexOf('Sharing.shareAsync(') < 0,
+  'the device half no longer uses expo-sharing shareAsync',
+);
+assert(
+  device.indexOf('hostedPdfFileProblem(') < device.indexOf('shareFile(uri, SCORE_PDF_MIME_TYPE,'),
   'the proof runs BEFORE the share intent',
 );
 
