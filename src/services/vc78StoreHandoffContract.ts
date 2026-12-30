@@ -112,6 +112,46 @@ export function purchaseWebViewSilentRetryBeforeNotice(source: string): boolean 
   return retryAt < usedAt && usedAt < returnAt && returnAt < noticeAt;
 }
 
+/**
+ * THE PRODUCTION URL BAR (vc78, owner-approved): on screen in EVERY build
+ * (never `__DEV__`-gated), showing host + path + query of the page the WebView
+ * is actually on, and updated on navigation / redirects.
+ */
+export function purchaseWebViewUrlBarAlwaysVisible(source: string): boolean {
+  const src = maskComments(source);
+  if (src.indexOf('STORE_URL_BAR_TESTID') < 0 || src.indexOf('storeUrlBarText') < 0) return false;
+  // The bar's state starts at the URL being loaded and resets when it changes.
+  if (src.indexOf('const [pageUrl, setPageUrl] = React.useState(activeUrl);') < 0) return false;
+  // The bar reads the LIVE page URL through the pure formatter.
+  const textAt = src.indexOf('const urlBarText = storeUrlBarText(pageUrl);');
+  if (textAt < 0) return false;
+  // The bar element carries the stable testID, is NOT gated on __DEV__, and
+  // renders the formatted URL.
+  const barAt = src.indexOf('const urlBar =', textAt);
+  if (barAt < 0) return false;
+  const bar = src.slice(barAt, barAt + 500);
+  if (bar.indexOf('__DEV__') >= 0) return false;
+  if (bar.indexOf('testID={STORE_URL_BAR_TESTID}') < 0) return false;
+  if (bar.indexOf('{urlBarText}') < 0) return false;
+  // Rendered from the shared header — unconditionally, in BOTH arms of the shell.
+  const headerAt = src.indexOf('const header = (', barAt);
+  if (headerAt < 0) return false;
+  const headerBlock = src.slice(headerAt, headerAt + 700);
+  if (headerBlock.indexOf('{urlBar}') < 0) return false;
+  if (headerBlock.indexOf('__DEV__') >= 0) return false;
+  if ((src.match(/\{header\}/g) || []).length < 2) return false;
+  // Navigation / redirects update the bar to the page on screen.
+  const navAt = src.indexOf('onNavigationStateChange={(nav) => {');
+  if (navAt < 0) return false;
+  const nav = src.slice(navAt, navAt + 300);
+  if (nav.indexOf('setPageUrl(nav.url)') < 0) return false;
+  // A load that starts also resets the bar to the URL it is loading.
+  const startAt = src.indexOf('onLoadStart={(e) => {');
+  if (startAt < 0) return false;
+  const start = src.slice(startAt, startAt + 900);
+  return start.indexOf('setPageUrl(started)') >= 0;
+}
+
 /** The hosted score PDF is downloaded to a temp name and renamed before share. */
 export function hostedScoreFinalizedBeforeShare(source: string): boolean {
   const src = maskComments(source);

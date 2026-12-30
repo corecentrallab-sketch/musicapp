@@ -33,6 +33,7 @@ import {
   STORE_ATTRIBUTION_READOUT_TESTID,
   STORE_HANDOFF_LOG_TAG,
   STORE_SMD_AFFILIATE_ID,
+  STORE_URL_BAR_TESTID,
   STORE_VSM_AFFILIATE_CODE,
   isHttpsStoreUrl,
   storeAttributionReadout,
@@ -43,6 +44,7 @@ import {
   storeParamValue,
   storeProviderFor,
   storeQueryParams,
+  storeUrlBarText,
   storeUrlKeepsAttribution,
 } from '../src/services/storeHandoff';
 import {
@@ -69,6 +71,7 @@ import {
   purchaseWebViewModalReadyGate,
   purchaseWebViewReadoutIsDevOnly,
   purchaseWebViewSilentRetryBeforeNotice,
+  purchaseWebViewUrlBarAlwaysVisible,
   purchaseWebViewWiresStoreHandoff,
   takePdfYieldsBeforeBuild,
   takeSheetShowsPreparingPdfLabel,
@@ -268,6 +271,46 @@ assert(
   'the QA readout has a stable testID for the device checklist',
 );
 
+// ─── 2b. THE PRODUCTION URL BAR TEXT (host + path + query) ─────────────
+
+console.log('\n=== 2b. the production URL bar text: host + path + query ===');
+
+const smdBar = storeUrlBarText(smd);
+assert(
+  smdBar.indexOf('tid=67650&affiliateId=67650') >= 0,
+  'the SMD URL bar shows tid=67650&affiliateId=67650',
+);
+assert(
+  smdBar.indexOf('sheetmusicdirect.com/') === 0 || smdBar.indexOf('sheetmusicdirect.com/') > 0,
+  'the SMD URL bar shows the host and path',
+);
+assert(smdBar.indexOf('https://') < 0, 'the URL bar drops the scheme (host + path + query only)');
+assert(
+  smdBar.indexOf('query=') >= 0 && smdBar.indexOf('query=') < smdBar.indexOf('tid=67650'),
+  'the SMD URL bar shows the path + full query in URL order',
+);
+assert(
+  storeUrlBarText('https://www.sheetmusicdirect.com/en-US/Search.aspx?a=1#frag') ===
+    'www.sheetmusicdirect.com/en-US/Search.aspx?a=1',
+  'the URL bar drops the #fragment and keeps host + path + query',
+);
+assert(
+  storeUrlBarText('https://www.musicnotes.com') === 'www.musicnotes.com/',
+  'a bare host gets a / path',
+);
+
+const mnBar = storeUrlBarText(musicnotes);
+assert(mnBar.indexOf('w=') >= 0, 'the Musicnotes URL bar keeps its own w= search query');
+assert(
+  mnBar.indexOf('tid') < 0 && mnBar.indexOf('affiliateId') < 0 && mnBar.indexOf('af=') < 0,
+  'the Musicnotes URL bar carries NO SMD (tid/affiliateId) or VSM (af=) parameter — nothing leaks',
+);
+assert(
+  storeParamValue(musicnotes, 'w') === TRICKY_TITLE &&
+    mnBar.indexOf('musicnotes.com/') >= 0,
+  'the Musicnotes URL bar shows the host + path + w= query',
+);
+
 // ─── 3. PURCHASEWEBVIEW WIRING (positive + mutation probes) ────────────
 
 console.log('\n=== 3. PurchaseWebView: log line, __DEV__ readout, modal gate, silent retry ===');
@@ -279,6 +322,14 @@ assert(purchaseWebViewModalReadyGate(purchase), 'the WebView mounts only after t
 assert(
   purchaseWebViewSilentRetryBeforeNotice(purchase),
   'a failed load is silently retried once before the notice speaks',
+);
+assert(
+  purchaseWebViewUrlBarAlwaysVisible(purchase),
+  'the production URL bar (host + path + query) is rendered in every build and follows navigation',
+);
+assert(
+  STORE_URL_BAR_TESTID === 'store-url-bar',
+  'the URL bar has a stable testID for the device checklist',
 );
 
 // Mutation probes — reintroduce each defect, the guard must fail.
@@ -305,6 +356,28 @@ const noSilentRetry = mutate(
 assert(
   noSilentRetry !== purchase && !purchaseWebViewSilentRetryBeforeNotice(noSilentRetry),
   'mutation: removing the silent retry fails the guard',
+);
+
+// The URL bar must be production-visible and must follow navigation.
+const devOnlyBar = mutate(purchase, '{urlBar}', '{__DEV__ ? urlBar : null}');
+assert(
+  devOnlyBar !== purchase && !purchaseWebViewUrlBarAlwaysVisible(devOnlyBar),
+  'mutation: gating the URL bar on __DEV__ fails the guard',
+);
+const noNavUpdate = mutate(purchase, 'setPageUrl(nav.url);', 'setPageUrl(pageUrl);');
+assert(
+  noNavUpdate !== purchase && !purchaseWebViewUrlBarAlwaysVisible(noNavUpdate),
+  'mutation: freezing the URL bar at the initial URL fails the guard',
+);
+const staticBar = mutate(purchase, 'const urlBarText = storeUrlBarText(pageUrl);', 'const urlBarText = storeUrlBarText(activeUrl);');
+assert(
+  staticBar !== purchase && !purchaseWebViewUrlBarAlwaysVisible(staticBar),
+  'mutation: formatting the route URL instead of the live page URL fails the guard',
+);
+const noBar = mutate(purchase, 'testID={STORE_URL_BAR_TESTID}', '');
+assert(
+  noBar !== purchase && !purchaseWebViewUrlBarAlwaysVisible(noBar),
+  'mutation: dropping the URL bar element fails the guard',
 );
 
 // ─── 4. ATOMIC FINALIZE IN scorePdfDevice ─────────────────────────────

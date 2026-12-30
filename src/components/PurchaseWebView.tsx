@@ -116,8 +116,10 @@ import { probeDeviceOffline } from '../services/deviceConnectivity';
 import { AFFILIATE_DISCLOSURE } from '../services/v471bMoneyCta';
 import {
   STORE_ATTRIBUTION_READOUT_TESTID,
+  STORE_URL_BAR_TESTID,
   storeAttributionReadout,
   storeLaunchLogLine,
+  storeUrlBarText,
 } from '../services/storeHandoff';
 
 /**
@@ -243,6 +245,17 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
   const hasPage = activeUrl.length > 0;
 
   /**
+   * THE PRODUCTION URL BAR'S LIVE VALUE (vc78, owner-approved): the URL the
+   * WebView is actually showing — host + path + query. It starts at the URL
+   * being loaded and follows every navigation / redirect the WebView reports.
+   * Rendered in EVERY build: NOT `__DEV__`-gated.
+   */
+  const [pageUrl, setPageUrl] = React.useState(activeUrl);
+  React.useEffect(() => {
+    setPageUrl(activeUrl);
+  }, [activeUrl, attempt]);
+
+  /**
    * ASK THE DEVICE, DO NOT ASSUME. The locked offline sentence is printed only
    * when the device itself reports no network (`deviceConnectivity.deviceIsOffline`
    * — a strict `isConnected === false`). Our own API being unreachable is NOT a
@@ -361,17 +374,40 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
     </Text>
   ) : null;
 
+  /**
+   * THE PRODUCTION URL BAR (vc78, owner-approved): the page's host + path +
+   * query, on screen in EVERY build (never `__DEV__`-gated), above the page it
+   * describes and in both arms of the shell.
+   */
+  const urlBarText = storeUrlBarText(pageUrl);
+  const urlBar =
+    urlBarText.length > 0 ? (
+      <View style={styles.urlBar}>
+        <Text
+          style={styles.urlBarText}
+          testID={STORE_URL_BAR_TESTID}
+          numberOfLines={1}
+          ellipsizeMode="middle"
+        >
+          {urlBarText}
+        </Text>
+      </View>
+    ) : null;
+
   // Mounted in both arms, so the user is never stranded on either.
   const header = (
-    <View style={styles.header}>
-      <TouchableOpacity style={styles.back} onPress={onClose}>
-        <Text style={styles.backText}>← Back to NoteSnap</Text>
-      </TouchableOpacity>
-      <Text style={styles.title} numberOfLines={1}>
-        {title}
-      </Text>
-      {devReadout}
-    </View>
+    <>
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.back} onPress={onClose}>
+          <Text style={styles.backText}>← Back to NoteSnap</Text>
+        </TouchableOpacity>
+        <Text style={styles.title} numberOfLines={1}>
+          {title}
+        </Text>
+        {devReadout}
+      </View>
+      {urlBar}
+    </>
   );
 
   // THE ONE DECISION for both branches. `offline` is only ever true when the
@@ -466,7 +502,7 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
             style={failure !== null ? styles.webviewHidden : styles.webview}
             javaScriptEnabled
             domStorageEnabled
-            onLoadStart={() => {
+            onLoadStart={(e) => {
               clearLoadTimer();
               rendered.current = false;
               pendingHttp.current = null;
@@ -479,6 +515,17 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
                   } seconds.`,
                 );
               }, PURCHASE_LOAD_TIMEOUT_MS);
+              // The URL bar follows the load that is actually starting.
+              const started = e?.nativeEvent?.url;
+              if (typeof started === 'string' && started.length > 0) setPageUrl(started);
+            }}
+            // THE URL BAR FOLLOWS NAVIGATION AND REDIRECTS (vc78): every page the
+            // WebView lands on (a store redirect, a search submit, the second
+            // door) updates the bar to the URL on screen.
+            onNavigationStateChange={(nav) => {
+              if (nav && typeof nav.url === 'string' && nav.url.length > 0) {
+                setPageUrl(nav.url);
+              }
             }}
             onLoadEnd={() => {
               clearLoadTimer();
@@ -545,6 +592,13 @@ const baseStyles = StyleSheet.create({
     lineHeight: 14,
     marginTop: 4,
   },
+  // THE PRODUCTION URL BAR (vc78): host + path + query of the page on screen.
+  urlBar: {
+    backgroundColor: '#0F1A33',
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+  },
+  urlBarText: { color: '#C9D4EA', fontSize: 11, lineHeight: 15 },
   // THE STRIP over a page that rendered with a problem (12-13). Compact and
   // above the store's own page — it never covers it, because the page is the
   // thing the user tapped for.

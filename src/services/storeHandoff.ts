@@ -35,6 +35,27 @@ export const STORE_VSM_AFFILIATE_CODE = 'notesnap';
 export const STORE_HANDOFF_LOG_TAG = 'NoteSnapStoreHandoff';
 /** The QA readout's testID (rendered only when `__DEV__`). */
 export const STORE_ATTRIBUTION_READOUT_TESTID = 'store-attribution-readout';
+/** The production URL bar's testID (rendered in EVERY build — not `__DEV__`). */
+export const STORE_URL_BAR_TESTID = 'store-url-bar';
+
+/**
+ * THE PRODUCTION URL BAR TEXT (owner-approved, vc78): the page's host + path +
+ * query, exactly as the WebView is loading it — no scheme, no fragment. Shown on
+ * screen in every build so the affiliate parameters that actually reached the
+ * store can be read from the device itself. Written with a regex (no `new URL`)
+ * so it runs in Hermes and a malformed address degrades to the raw text.
+ */
+export function storeUrlBarText(url: unknown): string {
+  const text = typeof url === 'string' ? url.trim() : '';
+  if (text === '') return '';
+  const noHash = text.replace(/#[\s\S]*$/, '');
+  const match = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]+)([^?#]*)(\?[\s\S]*)?$/i.exec(noHash);
+  if (!match) return noHash;
+  const host = match[1].toLowerCase();
+  const path = match[2] === '' ? '/' : match[2];
+  const query = match[3] ?? '';
+  return `${host}${path}${query}`;
+}
 
 /** Is this a usable https store URL at all? (Anything else is not a store page.) */
 export function isHttpsStoreUrl(url: unknown): boolean {
