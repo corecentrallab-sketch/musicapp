@@ -41,7 +41,7 @@
 import { normalizePieceKey } from './pieceAbc';
 import {
   editionKey,
-  editionRevision,
+  hostedEditionRefFor,
   type ScoreEditionRef,
 } from './scoreEdition';
 
@@ -73,13 +73,18 @@ export interface HostedScoreRow {
   scoreRevision: string;
 }
 
-/** The tuple identity of a found hosted row — the only key a file is named by. */
+/**
+ * The tuple identity of a found hosted row — the only key a file is named by.
+ * vc78: ONE derivation (`hostedEditionRefFor`), shared with the piece page.
+ */
 export function hostedEditionRef(row: HostedScoreRow): ScoreEditionRef {
-  return {
+  return hostedEditionRefFor({
     pieceId: row.pieceId,
-    editionKind: 'hosted',
-    scoreRevision: row.scoreRevision,
-  };
+    url: row.url,
+    pageCount: row.pageCount,
+    isComplete: row.isComplete,
+    verifiedAt: row.verifiedAt,
+  });
 }
 
 /** A row's hosted URL, whichever naming the payload used. */
@@ -177,7 +182,13 @@ export function pickHostedRow(rows: unknown, input: HostedScoreLookup): HostedSc
       licence: rowText(row, 'licence', 'licence'),
       editionSource: rowText(row, 'editionSource', 'edition_source'),
       editionKind: 'hosted',
-      scoreRevision: editionRevision({ url, pageCount, isComplete, verifiedAt }),
+      scoreRevision: hostedEditionRefFor({
+        pieceId: id,
+        url,
+        pageCount,
+        isComplete,
+        verifiedAt,
+      }).scoreRevision,
     });
   }
   if (matches.length === 0) return null;

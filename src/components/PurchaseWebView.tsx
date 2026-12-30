@@ -114,6 +114,13 @@ import {
 } from '../services/errorSurfaces';
 import { probeDeviceOffline } from '../services/deviceConnectivity';
 import { AFFILIATE_DISCLOSURE } from '../services/v471bMoneyCta';
+import {
+  STORE_ATTRIBUTION_READOUT_TESTID,
+  STORE_URL_BAR_TESTID,
+  storeAttributionReadout,
+  storeLaunchLogLine,
+  storeUrlBarText,
+} from '../services/storeHandoff';
 
 /**
  * ~12 s: long enough for a slow-but-working retailer page, short enough that an
@@ -203,6 +210,21 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
   // Did the current page finish loading? (onHttpError can arrive either side of
   // onLoadEnd, so the handler asks rather than assumes.)
   const rendered = React.useRef(false);
+  /**
+   * THE MODAL-READY GATE (vc78 P0 — the owner's first-tap failure). A WebView
+   * mounted in the same commit as its Modal can fire its first load before the
+   * dialog is attached to the window; the load errors out and the shell used to
+   * show "NoteSnap could not open that store page" on the first tap, with the
+   * second tap ("Try again") loading fine. The WebView is mounted only once the
+   * Modal's own `onShow` has fired (with a short fallback so a platform that
+   * never calls `onShow` still loads).
+   */
+  const [modalReady, setModalReady] = React.useState(false);
+  /**
+   * ONE SILENT RETRY BEFORE THE NOTICE (vc78 P0): the first load that fails is
+   * re-mounted once without showing the notice; only a second failure speaks.
+   */
+  const silentRetryUsed = React.useRef(false);
 
   const clearLoadTimer = React.useCallback(() => {
     if (loadTimer.current !== null) {
@@ -221,6 +243,17 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
   const givenUrl = typeof url === 'string' ? url.trim() : '';
   const activeUrl = alternate ?? givenUrl;
   const hasPage = activeUrl.length > 0;
+
+  /**
+   * THE PRODUCTION URL BAR'S LIVE VALUE (vc78, owner-approved): the URL the
+   * WebView is actually showing — host + path + query. It starts at the URL
+   * being loaded and follows every navigation / redirect the WebView reports.
+   * Rendered in EVERY build: NOT `__DEV__`-gated.
+   */
+  const [pageUrl, setPageUrl] = React.useState(activeUrl);
+  React.useEffect(() => {
+    setPageUrl(activeUrl);
+  }, [activeUrl, attempt]);
 
   /**
    * ASK THE DEVICE, DO NOT ASSUME. The locked offline sentence is printed only
@@ -255,6 +288,25 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
     };
   }, [givenUrl, askOffline]);
 
+  // THE MODAL-READY FALLBACK: if the platform never calls the Modal's `onShow`,
+  // open the gate shortly after mount rather than leaving a header over nothing.
+  React.useEffect(() => {
+    if (!hasPage || modalReady) return undefined;
+    const timer = setTimeout(() => setModalReady(true), 500);
+    return () => clearTimeout(timer);
+  }, [hasPage, modalReady]);
+
+  /**
+   * THE OUTBOUND STORE LAUNCH LOG (vc78 P0): one structured logcat line per
+   * store page launch — provider, host, parameter KEYS and the attribution
+   * verdict. `storeLaunchLogLine` carries NO parameter value, so no token or
+   * affiliate value can ever reach the production log.
+   */
+  React.useEffect(() => {
+    if (!hasPage) return;
+    console.log(storeLaunchLogLine(activeUrl));
+  }, [activeUrl, attempt, hasPage]);
+
   /**
    * RELOAD THE PAGE THE USER IS LOOKING AT — not the route's original URL. It
    * keeps the second door's choice (and the `tried` list, so the door cannot loop
@@ -272,13 +324,22 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
   const fail = React.useCallback(
     (detail: string) => {
       clearLoadTimer();
+      // ONE SILENT RETRY (vc78 P0): a first load that failed (transport error,
+      // timeout) is re-mounted once before the notice is shown — "Try again"
+      // must not be necessary for a normal catalog entry.
+      if (hasPage && !silentRetryUsed.current) {
+        silentRetryUsed.current = true;
+        setPageStatus(null);
+        setAttempt((n) => n + 1);
+        return;
+      }
       setFailure(detail);
       setOffline(false);
       void askOffline().then((answer) => {
         if (answer === true) setOffline(true);
       });
     },
-    [askOffline, clearLoadTimer],
+    [askOffline, clearLoadTimer, hasPage],
   );
 
   /** Take the second door: remember the store we are leaving, then load the other. */
@@ -293,6 +354,7 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
       setFailure(null);
       setOffline(false);
       setPageStatus(null);
+      silentRetryUsed.current = false;
       setAttempt((n) => n + 1);
     },
     [activeUrl, clearLoadTimer],
@@ -300,16 +362,52 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
 
   if (url === null) return null;
 
+  /**
+   * THE QA ATTRIBUTION READOUT (vc78 P0): parameter VALUES for an on-device
+   * tester to confirm attribution on any piece. Gated on `__DEV__` at the render
+   * site — a release bundle never mounts it. The production log line above is
+   * the value-free counterpart.
+   */
+  const devReadout = __DEV__ ? (
+    <Text style={styles.devReadout} testID={STORE_ATTRIBUTION_READOUT_TESTID}>
+      {storeAttributionReadout(activeUrl)}
+    </Text>
+  ) : null;
+
+  /**
+   * THE PRODUCTION URL BAR (vc78, owner-approved): the page's host + path +
+   * query, on screen in EVERY build (never `__DEV__`-gated), above the page it
+   * describes and in both arms of the shell.
+   */
+  const urlBarText = storeUrlBarText(pageUrl);
+  const urlBar =
+    urlBarText.length > 0 ? (
+      <View style={styles.urlBar}>
+        <Text
+          style={styles.urlBarText}
+          testID={STORE_URL_BAR_TESTID}
+          numberOfLines={1}
+          ellipsizeMode="middle"
+        >
+          {urlBarText}
+        </Text>
+      </View>
+    ) : null;
+
   // Mounted in both arms, so the user is never stranded on either.
   const header = (
-    <View style={styles.header}>
-      <TouchableOpacity style={styles.back} onPress={onClose}>
-        <Text style={styles.backText}>← Back to NoteSnap</Text>
-      </TouchableOpacity>
-      <Text style={styles.title} numberOfLines={1}>
-        {title}
-      </Text>
-    </View>
+    <>
+      <View style={styles.header}>
+        <TouchableOpacity style={styles.back} onPress={onClose}>
+          <Text style={styles.backText}>← Back to NoteSnap</Text>
+        </TouchableOpacity>
+        <Text style={styles.title} numberOfLines={1}>
+          {title}
+        </Text>
+        {devReadout}
+      </View>
+      {urlBar}
+    </>
   );
 
   // THE ONE DECISION for both branches. `offline` is only ever true when the
@@ -387,58 +485,75 @@ export const PurchaseWebView: React.FC<PurchaseWebViewProps> = ({
       animationType="slide"
       presentationStyle="fullScreen"
       transparent={false}
+      onShow={() => setModalReady(true)}
       onRequestClose={onClose}
     >
       <View style={styles.container}>
         {header}
         {strip}
         {failure !== null && panel}
-        <WebView
-          key={attempt}
-          source={{ uri: activeUrl }}
-          style={failure !== null ? styles.webviewHidden : styles.webview}
-          javaScriptEnabled
-          domStorageEnabled
-          onLoadStart={() => {
-            clearLoadTimer();
-            rendered.current = false;
-            pendingHttp.current = null;
-            setPageStatus(null);
-            loadTimer.current = setTimeout(() => {
-              loadTimer.current = null;
-              fail(
-                `The retailer page did not finish loading within ${
-                  PURCHASE_LOAD_TIMEOUT_MS / 1000
-                } seconds.`,
-              );
-            }, PURCHASE_LOAD_TIMEOUT_MS);
-          }}
-          onLoadEnd={() => {
-            clearLoadTimer();
-            rendered.current = true;
-            const pending = pendingHttp.current;
-            pendingHttp.current = null;
-            // The page rendered: it stays. The status only earns a strip.
-            if (pending !== null) setPageStatus(pending);
-          }}
-          onError={(e) => {
-            // A transport failure: nothing rendered, so the notice is honest.
-            fail(describeFailure(e.nativeEvent));
-          }}
-          onHttpError={(e) => {
-            // NOT a failure. Both retailers answer 403/404 on a page that really
-            // renders (SMD's "No Results", Musicnotes' challenge), and this branch
-            // used to hide that page behind "NoteSnap could not open that store
-            // page". Hold the status until the load settles; the strip uses it.
-            const status = e?.nativeEvent?.statusCode;
-            const held = typeof status === 'number' && status > 0 ? status : 0;
-            if (rendered.current) {
-              setPageStatus(held);
-            } else {
-              pendingHttp.current = held;
-            }
-          }}
-        />
+        {/* THE MODAL-READY GATE (vc78 P0): the WebView mounts only after the
+            Modal is presented, so the first load cannot error out before the
+            dialog is on screen. */}
+        {modalReady ? (
+          <WebView
+            key={attempt}
+            source={{ uri: activeUrl }}
+            style={failure !== null ? styles.webviewHidden : styles.webview}
+            javaScriptEnabled
+            domStorageEnabled
+            onLoadStart={(e) => {
+              clearLoadTimer();
+              rendered.current = false;
+              pendingHttp.current = null;
+              setPageStatus(null);
+              loadTimer.current = setTimeout(() => {
+                loadTimer.current = null;
+                fail(
+                  `The retailer page did not finish loading within ${
+                    PURCHASE_LOAD_TIMEOUT_MS / 1000
+                  } seconds.`,
+                );
+              }, PURCHASE_LOAD_TIMEOUT_MS);
+              // The URL bar follows the load that is actually starting.
+              const started = e?.nativeEvent?.url;
+              if (typeof started === 'string' && started.length > 0) setPageUrl(started);
+            }}
+            // THE URL BAR FOLLOWS NAVIGATION AND REDIRECTS (vc78): every page the
+            // WebView lands on (a store redirect, a search submit, the second
+            // door) updates the bar to the URL on screen.
+            onNavigationStateChange={(nav) => {
+              if (nav && typeof nav.url === 'string' && nav.url.length > 0) {
+                setPageUrl(nav.url);
+              }
+            }}
+            onLoadEnd={() => {
+              clearLoadTimer();
+              rendered.current = true;
+              const pending = pendingHttp.current;
+              pendingHttp.current = null;
+              // The page rendered: it stays. The status only earns a strip.
+              if (pending !== null) setPageStatus(pending);
+            }}
+            onError={(e) => {
+              // A transport failure: nothing rendered, so the notice is honest.
+              fail(describeFailure(e.nativeEvent));
+            }}
+            onHttpError={(e) => {
+              // NOT a failure. Both retailers answer 403/404 on a page that really
+              // renders (SMD's "No Results", Musicnotes' challenge), and this branch
+              // used to hide that page behind "NoteSnap could not open that store
+              // page". Hold the status until the load settles; the strip uses it.
+              const status = e?.nativeEvent?.statusCode;
+              const held = typeof status === 'number' && status > 0 ? status : 0;
+              if (rendered.current) {
+                setPageStatus(held);
+              } else {
+                pendingHttp.current = held;
+              }
+            }}
+          />
+        ) : null}
       </View>
     </Modal>
   );
@@ -470,6 +585,20 @@ const baseStyles = StyleSheet.create({
   webview: { flex: 1 },
   // Kept mounted (the `key` retry lives on it) but out of the way of the notice.
   webviewHidden: { display: 'none' },
+  // The __DEV__-only QA attribution readout (never mounted in a release bundle).
+  devReadout: {
+    color: '#8FA1C7',
+    fontSize: 10,
+    lineHeight: 14,
+    marginTop: 4,
+  },
+  // THE PRODUCTION URL BAR (vc78): host + path + query of the page on screen.
+  urlBar: {
+    backgroundColor: '#0F1A33',
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+  },
+  urlBarText: { color: '#C9D4EA', fontSize: 11, lineHeight: 15 },
   // THE STRIP over a page that rendered with a problem (12-13). Compact and
   // above the store's own page — it never covers it, because the page is the
   // thing the user tapped for.

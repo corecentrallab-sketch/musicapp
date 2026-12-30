@@ -61,6 +61,10 @@ export const PURCHASE_CTA_MODULE_PATH = 'src/services/purchaseCta.ts';
 export const RETAILER_URL_BUILDER_ALLOWLIST: readonly string[] = [
   PURCHASE_CTA_MODULE_PATH,
   'src/services/searchExternal.ts',
+  // vc78: the store-handoff facts module recognises which retailer a URL belongs
+  // to (host + parameter KEYS + the __DEV__ attribution readout). It builds no
+  // CTA and opens nothing; it reads the host the same way searchExternal writes it.
+  'src/services/storeHandoff.ts',
 ];
 
 // ─── Retailer registry (mirrors the backend's approved set) ─────

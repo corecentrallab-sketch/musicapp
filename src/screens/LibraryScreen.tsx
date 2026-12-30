@@ -17,7 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as DocumentPicker from 'expo-document-picker';
-import type { LibraryItem } from '../types';
+import type { LibraryItem, SavedPiece } from '../types';
 import type { RootStackParamList } from '../types';
 import {
   getLibraryItems,
@@ -29,6 +29,9 @@ import {
 } from '../services/libraryStore';
 import { SampleBadge } from '../components/SampleBadge';
 import { MelodyExcerptRow } from '../components/MelodyExcerptRow';
+import { PracticeVideoScreen } from './PracticeVideoScreen';
+import { getRecognitionHistory } from '../services/storage';
+import { practiceVideoIsUsable } from '../services/practiceVideoRef';
 import { PUBLIC_DOMAIN_ABC_SCORES } from '../data/abcScores';
 import {
   MELODY_EXCERPT_SECTION_HINT,
@@ -118,6 +121,13 @@ export const LibraryScreen: React.FC = () => {
    * an image has no bar count to state.
    */
   const [abcTexts, setAbcTexts] = useState<Record<string, string>>({});
+  /**
+   * THE PRACTICE-VIDEO ROW (vc78, owner vc77 step 5): a Library copy saved from a
+   * practice take whose video still exists on this device opens the practice-video
+   * surface (where the video and its own send-to sheet live), never the take's
+   * notation editor — the video is what the user recorded. Null = not watching.
+   */
+  const [watchVideoRowId, setWatchVideoRowId] = useState<string | null>(null);
   /**
    * DESIGNER SPEC §2 — THE ONE "+ ADD MUSIC" SHEET. The state lives here (not in the
    * header) because the sheet's "Upload File" row must run THIS screen's existing
@@ -231,7 +241,7 @@ export const LibraryScreen: React.FC = () => {
   // ─── Item actions ──────────────────────────────────────────
 
 
-  const openItem = useCallback(
+  const openLibraryItem = useCallback(
     (item: LibraryItem) => {
       if (item.kind === 'pdf') {
         navigation.navigate('PdfViewer', { itemId: item.id });
@@ -251,6 +261,36 @@ export const LibraryScreen: React.FC = () => {
       }
     },
     [navigation]
+  );
+
+  /**
+   * OPEN A ROW (vc78): when the row is a copy of a saved take whose practice
+   * video still exists, route to the practice-video surface; otherwise the row
+   * opens exactly as before (`openLibraryItem`).
+   */
+  const openItem = useCallback(
+    (item: LibraryItem) => {
+      const takeId = typeof item.sourceTakeId === 'string' ? item.sourceTakeId.trim() : '';
+      if (!takeId) {
+        openLibraryItem(item);
+        return;
+      }
+      void (async () => {
+        let row: SavedPiece | null = null;
+        try {
+          const rows = await getRecognitionHistory();
+          row = rows.find((candidate) => candidate.id === takeId) ?? null;
+        } catch {
+          row = null;
+        }
+        if (row && practiceVideoIsUsable(row.practiceVideo)) {
+          setWatchVideoRowId(row.id);
+          return;
+        }
+        openLibraryItem(item);
+      })();
+    },
+    [openLibraryItem]
   );
 
   /**
@@ -458,6 +498,14 @@ export const LibraryScreen: React.FC = () => {
     ),
     [abcTexts, openItem, openItemMenu]
   );
+
+  // THE PRACTICE VIDEO'S OWN SURFACE (vc78): its body is the video + its send-to
+  // sheet; closing it returns to the Library list.
+  if (watchVideoRowId) {
+    return (
+      <PracticeVideoScreen rowId={watchVideoRowId} onClose={() => setWatchVideoRowId(null)} />
+    );
+  }
 
   // Row 3's destination: the EXISTING catalog search, in place (its browse state is
   // the free public-domain catalog), exactly as Home and ScanScore mount it.
