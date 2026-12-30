@@ -770,7 +770,10 @@ export function sendToUsesTheSystemShareSheetOnly(sendSource: string): boolean {
   const src = maskComments(sendSource);
   if (src.length < 3000) return false;
   if (src.indexOf("from 'expo-sharing'") < 0) return false;
-  if (src.indexOf('Sharing.shareAsync(') < 0) return false;
+  // vc77 item 1: the file hand-over is the NoteSnap share module, never shareAsync.
+  if (src.indexOf("from '../../modules/notesnap-share'") < 0) return false;
+  if (src.indexOf("shareFile(fileUri, 'application/pdf', title)") < 0) return false;
+  if (src.indexOf('Sharing.shareAsync(') >= 0) return false;
   if (src.indexOf('Share.share(') < 0) return false;
   if (src.indexOf('sendToPlan(') < 0) return false;
   if (src.indexOf('takeSummaryText(') < 0) return false;

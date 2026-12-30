@@ -34,6 +34,7 @@
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { Share } from 'react-native';
+import { shareFile } from '../../modules/notesnap-share';
 import { midiBytesToBase64, type SavedCaptureTake } from './midiExport';
 import { takePdfVerdict } from './takePdfGuard';
 import {
@@ -146,11 +147,7 @@ async function verifyWrittenTakePdf(
 
 /** Hand the PDF to the OS share sheet (this is the ONLY way it leaves the app). */
 export async function shareTakePdf(fileUri: string, title: string): Promise<SendToStatus> {
-  await Sharing.shareAsync(fileUri, {
-    mimeType: 'application/pdf',
-    UTI: 'com.adobe.pdf',
-    dialogTitle: title,
-  });
+  await shareFile(fileUri, 'application/pdf', title);
   return 'shared';
 }
 

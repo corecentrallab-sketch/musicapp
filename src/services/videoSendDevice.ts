@@ -28,6 +28,7 @@
  */
 import * as Sharing from 'expo-sharing';
 import { Share } from 'react-native';
+import { shareFile } from '../../modules/notesnap-share';
 import {
   SEND_TO_HONESTY,
   takeHasSomethingToSend,
@@ -84,13 +85,9 @@ export async function sharePracticeVideo(
   fileUri: string,
   title: string,
   mime: string,
-  uti: string,
+  _uti: string,
 ): Promise<SendToStatus> {
-  await Sharing.shareAsync(fileUri, {
-    mimeType: mime,
-    UTI: uti,
-    dialogTitle: title,
-  });
+  await shareFile(fileUri, mime, title);
   return 'shared';
 }
 

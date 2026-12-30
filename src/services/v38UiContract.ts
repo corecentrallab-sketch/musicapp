@@ -345,7 +345,10 @@ export function videoSharesThroughTheSystemSheetOnly(deviceSource: string): bool
   const src = maskComments(deviceSource);
   if (src.length < 2000) return false;
   if (src.indexOf("from 'expo-sharing'") < 0) return false;
-  if (src.indexOf('Sharing.shareAsync(') < 0) return false;
+  // vc77 item 1: the file hand-over is the NoteSnap share module, never shareAsync.
+  if (src.indexOf("from '../../modules/notesnap-share'") < 0) return false;
+  if (src.indexOf('shareFile(fileUri, mime, title)') < 0) return false;
+  if (src.indexOf('Sharing.shareAsync(') >= 0) return false;
   if (src.indexOf('Share.share(') < 0) return false;
   if (src.indexOf('videoSendPlan(') < 0) return false;
   if (src.indexOf('videoSummaryText(') < 0) return false;

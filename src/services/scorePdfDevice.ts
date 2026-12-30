@@ -16,6 +16,7 @@
  */
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { shareFile } from '../../modules/notesnap-share';
 import { midiBytesToBase64 } from './midiExport';
 import { takePdfReadBackProblem } from './takeNotationPdf';
 import {
@@ -170,15 +171,12 @@ async function shareHostedScorePdf(
     if (!proof.ok) {
       return { status: 'failed', message: SCORE_PDF_HOSTED_FAILED_MESSAGE, bars: 0 };
     }
-    // THE HAND-OVER: expo-sharing wraps the local `file://` URI in a FileProvider
-    // `content://` URI and starts ACTION_SEND with EXTRA_STREAM and
-    // FLAG_GRANT_READ_URI_PERMISSION, so the receiving app (Gmail) can read the
-    // bytes we just proved.
-    await Sharing.shareAsync(uri, {
-      mimeType: SCORE_PDF_MIME_TYPE,
-      dialogTitle: `${title} — full score (PDF)`,
-      UTI: 'com.adobe.pdf',
-    });
+    // THE HAND-OVER (vc77 item 1): the NoteSnap share module wraps the local
+    // `file://` URI in its own FileProvider `content://` URI and starts ACTION_SEND
+    // with EXTRA_STREAM, ClipData, FLAG_GRANT_READ_URI_PERMISSION and an explicit
+    // read grant to com.google.android.gm, so Gmail can re-read the bytes we
+    // just proved when it opens the attachment.
+    await shareFile(uri, SCORE_PDF_MIME_TYPE, `${title} — full score (PDF)`);
     return { status: 'shared', fileUri: uri, bars: 0, target: 'hosted' };
   } catch {
     return { status: 'failed', message: SCORE_PDF_HOSTED_FAILED_MESSAGE, bars: 0 };
@@ -258,11 +256,7 @@ export async function shareScorePdf(input: ScorePdfShareInput): Promise<ScorePdf
     if (problem) {
       return { status: 'failed', message: problem, bars: result.measureCount, bytes: result.bytes };
     }
-    await Sharing.shareAsync(uri, {
-      mimeType: SCORE_PDF_MIME_TYPE,
-      dialogTitle: `${input.title} — transposed score (PDF)`,
-      UTI: 'com.adobe.pdf',
-    });
+    await shareFile(uri, SCORE_PDF_MIME_TYPE, `${input.title} — transposed score (PDF)`);
     return { status: 'shared', fileUri: uri, bars: result.measureCount, bytes: result.bytes, target: 'abc' };
   } catch {
     return {
