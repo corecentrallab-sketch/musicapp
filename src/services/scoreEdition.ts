@@ -126,6 +126,36 @@ export function excerptEdition(pieceId: unknown, abc: unknown): ScoreEditionRef 
   };
 }
 
+/**
+ * THE HOSTED EDITION'S IDENTITY — THE ONE DERIVATION (vc78).
+ *
+ * The piece page and the reader each used to build the hosted tuple themselves
+ * (the page with a local `editionRevision({...})`, the reader through the catalog
+ * row's own `scoreRevision`). Two derivations can drift: the same edition would
+ * be named differently by the two surfaces and the shared file could differ by
+ * whichever screen exported it. Both now call THIS function with the row's own
+ * facts — `(pieceId, 'hosted', revision(url, pageCount, isComplete, verifiedAt))`.
+ */
+export function hostedEditionRefFor(input: {
+  pieceId?: unknown;
+  url?: unknown;
+  pageCount?: unknown;
+  isComplete?: unknown;
+  verifiedAt?: unknown;
+} | null | undefined): ScoreEditionRef {
+  const facts = input ?? {};
+  return {
+    pieceId: text(facts.pieceId),
+    editionKind: 'hosted',
+    scoreRevision: editionRevision({
+      url: facts.url,
+      pageCount: facts.pageCount,
+      isComplete: facts.isComplete === true,
+      verifiedAt: facts.verifiedAt,
+    }),
+  };
+}
+
 // ─── THE PAGE PROOF ─────────────────────────────────────────────
 
 const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';

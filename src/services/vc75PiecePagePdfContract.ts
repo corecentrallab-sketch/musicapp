@@ -74,8 +74,12 @@ export function piecePageShareExportsHostedPdf(source: string): boolean {
     return false;
   }
   // THE EDITION is keyed by the tuple (pieceId, editionKind, scoreRevision) —
-  // never by the title alone.
-  if (!/scoreRevision: editionRevision\(\{/.test(src)) return false;
+  // never by the title alone. vc78: ONE derivation (`hostedEditionRefFor`), shared
+  // with the reader; the old inline `editionRevision({...})` is accepted too so
+  // this guard still bites on a pre-vc78 copy.
+  if (!/hostedEditionRefFor\(\{/.test(src) && !/scoreRevision: editionRevision\(\{/.test(src)) {
+    return false;
+  }
 
   // A FAILED EXPORT IS SPOKEN, never swallowed: the outcome is branched on and
   // the message reaches an alert.

@@ -48,6 +48,8 @@ export const VIDEO_SEND_TITLE = 'Send your practice';
 export const VIDEO_SEND_BACK_CTA = '← Back to my practice';
 /** Shown while a file is being built or a share sheet is opening. */
 export const VIDEO_SEND_BUSY_LABEL = 'Preparing…';
+/** Shown on the Take as PDF destination while its PDF is being built (vc78). */
+export const VIDEO_SEND_PDF_BUSY_LABEL = 'Preparing PDF…';
 /** Nothing to send at all (no video, no take) — the honest empty state. */
 export const VIDEO_SEND_EMPTY_LINE =
   'There is nothing to send from this recording yet — film a take first.';

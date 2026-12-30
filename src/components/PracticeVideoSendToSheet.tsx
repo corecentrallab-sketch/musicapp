@@ -43,6 +43,7 @@ import {
   VIDEO_SEND_BUSY_LABEL,
   VIDEO_SEND_EMPTY_LINE,
   VIDEO_SEND_PAIR_LINE,
+  VIDEO_SEND_PDF_BUSY_LABEL,
   VIDEO_SEND_TITLE,
   videoSendActions,
   type VideoSendKind,
@@ -220,7 +221,9 @@ export const PracticeVideoSendToSheet: React.FC<PracticeVideoSendToSheetProps> =
                       {isBusy
                         ? action.kind === 'midi'
                           ? MIDI_EXPORT_BUSY_LABEL
-                          : VIDEO_SEND_BUSY_LABEL
+                          : action.kind === 'pdf'
+                            ? VIDEO_SEND_PDF_BUSY_LABEL
+                            : VIDEO_SEND_BUSY_LABEL
                         : action.label}
                     </Text>
                   </TouchableOpacity>

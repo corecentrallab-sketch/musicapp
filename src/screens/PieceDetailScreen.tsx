@@ -37,7 +37,7 @@ import {
   SCORE_PDF_HOSTED_HANDED_OVER,
   scoreExportPlan,
 } from '../services/scorePdf';
-import { editionRevision } from '../services/scoreEdition';
+import { hostedEditionRefFor } from '../services/scoreEdition';
 import { SampleBadge } from '../components/SampleBadge';
 import {
   piecePageLibraryState,
@@ -317,16 +317,13 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
    * built from the row's own facts — never from the title. The share URI and the
    * file name are keyed by it, so the exported file names its own edition.
    */
-  const hostedEdition = {
+  const hostedEdition = hostedEditionRefFor({
     pieceId: piece.id,
-    editionKind: 'hosted' as const,
-    scoreRevision: editionRevision({
-      url: scorePlan.url,
-      pageCount: piecePageCount,
-      isComplete: pieceIsComplete === true,
-      verifiedAt: pieceVerifiedAt,
-    }),
-  };
+    url: scorePlan.url,
+    pageCount: piecePageCount,
+    isComplete: pieceIsComplete === true,
+    verifiedAt: pieceVerifiedAt,
+  });
   /**
    * The unscored page's money action is resolved INSIDE `OfficialEditionsCta`
    * from this row's own composer + title (services/v471bMoneyCta.ts), so the

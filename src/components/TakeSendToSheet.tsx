@@ -46,6 +46,8 @@ import type { TakePdfChord } from '../services/takeNotationPdf';
 export const TAKE_SEND_BACK_CTA = '← Back to my take';
 /** Shown while a file is being built or a share sheet is opening. */
 export const TAKE_SEND_BUSY_LABEL = 'Preparing…';
+/** Shown on the Take as PDF destination while its PDF is being built (vc78). */
+export const TAKE_SEND_PDF_BUSY_LABEL = 'Preparing PDF…';
 /** Shown for a destination that cannot be used right now. */
 export const TAKE_SEND_EMPTY_LINE = 'This take has no notes to send yet.';
 
@@ -150,7 +152,11 @@ export const TakeSendToSheet: React.FC<TakeSendToSheetProps> = ({
                     accessibilityHint={action.hint}
                   >
                     <Text style={styles.actionBtnText}>
-                      {isBusy ? TAKE_SEND_BUSY_LABEL : action.label}
+                      {isBusy
+                        ? action.kind === 'pdf'
+                          ? TAKE_SEND_PDF_BUSY_LABEL
+                          : TAKE_SEND_BUSY_LABEL
+                        : action.label}
                     </Text>
                   </TouchableOpacity>
                   <Text style={styles.hint}>{action.hint}</Text>

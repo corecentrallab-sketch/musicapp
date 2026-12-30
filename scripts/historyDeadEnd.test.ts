@@ -740,7 +740,9 @@ function mutationProbes(): void {
   );
 
   // (d, flags) the money-path WebView flags gone again.
-  const flagMissing = shell.replace('\n          domStorageEnabled', '');
+  // vc78: the WebView sits under the modal-ready gate, so match its indentation
+  // rather than the old fixed column.
+  const flagMissing = shell.replace(/\n\s+domStorageEnabled/, '');
   assert(flagMissing !== shell, 'the flag mutation changed PurchaseWebView');
   assertEq(
     findWebViewFlagViolations([

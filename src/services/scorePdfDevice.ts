@@ -126,6 +126,14 @@ async function shareSheetAvailable(): Promise<boolean> {
  * read back off disk, and refused unless it really is a PDF. The ABC engraver
  * is never consulted, so a fragment cannot be exported under a full-score claim.
  */
+async function discardTempFile(tempUri: string): Promise<void> {
+  try {
+    await FileSystem.deleteAsync(tempUri, { idempotent: true });
+  } catch {
+    // best effort — a stray .part file is never shared
+  }
+}
+
 async function shareHostedScorePdf(
   title: string,
   url: string,
@@ -144,16 +152,26 @@ async function shareHostedScorePdf(
   // THE SHARE URI IS KEYED BY THE TUPLE, NEVER BY THE TITLE (vc74 P0): two
   // editions of one piece, or two pieces of one title, can never share a path.
   const uri = `${SCORE_PDF_DIR}${hostedScoreFileName(title, edition)}`;
+  // ATOMIC FINALIZE (vc78, owner vc77 step 2): the download lands on a temp
+  // name beside the final path and ONE rename publishes it. A share target that
+  // re-fetches the content URI later (Gmail's attachment download) therefore
+  // only ever sees a complete, finalized file at the final name — never a
+  // partially written one, and never a half-overwritten previous edition.
+  const tempUri = `${uri}.part`;
 
   try {
     const info = await FileSystem.getInfoAsync(SCORE_PDF_DIR);
     if (!info.exists) {
       await FileSystem.makeDirectoryAsync(SCORE_PDF_DIR, { intermediates: true });
     }
-    const download = await FileSystem.downloadAsync(url, uri);
+    const download = await FileSystem.downloadAsync(url, tempUri);
     if (!download || download.status !== 200) {
+      await discardTempFile(tempUri);
       return { status: 'failed', message: SCORE_PDF_HOSTED_FAILED_MESSAGE, bars: 0 };
     }
+    // FINALIZE BEFORE ANY PROOF OR SHARE: the temp file becomes the final file
+    // in one rename; everything below reads and shares `uri`, never `tempUri`.
+    await FileSystem.moveAsync({ from: tempUri, to: uri });
     // THE FILE PROOF BEFORE THE SHARE INTENT (vc75 Check 2): the hosted PDF
     // must be on disk, non-empty, a real PDF, and — when the catalogue row
     // states one — exactly the page count the page claims (Für Elise: 4 pages).
@@ -179,6 +197,7 @@ async function shareHostedScorePdf(
     await shareFile(uri, SCORE_PDF_MIME_TYPE, `${title} — full score (PDF)`);
     return { status: 'shared', fileUri: uri, bars: 0, target: 'hosted' };
   } catch {
+    await discardTempFile(tempUri);
     return { status: 'failed', message: SCORE_PDF_HOSTED_FAILED_MESSAGE, bars: 0 };
   }
 }

@@ -363,6 +363,9 @@
     "src/services/vc76ExcerptTapContract.ts",
     "scripts/vc76ExcerptTap.test.ts",
     "src/services/vc77GmailShareContract.ts",
-    "scripts/vc77GmailShare.test.ts"
+    "scripts/vc77GmailShare.test.ts",
+    "src/services/storeHandoff.ts",
+    "src/services/vc78StoreHandoffContract.ts",
+    "scripts/vc78StoreHandoff.test.ts"
   ]
 }

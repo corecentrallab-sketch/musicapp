@@ -62,6 +62,17 @@ import {
 /** Where derived take files are written (derived files only — never the library). */
 export const TAKE_SEND_DIR = `${FileSystem.cacheDirectory ?? ''}notesnap-takes/`;
 
+/**
+ * YIELD TO THE UI BEFORE THE HEAVY PDF BUILD (vc78, owner vc77 step 4).
+ * `buildTakeNotationPdf` is synchronous and slow; called on the same tick as the
+ * tap it starves the JS thread, so the "Preparing PDF…" busy state the sheet set
+ * never gets painted until after the build finishes. Awaiting one macrotask
+ * before the build lets React commit and paint the busy label first.
+ */
+export function yieldToUi(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 /** What a Send-to attempt did, with the sentence the surface renders. */
 export interface TakeSendOutcome {
   status: SendToStatus;
@@ -194,6 +205,8 @@ export async function exportTakePdfFromTake(
     return { status: 'failed', kind: 'pdf', message: verdict.message };
   }
 
+  // THE BUSY STATE PAINTS FIRST (vc78): yield one tick before the heavy build.
+  await yieldToUi();
   const bytes = buildTakeNotationPdf(take, { title: opts.title, chords: opts.chords });
   if (!bytes) {
     return { status: 'failed', kind: 'pdf', message: TAKE_PDF_EMPTY_MESSAGE };
@@ -269,6 +282,8 @@ export async function sendTakeToEmail(
 
   try {
     if (plan.mode === 'file') {
+      // THE BUSY STATE PAINTS FIRST (vc78): yield one tick before the heavy build.
+      await yieldToUi();
       const bytes = buildTakeNotationPdf(take, { title: opts.title, chords: opts.chords });
       if (!bytes) {
         return { status: 'failed', kind: 'email', message: TAKE_PDF_EMPTY_MESSAGE };
