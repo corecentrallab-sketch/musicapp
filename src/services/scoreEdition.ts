@@ -156,6 +156,26 @@ export function hostedEditionRefFor(input: {
   };
 }
 
+/**
+ * THE TITLE A HOSTED EXPORT TRAVELS UNDER — THE ONE DERIVATION (vc79).
+ *
+ * THE DEFECT THIS EXISTS FOR (owner device pass vc78, step 10). The piece page
+ * exported the hosted edition as `Bagatelle in A Minor (Für Elise)` — the
+ * CATALOGUE row's own title — while the notation editor and the reader exported
+ * the SAME edition (same tuple, same 4-page file) as `Für Elise`, the bundled
+ * ABC's title. One edition, two names on the share sheet, depending on which
+ * screen the user pressed Share in.
+ *
+ * THE RULE: a hosted edition is named by the catalogue row that hosts it. The
+ * row's own title when we hold it, the screen's title only when the lookup gave
+ * us no title at all (never invented, never a typed string).
+ */
+export function hostedExportTitle(hostedTitle: unknown, fallbackTitle: unknown): string {
+  const hosted = text(hostedTitle);
+  if (hosted.length > 0) return hosted;
+  return text(fallbackTitle);
+}
+
 // ─── THE PAGE PROOF ─────────────────────────────────────────────
 
 const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';

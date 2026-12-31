@@ -259,8 +259,11 @@ function section4(): void {
   const reader = read(READER_SCREEN);
 
   // Trap 1: the hosted branch is removed, so a complete edition engraves ABC again.
+  // vc79: the hosted branch now names the file through hostedExportTitle, so the
+  // probe matches the branch by its shape (opening gate → shareHostedScorePdf
+  // call → closing brace) rather than one exact text.
   const noHosted = device.replace(
-    "  if (plan.target === 'hosted' && plan.url) {\n    return shareHostedScorePdf(\n      input.title,\n      plan.url,\n      input.edition ?? null,\n      input.pageCount ?? null,\n    );\n  }",
+    /if \(plan\.target === 'hosted' && plan\.url\) \{[\s\S]*?return shareHostedScorePdf\([\s\S]*?\);\n  \}/,
     '  // hosted branch removed',
   );
   assert(noHosted !== device, 'mutation probe A applied (the hosted branch is gone)');

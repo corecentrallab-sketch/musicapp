@@ -341,6 +341,9 @@ export const ScoreViewer: React.FC<ScoreViewerProps> = ({
       const outcome = await shareScorePdf({
         abc: '',
         title,
+        // THE EDITION'S OWN NAME (vc79): the catalogue row this viewer resolved
+        // owns the edition's name — the piece page's own — never the host's title.
+        hostedTitle: row?.title ?? null,
         composer,
         keyLabel: '',
         offset: 0,

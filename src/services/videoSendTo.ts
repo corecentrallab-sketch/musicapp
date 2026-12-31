@@ -120,6 +120,26 @@ export function videoSendActions(rec: VideoSendRecord | null | undefined): Video
   return actions;
 }
 
+/**
+ * THE VIDEO SHARE ACTION ON ITS OWN (vc79, owner device pass vc78 step 9).
+ *
+ * THE DEFECT THIS EXISTS FOR. The sheet opened with the clip UI and no share
+ * button in view: the video destination was rendered INSIDE the scrolling body,
+ * BELOW the tall clip + label editor, so the owner saw "Send your practice" and
+ * no way to send. The sheet now pins this action outside the scroll — the button
+ * is on screen the moment the sheet opens — and this function is the one place
+ * that says which action that is: the `video` destination of the SAME
+ * `videoSendActions` list (never a notation PDF), or null when the record has no
+ * usable video.
+ */
+export function videoShareAction(rec: VideoSendRecord | null | undefined): VideoSendAction | null {
+  const actions = videoSendActions(rec);
+  for (const action of actions) {
+    if (action.kind === 'video') return action;
+  }
+  return null;
+}
+
 /** 'file' hands the platform a file, 'text' a plain summary, 'none' nothing at all. */
 export type VideoSendMode = 'file' | 'text' | 'none';
 

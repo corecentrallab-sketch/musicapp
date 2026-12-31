@@ -33,7 +33,7 @@ import {
   validateScorePdf,
   type ScorePdfResult,
 } from './scorePdf';
-import { pdfEditionCheck, type ScoreEditionRef } from './scoreEdition';
+import { hostedExportTitle, pdfEditionCheck, type ScoreEditionRef } from './scoreEdition';
 
 /** Where the exported PDFs are written (derived files — never the Library). */
 export const SCORE_PDF_DIR = `${FileSystem.cacheDirectory ?? ''}notesnap-pdfs/`;
@@ -78,6 +78,13 @@ export interface ScorePdfShareInput {
    * cannot be asserted to be that edition.
    */
   edition?: ScoreEditionRef | null;
+  /**
+   * THE CATALOGUE ROW'S OWN TITLE FOR THE HOSTED EDITION (vc79). A hosted export
+   * is named by the row that hosts it — never by the bundled ABC's title — so
+   * every surface exports the piece page's own name. Null/absent falls back to
+   * `title` (one derivation: `scoreEdition.hostedExportTitle`).
+   */
+  hostedTitle?: string | null;
   /**
    * The catalog row's own `page_count` for the hosted edition (null when the
    * row has not been measured). The downloaded PDF's own page count must equal
@@ -215,8 +222,12 @@ async function shareHostedScorePdf(
 export async function shareScorePdf(input: ScorePdfShareInput): Promise<ScorePdfOutcome> {
   const plan = scoreExportPlan(input.score, input.hostedUrl);
   if (plan.target === 'hosted' && plan.url) {
+    // THE EDITION'S OWN NAME (vc79): the catalogue row's title when the caller
+    // holds it, so the piece page, the editor, the reader and the reader's hosted
+    // overlay all export ONE file name and ONE share-dialog title for one edition.
+    const exportTitle = hostedExportTitle(input.hostedTitle, input.title);
     return shareHostedScorePdf(
-      input.title,
+      exportTitle,
       plan.url,
       input.edition ?? null,
       input.pageCount ?? null,

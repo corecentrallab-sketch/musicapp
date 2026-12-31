@@ -55,6 +55,13 @@ export interface HostedScoreLookup {
 export interface HostedScoreRow {
   /** The catalog row's own id — the hosted asset is `/api/sheets/<pieceId>.pdf`. */
   pieceId: string;
+  /**
+   * THE CATALOGUE ROW'S OWN TITLE (vc79). The hosted edition is named by the row
+   * that hosts it — "Bagatelle in A Minor (Für Elise)", not the bundled ABC's
+   * "Für Elise" — so the editor and the reader export the same name as the piece
+   * page (`scoreEdition.hostedExportTitle`). Null when the payload had none.
+   */
+  title: string | null;
   url: string;
   pageCount: number | null;
   isComplete: boolean;
@@ -172,6 +179,9 @@ export function pickHostedRow(rows: unknown, input: HostedScoreLookup): HostedSc
     const verifiedAt = rowVerifiedAt(row);
     matches.push({
       pieceId: id,
+      // THE EDITION'S OWN NAME (vc79): the catalogue row's title, whichever
+      // spelling the payload used — the export title both surfaces read.
+      title: rowText(row, 'title', 'title'),
       url,
       pageCount,
       isComplete,

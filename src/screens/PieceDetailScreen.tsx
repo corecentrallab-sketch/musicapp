@@ -494,6 +494,9 @@ export const PieceDetailScreen: React.FC<PieceDetailScreenProps> = ({
           score: { is_complete: pieceIsComplete === true },
           hostedUrl: sharePlan.url,
           title: piece.title,
+          // THE EDITION'S OWN NAME (vc79): the catalogue row's own title — the
+          // reference every other surface's hosted export now matches.
+          hostedTitle: piece.title,
           keyLabel: '',
           offset: 0,
           edition: hostedEdition,
