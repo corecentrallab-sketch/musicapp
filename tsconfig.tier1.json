@@ -366,6 +366,8 @@
     "scripts/vc77GmailShare.test.ts",
     "src/services/storeHandoff.ts",
     "src/services/vc78StoreHandoffContract.ts",
-    "scripts/vc78StoreHandoff.test.ts"
+    "scripts/vc78StoreHandoff.test.ts",
+    "src/services/vc79ShareParityContract.ts",
+    "scripts/vc79ShareParity.test.ts"
   ]
 }

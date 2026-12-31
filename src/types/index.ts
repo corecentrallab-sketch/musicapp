@@ -437,6 +437,13 @@ export type RootStackParamList = {
       scoreRevision: string;
     } | null;
     /**
+     * THE CATALOGUE ROW'S OWN TITLE FOR THE HOSTED EDITION (vc79). The hosted
+     * export is named by the row that hosts it ("Bagatelle in A Minor (Für
+     * Elise)"), never by the bundled ABC's title, so the reader exports the same
+     * name as the piece page. Absent/null → the reader's own `title` is used.
+     */
+    hostedTitle?: string | null;
+    /**
      * THE HOSTED EDITION'S LICENCE AND SOURCE (vc74 CC-BY credit line): the
      * catalog row's `licence` and `edition_source`, looked up by the notation
      * editor alongside the hosted URL. A CC BY edition prints its credit line

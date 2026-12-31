@@ -381,6 +381,9 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
       hostedPages: hosted?.pageCount ?? null,
       hostedComplete: hosted?.isComplete === true,
       hostedEdition: hosted ? hostedEditionRef(hosted) : null,
+      // THE CATALOGUE ROW'S OWN TITLE (vc79): the reader exports the hosted
+      // edition under the same name the piece page does.
+      hostedTitle: hosted?.title ?? null,
       // THE HOSTED EDITION'S LICENCE AND SOURCE (vc74 CC-BY credit line): the
       // reader serves the hosted PDF, so the credit must travel with it.
       hostedLicence: hosted?.licence ?? null,
@@ -419,6 +422,9 @@ export const NotationEditorScreen: React.FC<Props> = ({ route, navigation }) => 
       const outcome = await shareScorePdf({
         abc: transposedAbc,
         title: selected.title,
+        // THE EDITION'S OWN NAME (vc79): the catalogue row's title, so this
+        // surface exports the hosted edition under the piece page's name.
+        hostedTitle: hosted?.title ?? null,
         keyLabel: keyLabels.to,
         offset,
         score: hosted ? { is_complete: hosted.isComplete === true } : { scope: selected.scope ?? undefined },

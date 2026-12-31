@@ -46,6 +46,7 @@ import {
   VIDEO_SEND_PDF_BUSY_LABEL,
   VIDEO_SEND_TITLE,
   videoSendActions,
+  videoShareAction,
   type VideoSendKind,
   type VideoSendRecord,
 } from '../services/videoSendTo';
@@ -126,6 +127,21 @@ export const PracticeVideoSendToSheet: React.FC<PracticeVideoSendToSheetProps> =
     [pair],
   );
   const actions = useMemo(() => videoSendActions(sendRecord), [sendRecord]);
+  /**
+   * ── vc79 (owner device pass vc78, step 9) ── THE VIDEO SHARE ACTION IS PINNED,
+   * NEVER BURIED. The owner opened this sheet and saw the clip UI with no share
+   * button: the video destination sat inside the scrolling body BELOW the tall
+   * clip + label editor, off screen. `videoAction` is the SAME `video` destination
+   * of `videoSendActions` (never a notation PDF) and is rendered in the pinned
+   * footer BELOW the ScrollView, so it is on screen the moment the sheet opens,
+   * at any screen height, whether or not the body scrolls.
+   */
+  const videoAction = useMemo(() => videoShareAction(sendRecord), [sendRecord]);
+  /** The other destinations (PDF / MIDI / summary) stay in the scrolling body. */
+  const bodyActions = useMemo(
+    () => actions.filter((action) => action.kind !== 'video'),
+    [actions],
+  );
   const [busy, setBusy] = useState<VideoSendKind | null>(null);
   /** The outcome sentence per destination — a swallowed result is a dead button. */
   const [lines, setLines] = useState<Partial<Record<VideoSendKind, string>>>({});
@@ -200,7 +216,7 @@ export const PracticeVideoSendToSheet: React.FC<PracticeVideoSendToSheetProps> =
           {actions.length === 0 ? (
             <Text style={styles.honest}>{VIDEO_SEND_EMPTY_LINE}</Text>
           ) : (
-            actions.map((action) => {
+            bodyActions.map((action) => {
               const isBusy = action.kind === 'midi' ? midiBusy : busy === action.kind;
               const line =
                 action.kind === 'midi'
@@ -234,6 +250,40 @@ export const PracticeVideoSendToSheet: React.FC<PracticeVideoSendToSheetProps> =
             })
           )}
         </ScrollView>
+
+        {/* ── vc79 (owner device pass vc78, step 9) ────────────────────────────
+            THE VIDEO SHARE ACTION IS PINNED HERE, OUTSIDE THE SCROLL. The owner
+            opened "Send your practice" and saw the clip UI with no share button:
+            the video destination was rendered inside the scrolling body, BELOW
+            the tall clip + label editor, so it opened off screen. This footer is
+            a sibling BELOW the ScrollView, so the button is on screen the moment
+            the sheet opens — at any screen height, whether or not the body
+            scrolls — and it fires the SAME `video` destination of
+            `videoSendActions` (`sendPracticeVideo`), which hands the .mp4 to the
+            share sheet and NEVER a notation PDF. */}
+        {videoAction ? (
+          <View
+            style={[styles.footer, { paddingBottom: sheetBottomPadding(insets.bottom) }]}
+            testID="practice-video-share-footer"
+          >
+            <TouchableOpacity
+              style={[styles.videoBtn, busy === 'video' && styles.actionBtnOff]}
+              onPress={() => void run('video')}
+              disabled={busy === 'video'}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={videoAction.label}
+              accessibilityHint={videoAction.hint}
+              testID="practice-video-share"
+            >
+              <Text style={styles.videoBtnText}>
+                {busy === 'video' ? VIDEO_SEND_BUSY_LABEL : videoAction.label}
+              </Text>
+            </TouchableOpacity>
+            <Text style={styles.hint}>{videoAction.hint}</Text>
+            {lines.video ? <Text style={styles.line}>{lines.video}</Text> : null}
+          </View>
+        ) : null}
       </View>
     </Modal>
   );
@@ -263,4 +313,20 @@ const baseStyles = StyleSheet.create({
   actionBtnText: { color: '#ffffff', fontSize: 15, fontWeight: '700' },
   hint: { color: '#6f7590', fontSize: 12, lineHeight: 17, marginTop: 8 },
   line: { color: '#4ecdc4', fontSize: 12, lineHeight: 17, marginTop: 8 },
+  /** vc79: the pinned footer that keeps the video share action on screen. */
+  footer: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#25324f',
+    backgroundColor: '#12122b',
+  },
+  videoBtn: {
+    backgroundColor: '#C2233C',
+    borderRadius: 12,
+    minHeight: 52,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  videoBtnText: { color: '#ffffff', fontSize: 16, fontWeight: '800' },
 });

@@ -179,6 +179,12 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
    */
   const openedHostedEdition = route.params.hostedEdition ?? null;
   /**
+   * THE CATALOGUE ROW'S OWN TITLE FOR THE HOSTED EDITION (vc79). Handed over by
+   * the notation editor's lookup; the hosted export travels under THIS name —
+   * the piece page's own — never the bundled ABC's title.
+   */
+  const openedHostedTitle = route.params.hostedTitle ?? null;
+  /**
    * THE HOSTED EDITION'S LICENCE AND SOURCE (vc74 CC-BY credit line), handed
    * over by the notation editor's catalog lookup. A CC BY edition prints its
    * credit line over the hosted score; absent/null prints nothing.
@@ -407,6 +413,9 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
         score: { is_complete: openedHostedComplete },
         hostedUrl: hostedScoreUrl,
         title,
+        // THE EDITION'S OWN NAME (vc79): the catalogue row's title, so the
+        // reader's export matches the piece page's (same name, same edition).
+        hostedTitle: openedHostedTitle,
         keyLabel,
         offset,
         edition: pdfEdition,
@@ -427,7 +436,7 @@ export const TransposedScoreReaderScreen: React.FC<Props> = ({ navigation, route
     } finally {
       setExportingPdf(false);
     }
-  }, [abc, exportingPdf, hostedScoreUrl, keyLabel, offset, openedHostedComplete, openedHostedPages, pdfEdition, title]);
+  }, [abc, exportingPdf, hostedScoreUrl, keyLabel, offset, openedHostedComplete, openedHostedPages, openedHostedTitle, pdfEdition, title]);
 
   /** Leave the reader, with the guard already told that this pop is intended. */
   const leaveReader = useCallback(() => {
