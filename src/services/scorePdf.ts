@@ -917,20 +917,36 @@ export function asciiFold(value: unknown): string {
     .replace(/[^\x20-\x7E]/g, '');
 }
 
-/** A filename that keeps the piece's name readable and claims nothing. */
-function safeFileBase(value: unknown, fallback: string): string {
-  const folded = asciiFold(value)
-    .replace(/[^A-Za-z0-9 .()-]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return folded.length > 0 ? folded.slice(0, 70).trim() : fallback;
+/**
+ * ONE SLUG SEGMENT OF AN EXPORTED FILE NAME (vc80, owner device pass vc79 Step 4).
+ *
+ * THE DEFECT THIS EXISTS FOR: the exported PDF was named
+ * `Bagatelle in A Minor (Für Elise) [hosted r3f9a2b1c 741700db] - NoteSnap.pdf`
+ * — spaces, parentheses and square brackets — and Gmail answered a share of it
+ * with a false "Failed to download" toast. The attachment NAME is now a pure
+ * ASCII slug: lowercase `[a-z0-9]` joined by single `-`, nothing else. Accents
+ * fold to their base letter (Für → fur), everything else becomes a `-`.
+ *
+ * PURE: string in, string out. Never returns an empty segment (the fallback).
+ */
+export function fileSlug(value: unknown, fallback: string): string {
+  const slug = asciiFold(value)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/g, '');
+  return slug.length > 0 ? slug : fallback;
 }
 
 /**
- * THE FILE NAME: `<Piece title> (transposed <key>) - NoteSnap.pdf`, or
- * `(original key <key>)` when the user did not transpose. It says what the file
- * is (a transposed copy), what made it (NoteSnap) and nothing else — no
- * publisher, no "edition", no catalogue claim.
+ * THE FILE NAME (vc80): `<piece-title>-<edition-tag>-<transposed-key|original-key>-notesnap.pdf`
+ * — every part a pure ASCII slug, e.g.
+ * `fur-elise-transposed-bm-notesnap.pdf`, or
+ * `fur-elise-hosted-r3f9a2b1c-741700db-original-key-c-notesnap.pdf`.
+ * It says what the file is (a transposed copy, or the original key), what made
+ * it (NoteSnap) and nothing else — no publisher, no "edition", no catalogue
+ * claim. The edition tag still makes two editions of one title different files.
  */
 export function scorePdfFileName(input: {
   title: unknown;
@@ -939,26 +955,26 @@ export function scorePdfFileName(input: {
   /** THE EDITION THIS FILE IS (vc74 P0): `(pieceId, editionKind, scoreRevision)`. */
   edition?: ScoreEditionRef | null;
 }): string {
-  const base = safeFileBase(input?.title, 'NoteSnap score');
-  const keyRaw = asciiFold(input?.keyLabel).trim();
-  const key = keyRaw.length > 0 ? keyRaw : 'C';
+  const base = fileSlug(input?.title, 'notesnap-score');
+  const key = fileSlug(input?.keyLabel, 'c');
   const rawOffset = Number(input?.offset);
   const offset = Number.isFinite(rawOffset) ? Math.trunc(rawOffset) : 0;
-  const where = offset === 0 ? `original key ${key}` : `transposed ${key}`;
-  const tag = input?.edition ? ` [${editionTag(input.edition)}]` : '';
-  return `${base}${tag} (${where}) - NoteSnap.pdf`;
+  const where = offset === 0 ? `original-key-${key}` : `transposed-${key}`;
+  const tag = input?.edition ? `-${fileSlug(editionTag(input.edition), 'edition')}` : '';
+  return `${base}${tag}-${where}-notesnap.pdf`;
 }
 
 /**
  * THE HOSTED EDITION'S FILE NAME — keyed by the tuple, never by the title alone
- * (vc74 P0). `<title> [hosted <revision> <pieceId>] - NoteSnap.pdf`: the tag is
- * what makes two editions of one piece, or two pieces of one title, different
- * files — and the title stays only as the readable part.
+ * (vc74 P0), and a pure ASCII slug (vc80):
+ * `bagatelle-in-a-minor-fur-elise-hosted-r3f9a2b1c-741700db-notesnap.pdf`.
+ * The tag is what makes two editions of one piece, or two pieces of one title,
+ * different files — and the title stays only as the readable part.
  */
 export function hostedScoreFileName(title: unknown, edition: ScoreEditionRef | null | undefined): string {
-  const base = safeFileBase(title, 'NoteSnap score');
-  const tag = edition ? ` [${editionTag(edition)}]` : '';
-  return `${base}${tag} - NoteSnap.pdf`;
+  const base = fileSlug(title, 'notesnap-score');
+  const tag = edition ? `-${fileSlug(editionTag(edition), 'edition')}` : '';
+  return `${base}${tag}-notesnap.pdf`;
 }
 
 // ─── Building the document ──────────────────────────────────────

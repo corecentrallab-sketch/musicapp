@@ -35,6 +35,7 @@ export const VIDEO_SEND_SHEET_PATH = 'src/components/PracticeVideoSendToSheet.ts
 export const VIDEO_SEND_TO_PATH = 'src/services/videoSendTo.ts';
 export const VIDEO_SEND_DEVICE_PATH = 'src/services/videoSendDevice.ts';
 export const SCORE_PDF_DEVICE_PATH = 'src/services/scorePdfDevice.ts';
+export const SCORE_PDF_SERVICE_PATH = 'src/services/scorePdf.ts';
 export const SCORE_EDITION_PATH = 'src/services/scoreEdition.ts';
 export const HOSTED_SCORE_PATH = 'src/services/hostedScore.ts';
 export const PIECE_PAGE_SCREEN_PATH = 'src/screens/PieceDetailScreen.tsx';
@@ -93,12 +94,104 @@ export function videoShareActionPinnedOutsideScroll(sheet: string): boolean {
   if (footer.indexOf('{busy === \'video\' ? VIDEO_SEND_BUSY_LABEL : videoAction.label}') < 0) return false;
   // The outcome sentence is printed under the button that was pressed.
   if (footer.indexOf('{lines.video ?') < 0) return false;
-  // THE DEVICE INSET: the footer's last row clears the system navigation bar.
-  if (footer.indexOf('sheetBottomPadding(insets.bottom)') < 0) return false;
+  // vc80: the device inset moved to the sheet's FRAME (`videoSheetInsetsTheFrame`)
+  // — the footer must never add a second inset padding of its own.
+  if (footer.indexOf('sheetBottomPadding(insets.bottom)') >= 0) return false;
 
   // THE TARGET: a 44 pt+ button (measured in the stylesheet, never assumed).
   if (minHeightOf(src, 'videoBtn') < 44) return false;
   return src.indexOf('style={[styles.videoBtn, busy === \'video\' && styles.actionBtnOff]}') >= 0;
+}
+
+/**
+ * THE SHEET'S FRAME INSETS THE VIEWPORT (vc80, owner device pass vc79 Step 1).
+ *
+ * THE DEFECT: on vc79 the crimson video share button was pinned below the scroll
+ * but was not visible above the fold, and the top/bottom backdrop framing was
+ * wrong. The modal window was not edge-to-edge (`statusBarTranslucent` missing),
+ * the header carried a FIXED 56 dp top padding instead of the real status-bar
+ * inset, and the device inset was sprinkled on the footer's padding instead of
+ * framing the viewport.
+ *
+ * THE FIX PINNED HERE: the Modal is edge-to-edge (`statusBarTranslucent`); its
+ * ROOT view paints the backdrop and pads the content by `insets.top` and
+ * `insets.bottom` BEFORE the header is rendered; the header no longer carries a
+ * fixed 56 dp top padding; the scroll body yields to the pinned footer
+ * (`flex: 1` + `minHeight: 0`); and the footer adds no second bottom inset.
+ */
+export function videoSheetInsetsTheFrame(sheet: string): boolean {
+  const src = maskComments(sheet);
+  if (src.length < 2000) return false;
+  const modalAt = src.indexOf('<Modal');
+  if (modalAt < 0) return false;
+  const modal = src.slice(modalAt, modalAt + 240);
+  // The modal window is edge-to-edge so the backdrop fills behind the system bars.
+  if (modal.indexOf('statusBarTranslucent') < 0) return false;
+  // THE FRAME: one root view pads the top (status bar / notch) and bottom
+  // (navigation / gesture) insets.
+  const topAt = src.indexOf('paddingTop: insets.top', modalAt);
+  const bottomAt = src.indexOf('paddingBottom: insets.bottom', modalAt);
+  if (topAt < 0 || bottomAt < 0) return false;
+  // The frame is the ROOT inside the Modal — applied before the header renders.
+  const headerAt = src.indexOf('<View style={styles.header}>');
+  if (headerAt < 0 || topAt > headerAt || bottomAt > headerAt) return false;
+  if (src.indexOf('styles.frame') < 0) return false;
+  // The header no longer carries the fixed 56 dp top padding (a double inset).
+  const headerStyleAt = src.indexOf('header: {');
+  if (headerStyleAt < 0) return false;
+  const headerStyle = src.slice(headerStyleAt, src.indexOf('}', headerStyleAt));
+  if (/paddingTop:\s*56/.test(headerStyle)) return false;
+  // THE SCROLL BODY YIELDS TO THE PINNED FOOTER.
+  const pageAt = src.indexOf('page: {');
+  if (pageAt < 0) return false;
+  const page = src.slice(pageAt, src.indexOf('}', pageAt));
+  if (!/flex:\s*1/.test(page) || !/minHeight:\s*0/.test(page)) return false;
+  // THE FOOTER carries no second bottom inset — the frame owns `insets.bottom`.
+  const footerAt = src.indexOf('testID="practice-video-share-footer"');
+  if (footerAt < 0) return false;
+  const footer = src.slice(Math.max(0, footerAt - 400), footerAt + 900);
+  return footer.indexOf('sheetBottomPadding(insets.bottom)') < 0;
+}
+
+/**
+ * THE EXPORTED ATTACHMENT NAME IS A PURE ASCII SLUG + `.pdf` (vc80, Step 4).
+ *
+ * THE DEFECT: the exported PDF was named `Bagatelle in A Minor (Für Elise)
+ * [hosted r3f9a2b1c 741700db] - NoteSnap.pdf` — spaces, parentheses, square
+ * brackets and a non-ASCII letter — and Gmail answered the share with a false
+ * "Failed to download" toast. The name is now `[a-z0-9-]+` + `.pdf`, nothing
+ * else, while the DISPLAY title keeps the accent (never slugged).
+ */
+export function exportedFileNameIsAsciiSlug(name: unknown): boolean {
+  if (typeof name !== 'string') return false;
+  if (name.length === 0 || name.length > 200) return false;
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*\.pdf$/.test(name);
+}
+
+/**
+ * BOTH EXPORTED NAMES ARE BUILT FROM `fileSlug` — never from a raw title.
+ * `scorePdfFileName` and `hostedScoreFileName` each slug every part they put in
+ * the name and end in `-notesnap.pdf`; the old spaced/bracketed shape is gone.
+ */
+export function scoreFileNamesAreSlugs(source: string): boolean {
+  const src = maskComments(source);
+  const fnAt = src.indexOf('export function scorePdfFileName(');
+  const hostAt = src.indexOf('export function hostedScoreFileName(');
+  if (fnAt < 0 || hostAt < 0) return false;
+  if (src.indexOf('export function fileSlug(') < 0) return false;
+  const fn = src.slice(fnAt, hostAt);
+  const host = src.slice(hostAt, hostAt + 400);
+  if (fn.indexOf('fileSlug(') < 0 || host.indexOf('fileSlug(') < 0) return false;
+  if (fn.indexOf('-notesnap.pdf') < 0 || host.indexOf('-notesnap.pdf') < 0) return false;
+  if (fn.indexOf(' - NoteSnap.pdf') >= 0 || host.indexOf(' - NoteSnap.pdf') >= 0) return false;
+  // Every variable part of the assembled name is slugged: the base, the key,
+  // and the edition tag.
+  if ((fn.match(/fileSlug\(editionTag\(/g) || []).length < 1) return false;
+  if ((host.match(/fileSlug\(editionTag\(/g) || []).length < 1) return false;
+  return (
+    fn.indexOf("fileSlug(input?.keyLabel, 'c')") >= 0 &&
+    host.indexOf("fileSlug(title, 'notesnap-score')") >= 0
+  );
 }
 
 /**

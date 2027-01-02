@@ -30,7 +30,7 @@ import {
   hostedExportTitle,
   type ScoreEditionRef,
 } from '../src/services/scoreEdition';
-import { hostedScoreFileName } from '../src/services/scorePdf';
+import { SCORE_PDF_MIME_TYPE, hostedScoreFileName, scorePdfFileName } from '../src/services/scorePdf';
 import { pickHostedRow } from '../src/services/hostedScore';
 import {
   VIDEO_SEND_VIDEO_LABEL,
@@ -46,17 +46,21 @@ import {
   READER_SCREEN_PATH,
   SCORE_EDITION_PATH,
   SCORE_PDF_DEVICE_PATH,
+  SCORE_PDF_SERVICE_PATH,
   SCORE_VIEWER_PATH,
   VIDEO_SEND_DEVICE_PATH,
   VIDEO_SEND_SHEET_PATH,
   VIDEO_SEND_TO_PATH,
   everyHostedExportPassesCatalogueTitle,
+  exportedFileNameIsAsciiSlug,
   hostedExportUsesCatalogueTitle,
   hostedRowCarriesCatalogueTitle,
+  scoreFileNamesAreSlugs,
   videoRunRoutesToVideoSender,
   videoShareActionIsOnlyTheVideo,
   videoShareActionPinnedOutsideScroll,
   videoShareAttachesTheMp4,
+  videoSheetInsetsTheFrame,
 } from '../src/services/vc79ShareParityContract';
 
 let failures = 0;
@@ -89,6 +93,7 @@ const sheet = read(VIDEO_SEND_SHEET_PATH);
 const sendTo = read(VIDEO_SEND_TO_PATH);
 const videoDevice = read(VIDEO_SEND_DEVICE_PATH);
 const pdfDevice = read(SCORE_PDF_DEVICE_PATH);
+const pdfService = read(SCORE_PDF_SERVICE_PATH);
 const scoreEdition = read(SCORE_EDITION_PATH);
 const hostedScore = read(HOSTED_SCORE_PATH);
 const piecePage = read(PIECE_PAGE_SCREEN_PATH);
@@ -312,8 +317,8 @@ const readerDialog = `${readerExportTitle} — full score (PDF)`;
 assert(readerFileName === piecePageFileName, 'reader export FILE NAME === piece page export file name');
 assert(readerDialog === piecePageDialog, 'reader share-dialog title === piece page share-dialog title');
 assert(
-  readerFileName.indexOf('Bagatelle in A Minor') === 0 && readerFileName.indexOf('IMSLP') < 0,
-  'the export name is the catalogue title (the edition source stays on the score line, never typed into the name)',
+  readerFileName.indexOf('bagatelle-in-a-minor-fur-elise') === 0 && readerFileName.indexOf('IMSLP') < 0,
+  'the export name is the slugged catalogue title (the edition source stays on the score line, never typed into the name)',
 );
 // The defect shape: the bundled ABC title alone produced a DIFFERENT name.
 assert(
@@ -355,6 +360,57 @@ assert(
   readerEdition !== null && hostedScoreFileName(hostedExportTitle(row?.title, ABC_TITLE), readerEdition) === piecePageFileName,
   'the editor-resolved row and the piece page produce the SAME export file name for the same edition',
 );
+
+// ─────────────────────────────────────────────────────────────────────────────
+// 5. vc80 (owner device pass vc79): sheet frame insets + ASCII-slug file names
+// ─────────────────────────────────────────────────────────────────────────────
+console.log('\n5. vc80: the sheet frame insets the viewport, exported names are ASCII slugs');
+assert(videoSheetInsetsTheFrame(sheet), 'the sheet Modal is edge-to-edge and its root frame pads insets.top + insets.bottom before the header');
+assert(
+  !videoSheetInsetsTheFrame(mutate(sheet, 'statusBarTranslucent', '')),
+  'probe: dropping statusBarTranslucent (no edge-to-edge backdrop) fails the guard',
+);
+assert(
+  !videoSheetInsetsTheFrame(mutate(sheet, 'paddingTop: insets.top, paddingBottom: insets.bottom', 'paddingTop: 0, paddingBottom: 0')),
+  'probe: removing the frame insets fails the guard',
+);
+assert(
+  !videoSheetInsetsTheFrame(mutate(sheet, 'header: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8 }', 'header: { paddingHorizontal: 20, paddingTop: 56, paddingBottom: 8 }')),
+  'probe: the fixed 56 dp header top padding coming back fails the guard',
+);
+assert(
+  !videoSheetInsetsTheFrame(mutate(sheet, 'page: { flex: 1, minHeight: 0 }', 'page: { flex: 1 }')),
+  'probe: dropping minHeight: 0 from the scroll body fails the guard',
+);
+assert(
+  !videoSheetInsetsTheFrame(mutate(sheet, 'style={styles.footer}', 'style={[styles.footer, { paddingBottom: sheetBottomPadding(insets.bottom) }]}')),
+  'probe: a second bottom inset on the footer fails the guard',
+);
+
+// THE DISPLAY TITLE KEEPS ITS ACCENT — only the FILE NAME is slugged.
+assert(piecePageDialog === 'Bagatelle in A Minor (Für Elise) — full score (PDF)', 'the share-dialog display title keeps "Bagatelle in A Minor (Für Elise)"');
+assert(exportedFileNameIsAsciiSlug(piecePageFileName), 'the piece-page export file name is a pure ASCII slug + .pdf');
+assert(exportedFileNameIsAsciiSlug(readerFileName), 'the reader export file name is a pure ASCII slug + .pdf');
+assert(
+  !exportedFileNameIsAsciiSlug('Bagatelle in A Minor (Für Elise) [hosted r3f9a2b1c 741700db] - NoteSnap.pdf'),
+  'probe: the old bracketed/spaced name fails the slug guard',
+);
+assert(
+  exportedFileNameIsAsciiSlug(scorePdfFileName({ title: 'Bagatelle in A Minor (Für Elise)', keyLabel: 'F#m', offset: 2, edition })),
+  'a transposed export with an edition tag is still a pure ASCII slug + .pdf',
+);
+assert(scoreFileNamesAreSlugs(pdfService), 'scorePdfFileName + hostedScoreFileName slug every part of the name (fileSlug)');
+assert(
+  !scoreFileNamesAreSlugs(mutate(pdfService, "const tag = edition ? `-${fileSlug(editionTag(edition), 'edition')}` : '';", "const tag = edition ? ` [${editionTag(edition)}]` : '';")),
+  'probe: a bracketed edition tag returning to hostedScoreFileName fails the guard',
+);
+assert(
+  !scoreFileNamesAreSlugs(mutate(pdfService, "const base = fileSlug(title, 'notesnap-score');", 'const base = String(title);')),
+  'probe: an un-slugged title base fails the guard',
+);
+// MIME + grant pin: the share intent carries application/pdf through the FileProvider path.
+assert(SCORE_PDF_MIME_TYPE === 'application/pdf', 'SCORE_PDF_MIME_TYPE is exactly application/pdf');
+assert(pdfDevice.indexOf('shareFile(uri, SCORE_PDF_MIME_TYPE,') >= 0, 'both PDF branches share via shareFile(uri, SCORE_PDF_MIME_TYPE, …)');
 
 console.log(`\nvc79ShareParity: ${passes} passed, ${failures} failed`);
 if (failures > 0) process.exit(1);

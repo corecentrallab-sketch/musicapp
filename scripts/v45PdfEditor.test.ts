@@ -28,7 +28,7 @@ const path = require('path');
 import { PUBLIC_DOMAIN_ABC_SCORES } from '../src/data/abcScores';
 import { extractAbcKey, transposeAbc, transposeKeyLabel } from '../src/services/abcTranspose';
 import { countAbcBars } from '../src/services/transposedScore';
-import { buildScorePdf, scorePdfFileName } from '../src/services/scorePdf';
+import { buildScorePdf, fileSlug, scorePdfFileName } from '../src/services/scorePdf';
 import {
   EDITOR_SCREEN_PATH,
   editorExportsTheTransposedWholeScore,
@@ -101,7 +101,7 @@ assertEq(
   'the page says the key it is in and by how much',
 );
 assertEq(
-  scorePdfFileName({ title: piece.title, keyLabel: keyLabels.to, offset }).indexOf(`(transposed ${keyLabels.to})`) >= 0,
+  scorePdfFileName({ title: piece.title, keyLabel: keyLabels.to, offset }).indexOf(`transposed-${fileSlug(keyLabels.to, 'c')}`) >= 0,
   true,
   'the file itself is named as a transposed copy in that key',
 );

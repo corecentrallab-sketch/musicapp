@@ -419,8 +419,8 @@ function section4(): void {
   );
   assert(
     hostedScoreFileName('Für Elise', a).indexOf('741700db') >= 0 &&
-      hostedScoreFileName('Für Elise', a).indexOf('hosted r') >= 0,
-    'the hosted file name carries the tuple',
+      hostedScoreFileName('Für Elise', a).indexOf('hosted-r') >= 0,
+    'the hosted file name carries the tuple (vc80: as an ASCII slug tag)',
   );
   assertEq(
     excerptEdition(FUR_ELISE_ID, 'X:1\nK:Am\ne ^d e').editionKind,

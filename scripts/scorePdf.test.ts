@@ -37,6 +37,8 @@ import {
   asciiFold,
   buildScorePdf,
   editionClaimIn,
+  fileSlug,
+  hostedScoreFileName,
   parseAbcScore,
   scorePdfFileName,
   scorePdfHandedOverMessage,
@@ -176,20 +178,20 @@ for (const score of PUBLIC_DOMAIN_ABC_SCORES) {
   );
 }
 
-console.log('\nv44C-3 — the honest file name');
+console.log('\nv44C-3 — the honest file name (vc80: pure ASCII slug + .pdf)');
 assertEq(
   scorePdfFileName({ title: 'Für Elise', keyLabel: 'Bm', offset: 2 }),
-  'Fur Elise (transposed Bm) - NoteSnap.pdf',
-  'a transposed copy is named "<title> (transposed <key>) - NoteSnap.pdf"',
+  'fur-elise-transposed-bm-notesnap.pdf',
+  'a transposed copy is named "<title>-transposed-<key>-notesnap.pdf"',
 );
 assertEq(
   scorePdfFileName({ title: 'Ode to Joy', keyLabel: 'C', offset: 0 }),
-  'Ode to Joy (original key C) - NoteSnap.pdf',
+  'ode-to-joy-original-key-c-notesnap.pdf',
   'an untransposed copy says it is the original key (no false "transposed" claim)',
 );
 assertEq(
   scorePdfFileName({ title: 'Für Elise', keyLabel: 'G', offset: -5 }),
-  'Fur Elise (transposed G) - NoteSnap.pdf',
+  'fur-elise-transposed-g-notesnap.pdf',
   'a downward transposition is named by the key it is IN, not by the direction',
 );
 assertEq(
@@ -197,7 +199,36 @@ assertEq(
   false,
   'the file name claims no edition and no publisher',
 );
-assertEq(scorePdfFileName({ title: '', keyLabel: '', offset: 0 }), 'NoteSnap score (original key C) - NoteSnap.pdf', 'an untitled score still gets an honest, non-empty name');
+assertEq(scorePdfFileName({ title: '', keyLabel: '', offset: 0 }), 'notesnap-score-original-key-c-notesnap.pdf', 'an untitled score still gets an honest, non-empty name');
+
+// vc80 (owner device pass vc79 Step 4): the attachment NAME is a pure ASCII
+// slug — no spaces, no parentheses, no square brackets, no accented letters
+// (Gmail answered the old name with a false "Failed to download" toast).
+const SLUG_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*\.pdf$/;
+const hostileTitle = 'Bagatelle in A Minor (Für Elise) [hosted r3f9a2b1c 741700db] - "quoted" /slash';
+assertEq(
+  SLUG_NAME.test(scorePdfFileName({ title: hostileTitle, keyLabel: 'F#m', offset: 3 })),
+  true,
+  'the transposed file name is a pure [a-z0-9-] slug + .pdf even for a hostile title',
+);
+assertEq(
+  SLUG_NAME.test(hostedScoreFileName(hostileTitle, { pieceId: '741700db-0000', editionKind: 'hosted', scoreRevision: 'r3f9a2b1c' })),
+  true,
+  'the hosted file name is a pure [a-z0-9-] slug + .pdf even for a hostile title',
+);
+assertEq(
+  hostedScoreFileName('Bagatelle in A Minor (Für Elise)', { pieceId: '741700db-0000', editionKind: 'hosted', scoreRevision: 'r3f9a2b1c' }),
+  'bagatelle-in-a-minor-fur-elise-hosted-r3f9a2b1c-741700db-notesnap.pdf',
+  'the hosted name slugs the catalogue title and keeps the edition tuple tag',
+);
+assertEq(
+  /[^a-z0-9.\-]/.test(scorePdfFileName({ title: 'Für Elise', keyLabel: 'Bm', offset: 2 })) ||
+    /[^a-z0-9.\-]/.test(hostedScoreFileName('Für Elise', null)),
+  false,
+  'no space, bracket, parenthesis or non-ASCII character survives in an exported name',
+);
+assertEq(fileSlug('Für Elise [x] (y)', 'fallback'), 'fur-elise-x-y', 'fileSlug folds accents and turns every other run into a single dash');
+assertEq(fileSlug('   ', 'fallback'), 'fallback', 'fileSlug never returns an empty segment');
 assertEq(SCORE_PDF_CTA.indexOf('PDF') >= 0, true, 'the control names the thing it makes');
 assertEq(scorePdfHandedOverMessage(16).indexOf('16 bars') >= 0, true, 'the confirmation counts the bars it printed');
 assertEq(scorePdfHandedOverMessage(1).indexOf('1 bar)') >= 0, true, '…in the singular when there is one');

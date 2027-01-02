@@ -132,11 +132,18 @@ export function pdfCopyMakesNoEditionClaim(source: string): boolean {
   return scan.indexOf('SCORE_PDF_FOOTER') >= 0;
 }
 
-/** The file name pattern the owner asked for, pinned as a predicate. */
+/**
+ * The file name pattern the owner asked for, pinned as a predicate.
+ * vc80: every part is a pure ASCII slug (`fileSlug`) ending in `-notesnap.pdf`
+ * — the old spaced/bracketed ` - NoteSnap.pdf` shape is gone (Gmail's false
+ * "Failed to download" toast).
+ */
 export function pdfFileNameIsHonest(source: string): boolean {
   const src = maskComments(source);
   if (src.indexOf('export function scorePdfFileName(') < 0) return false;
-  if (src.indexOf('transposed ${key}') < 0) return false;
-  if (src.indexOf('original key ${key}') < 0) return false;
-  return src.indexOf(' - NoteSnap.pdf') >= 0;
+  if (src.indexOf('transposed-${key}') < 0) return false;
+  if (src.indexOf('original-key-${key}') < 0) return false;
+  if (src.indexOf('fileSlug(') < 0) return false;
+  if (src.indexOf('-notesnap.pdf') < 0) return false;
+  return src.indexOf(' - NoteSnap.pdf') < 0;
 }
