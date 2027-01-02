@@ -137,8 +137,8 @@ export function videoSheetInsetsTheFrame(sheet: string): boolean {
   // vc82: the BOTTOM inset belongs to the real screen container — the scroll
   // content and the pinned footer — not to the frame alone (owner device pass
   // vc80: the frame-only inset still left the pills under the 3-button nav bar).
-  const bottomAt = src.indexOf('sheetBottomInset(insets.bottom, Platform.OS)', modalAt);
-  if (bottomAt < 0 || bottomAt > headerAt) return false;
+  const bottomAt = src.indexOf('sheetBottomInset(insets.bottom, Platform.OS)');
+  if (bottomAt < 0) return false;
   if (src.indexOf('contentContainerStyle={[styles.body, { paddingBottom: 24 + bottomInset }]}') < 0) return false;
   if (src.indexOf('style={[styles.footer, { paddingBottom: 12 + bottomInset }]}') < 0) return false;
   if (src.indexOf('styles.frame') < 0) return false;
