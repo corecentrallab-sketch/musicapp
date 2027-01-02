@@ -19,6 +19,7 @@ import * as Sharing from 'expo-sharing';
 import { shareFile } from '../../modules/notesnap-share';
 import { midiBytesToBase64 } from './midiExport';
 import { takePdfReadBackProblem } from './takeNotationPdf';
+import { shareStagingDir } from './shareStaging';
 import {
   SCORE_PDF_FAILED_MESSAGE,
   SCORE_PDF_HOSTED_FAILED_MESSAGE,
@@ -36,7 +37,11 @@ import {
 import { hostedExportTitle, pdfEditionCheck, type ScoreEditionRef } from './scoreEdition';
 
 /** Where the exported PDFs are written (derived files — never the Library). */
-export const SCORE_PDF_DIR = `${FileSystem.cacheDirectory ?? ''}notesnap-pdfs/`;
+export const SCORE_PDF_DIR = shareStagingDir(
+  'notesnap-pdfs',
+  FileSystem.documentDirectory,
+  FileSystem.cacheDirectory,
+);
 
 export type ScorePdfStatus = 'shared' | 'empty' | 'invalid' | 'unavailable' | 'failed' | 'blocked';
 

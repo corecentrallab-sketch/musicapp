@@ -49,6 +49,21 @@ class NoteSnapShareModule : Module() {
         file
       )
 
+      // vc82: THE HAND-OVER IS PROVEN READABLE BEFORE THE INTENT EXISTS.
+      // The receiver (Gmail) re-opens this content URI asynchronously, so the
+      // file must exist, be non-empty, and the very URI we are about to hand
+      // over must open and yield bytes. A missing / 0-byte / unreadable file
+      // refuses out loud instead of launching a share that cannot be read.
+      if (!file.isFile || file.length() <= 0L) {
+        throw InvalidArgumentException("Nothing to share: the file is missing or empty.")
+      }
+      val probeStream = ctx.contentResolver.openInputStream(contentUri)
+        ?: throw InvalidArgumentException("Nothing to share: the share URI could not be opened.")
+      val probed = probeStream.use { input -> input.read(ByteArray(5)) }
+      if (probed <= 0) {
+        throw InvalidArgumentException("Nothing to share: the share URI yielded no bytes.")
+      }
+
       val sendIntent = Intent(Intent.ACTION_SEND).apply {
         setType(mimeType)
         setTypeAndNormalize(mimeType)

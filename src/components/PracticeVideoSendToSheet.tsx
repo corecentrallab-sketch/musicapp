@@ -35,7 +35,7 @@
  */
 import { useThemedStyles } from '../services/themeStore';
 import React, { useCallback, useMemo, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   VIDEO_SEND_BACK_CTA,
@@ -50,6 +50,7 @@ import {
   type VideoSendRecord,
 } from '../services/videoSendTo';
 import { SEND_TO_HONESTY } from '../services/takeSendTo';
+import { sheetBottomInset } from '../services/shareStaging';
 import { MIDI_EXPORT_BUSY_LABEL, type SavedCaptureTake } from '../services/midiExport';
 import { exportTakePdfFromTake } from '../services/takeSendDevice';
 import { sendPracticeSummary, sendPracticeVideo } from '../services/videoSendDevice';
@@ -106,6 +107,15 @@ export const PracticeVideoSendToSheet: React.FC<PracticeVideoSendToSheetProps> =
   const { styles } = useThemedStyles(baseStyles);
   // The device's bottom inset, so the last destination is never under the bar.
   const insets = useSafeAreaInsets();
+  /**
+   * ── vc82 (owner device pass vc80, Step 1) ── THE BOTTOM INSET GOES ON THE
+   * REAL SCREEN CONTAINER: the scroll content and the pinned footer. vc80 put it
+   * on the modal frame alone and the owner still saw the Chords / Timing / The
+   * ending pills clipped behind the 3-button nav bar. `sheetBottomInset` floors
+   * Android at 48 dp (3-button nav ~48 dp, gesture nav ~24 dp), so BOTH nav
+   * modes clear the bar even when the modal window reports a zero inset.
+   */
+  const bottomInset = sheetBottomInset(insets.bottom, Platform.OS);
   /**
    * THE ONE DERIVATION (v47 part B): both members of the pair come out of this
    * single call, from the single window the user picked.
@@ -189,7 +199,7 @@ export const PracticeVideoSendToSheet: React.FC<PracticeVideoSendToSheetProps> =
           the sheet opens, at any height. The old fixed `paddingTop: 56` header
           and the footer's extra bottom padding are gone: one frame, both insets. */}
       <View
-        style={[styles.frame, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
+        style={[styles.frame, { paddingTop: insets.top }]}
         testID="practice-video-sheet-frame"
       >
         <View style={styles.container}>
@@ -214,7 +224,7 @@ export const PracticeVideoSendToSheet: React.FC<PracticeVideoSendToSheetProps> =
             (`flex: 1` + `minHeight: 0`), never pushing it off screen. */}
         <ScrollView
           style={styles.page}
-          contentContainerStyle={styles.body}
+          contentContainerStyle={[styles.body, { paddingBottom: 24 + bottomInset }]}
         >
           <Text style={styles.pairLine}>{VIDEO_SEND_PAIR_LINE}</Text>
           <Text style={styles.honest}>{SEND_TO_HONESTY}</Text>
@@ -285,7 +295,7 @@ export const PracticeVideoSendToSheet: React.FC<PracticeVideoSendToSheetProps> =
             share sheet and NEVER a notation PDF. */}
         {videoAction ? (
           <View
-            style={styles.footer}
+            style={[styles.footer, { paddingBottom: 12 + bottomInset }]}
             testID="practice-video-share-footer"
           >
             <TouchableOpacity
