@@ -5,8 +5,12 @@
  * 2. Shared file staged in persistent storage + native non-zero read proof
  *    (Gmail "Failed to download the attachment").
  */
-import * as fs from 'fs';
-import * as path from 'path';
+declare const require: (name: string) => any;
+declare const console: { log(...args: unknown[]): void };
+declare const process: { cwd(): string };
+
+const fs = require('fs');
+const path = require('path');
 import { shareStagingDir, shareStagingRoot, sheetBottomInset } from '../src/services/shareStaging';
 import {
   SCORE_DEVICE_PATH,
@@ -18,7 +22,7 @@ import {
   sheetBottomInsetOnContainer,
 } from '../src/services/vc82DeviceFixesContract';
 
-const ROOT = path.join(__dirname, '..');
+const ROOT = process.cwd();
 
 function read(rel: string): string {
   return fs.readFileSync(path.join(ROOT, rel), 'utf8');
