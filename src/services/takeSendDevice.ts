@@ -35,6 +35,7 @@ import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { Share } from 'react-native';
 import { shareFile } from '../../modules/notesnap-share';
+import { shareStagingDir } from './shareStaging';
 import { midiBytesToBase64, type SavedCaptureTake } from './midiExport';
 import { takePdfVerdict } from './takePdfGuard';
 import {
@@ -60,7 +61,11 @@ import {
 } from './takeSendTo';
 
 /** Where derived take files are written (derived files only — never the library). */
-export const TAKE_SEND_DIR = `${FileSystem.cacheDirectory ?? ''}notesnap-takes/`;
+export const TAKE_SEND_DIR = shareStagingDir(
+  'notesnap-takes',
+  FileSystem.documentDirectory,
+  FileSystem.cacheDirectory,
+);
 
 /**
  * YIELD TO THE UI BEFORE THE HEAVY PDF BUILD (vc78, owner vc77 step 4).

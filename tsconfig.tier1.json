@@ -368,6 +368,9 @@
     "src/services/vc78StoreHandoffContract.ts",
     "scripts/vc78StoreHandoff.test.ts",
     "src/services/vc79ShareParityContract.ts",
-    "scripts/vc79ShareParity.test.ts"
+    "scripts/vc79ShareParity.test.ts",
+    "src/services/shareStaging.ts",
+    "src/services/vc82DeviceFixesContract.ts",
+    "scripts/vc82DeviceFixes.test.ts"
   ]
 }

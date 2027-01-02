@@ -130,11 +130,17 @@ export function videoSheetInsetsTheFrame(sheet: string): boolean {
   // THE FRAME: one root view pads the top (status bar / notch) and bottom
   // (navigation / gesture) insets.
   const topAt = src.indexOf('paddingTop: insets.top', modalAt);
-  const bottomAt = src.indexOf('paddingBottom: insets.bottom', modalAt);
-  if (topAt < 0 || bottomAt < 0) return false;
+  if (topAt < 0) return false;
   // The frame is the ROOT inside the Modal — applied before the header renders.
   const headerAt = src.indexOf('<View style={styles.header}>');
-  if (headerAt < 0 || topAt > headerAt || bottomAt > headerAt) return false;
+  if (headerAt < 0 || topAt > headerAt) return false;
+  // vc82: the BOTTOM inset belongs to the real screen container — the scroll
+  // content and the pinned footer — not to the frame alone (owner device pass
+  // vc80: the frame-only inset still left the pills under the 3-button nav bar).
+  const bottomAt = src.indexOf('sheetBottomInset(insets.bottom, Platform.OS)');
+  if (bottomAt < 0) return false;
+  if (src.indexOf('contentContainerStyle={[styles.body, { paddingBottom: 24 + bottomInset }]}') < 0) return false;
+  if (src.indexOf('style={[styles.footer, { paddingBottom: 12 + bottomInset }]}') < 0) return false;
   if (src.indexOf('styles.frame') < 0) return false;
   // The header no longer carries the fixed 56 dp top padding (a double inset).
   const headerStyleAt = src.indexOf('header: {');

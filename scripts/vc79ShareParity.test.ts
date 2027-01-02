@@ -371,7 +371,7 @@ assert(
   'probe: dropping statusBarTranslucent (no edge-to-edge backdrop) fails the guard',
 );
 assert(
-  !videoSheetInsetsTheFrame(mutate(sheet, 'paddingTop: insets.top, paddingBottom: insets.bottom', 'paddingTop: 0, paddingBottom: 0')),
+  !videoSheetInsetsTheFrame(mutate(sheet, 'paddingTop: insets.top', 'paddingTop: 0')),
   'probe: removing the frame insets fails the guard',
 );
 assert(
@@ -383,7 +383,7 @@ assert(
   'probe: dropping minHeight: 0 from the scroll body fails the guard',
 );
 assert(
-  !videoSheetInsetsTheFrame(mutate(sheet, 'style={styles.footer}', 'style={[styles.footer, { paddingBottom: sheetBottomPadding(insets.bottom) }]}')),
+  !videoSheetInsetsTheFrame(mutate(sheet, 'style={[styles.footer, { paddingBottom: 12 + bottomInset }]}', 'style={[styles.footer, { paddingBottom: sheetBottomPadding(insets.bottom) }]}')),
   'probe: a second bottom inset on the footer fails the guard',
 );
 
