@@ -267,8 +267,8 @@ async function section1(): Promise<void> {
     `…and the edition key is (pieceId, editionKind, scoreRevision): ${String(outcome.key)}`,
   );
   assert(
-    typeof outcome.uri === 'string' && outcome.uri.indexOf('hosted r') >= 0 && outcome.uri.indexOf('741700db') >= 0,
-    `…and the share URI is keyed by the tuple: ${String(outcome.uri)}`,
+    typeof outcome.uri === 'string' && outcome.uri.indexOf('hosted-r') >= 0 && outcome.uri.indexOf('741700db') >= 0,
+    `…and the share URI is keyed by the tuple (vc80: as an ASCII slug tag): ${String(outcome.uri)}`,
   );
 
   // The decision that the surface prints, from the same row.
@@ -419,8 +419,8 @@ function section4(): void {
   );
   assert(
     hostedScoreFileName('Für Elise', a).indexOf('741700db') >= 0 &&
-      hostedScoreFileName('Für Elise', a).indexOf('hosted r') >= 0,
-    'the hosted file name carries the tuple',
+      hostedScoreFileName('Für Elise', a).indexOf('hosted-r') >= 0,
+    'the hosted file name carries the tuple (vc80: as an ASCII slug tag)',
   );
   assertEq(
     excerptEdition(FUR_ELISE_ID, 'X:1\nK:Am\ne ^d e').editionKind,

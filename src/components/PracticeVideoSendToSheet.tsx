@@ -37,7 +37,6 @@ import { useThemedStyles } from '../services/themeStore';
 import React, { useCallback, useMemo, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { sheetBottomPadding } from '../services/tabBarLayout';
 import {
   VIDEO_SEND_BACK_CTA,
   VIDEO_SEND_BUSY_LABEL,
@@ -172,8 +171,28 @@ export const PracticeVideoSendToSheet: React.FC<PracticeVideoSendToSheetProps> =
   );
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={styles.container}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
+      {/* ── vc80 (owner device pass vc79, Step 1) ────────────────────────────
+          THE FRAME INSETS THE VIEWPORT, NOT THE PADDING. The sheet is a
+          full-screen modal under Android edge-to-edge: its backdrop must fill
+          behind the status bar at the top and the navigation/gesture bar at the
+          bottom, and its CONTENT must sit inside both. `statusBarTranslucent`
+          makes the modal window edge-to-edge, and this one root view paints the
+          backdrop across the whole screen while padding the content by the real
+          device insets (`insets.top` / `insets.bottom`) — so nothing is drawn
+          under a system bar and the pinned video footer is on screen the moment
+          the sheet opens, at any height. The old fixed `paddingTop: 56` header
+          and the footer's extra bottom padding are gone: one frame, both insets. */}
+      <View
+        style={[styles.frame, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
+        testID="practice-video-sheet-frame"
+      >
+        <View style={styles.container}>
         <View style={styles.header}>
           <TouchableOpacity
             style={styles.backBtn}
@@ -189,10 +208,13 @@ export const PracticeVideoSendToSheet: React.FC<PracticeVideoSendToSheetProps> =
         {/* THE LAST DESTINATION MUST BE REACHABLE (vc53, item 2). The sheet's
             body ended 32px below its content, which is less than an Android
             three-button navigation bar — so "Take as PDF"/"Plain summary" sat
-            under it and could not be tapped. The device inset is added here. */}
+            under it and could not be tapped. vc80: the device inset is carried
+            by the sheet's FRAME (the root view above), so the scroll view ends
+            above the navigation bar and `page` yields to the pinned footer
+            (`flex: 1` + `minHeight: 0`), never pushing it off screen. */}
         <ScrollView
           style={styles.page}
-          contentContainerStyle={[styles.body, { paddingBottom: sheetBottomPadding(insets.bottom) }]}
+          contentContainerStyle={styles.body}
         >
           <Text style={styles.pairLine}>{VIDEO_SEND_PAIR_LINE}</Text>
           <Text style={styles.honest}>{SEND_TO_HONESTY}</Text>
@@ -263,7 +285,7 @@ export const PracticeVideoSendToSheet: React.FC<PracticeVideoSendToSheetProps> =
             share sheet and NEVER a notation PDF. */}
         {videoAction ? (
           <View
-            style={[styles.footer, { paddingBottom: sheetBottomPadding(insets.bottom) }]}
+            style={styles.footer}
             testID="practice-video-share-footer"
           >
             <TouchableOpacity
@@ -284,19 +306,25 @@ export const PracticeVideoSendToSheet: React.FC<PracticeVideoSendToSheetProps> =
             {lines.video ? <Text style={styles.line}>{lines.video}</Text> : null}
           </View>
         ) : null}
+        </View>
       </View>
     </Modal>
   );
 };
 
 const baseStyles = StyleSheet.create({
+  /** vc80: the modal's root frame — paints the backdrop edge-to-edge behind the
+   *  system bars and carries both device insets as padding. */
+  frame: { flex: 1, backgroundColor: '#12122b' },
   container: { flex: 1, backgroundColor: '#12122b' },
-  header: { paddingHorizontal: 20, paddingTop: 56, paddingBottom: 8 },
+  /** vc80: the fixed 56 dp top padding is gone — the frame owns `insets.top`. */
+  header: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8 },
   backBtn: { minHeight: 44, justifyContent: 'center' },
   backText: { color: '#e94560', fontSize: 16, fontWeight: '600' },
   title: { color: '#ffffff', fontSize: 22, fontWeight: '800', marginTop: 2 },
-  page: { flex: 1 },
-  body: { paddingHorizontal: 20, paddingBottom: 32 },
+  /** vc80: the scroll body yields to the pinned footer instead of pushing it. */
+  page: { flex: 1, minHeight: 0 },
+  body: { paddingHorizontal: 20, paddingBottom: 24 },
   pairLine: { color: '#cfe4ff', fontSize: 13, lineHeight: 19, marginTop: 10 },
   honest: { color: '#9aa0b5', fontSize: 12, lineHeight: 18, marginTop: 10 },
   actionBlock: { marginTop: 18 },
@@ -313,10 +341,13 @@ const baseStyles = StyleSheet.create({
   actionBtnText: { color: '#ffffff', fontSize: 15, fontWeight: '700' },
   hint: { color: '#6f7590', fontSize: 12, lineHeight: 17, marginTop: 8 },
   line: { color: '#4ecdc4', fontSize: 12, lineHeight: 17, marginTop: 8 },
-  /** vc79: the pinned footer that keeps the video share action on screen. */
+  /** vc79: the pinned footer that keeps the video share action on screen.
+   *  vc80: its bottom clearance is the FRAME's `insets.bottom`, so the footer
+   *  only carries a fixed 12 dp of breathing room — never a second inset. */
   footer: {
     paddingHorizontal: 20,
     paddingTop: 12,
+    paddingBottom: 12,
     borderTopWidth: 1,
     borderTopColor: '#25324f',
     backgroundColor: '#12122b',
